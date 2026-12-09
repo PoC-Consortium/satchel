@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["libswap", "pactd", "pact-cli", "../vendor/electrum-btcx"]
+members = ["libswap", "pactd", "pact-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -15,11 +15,11 @@ libswap = { path = "libswap" }
 # registry, wallet key derivation, seed-at-rest storage, the Electrum
 # connection layer, and the BDK on-chain wallet. Pinned by rev — bump
 # deliberately, never track a branch.
-params-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "6907bacb132324e460cbe55d3765b4350bb56e61" }
-keys-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "6907bacb132324e460cbe55d3765b4350bb56e61" }
-seedstore = { git = "https://github.com/PoC-Consortium/btcx", rev = "6907bacb132324e460cbe55d3765b4350bb56e61" }
-electrum-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "6907bacb132324e460cbe55d3765b4350bb56e61" }
-wallet-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "6907bacb132324e460cbe55d3765b4350bb56e61", features = ["swap-support"] }
+params-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "b11a4136613dd37ed6540cba07edb4bd499ea579" }
+keys-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "b11a4136613dd37ed6540cba07edb4bd499ea579" }
+seedstore = { git = "https://github.com/PoC-Consortium/btcx", rev = "b11a4136613dd37ed6540cba07edb4bd499ea579" }
+electrum-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "b11a4136613dd37ed6540cba07edb4bd499ea579" }
+wallet-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "b11a4136613dd37ed6540cba07edb4bd499ea579", features = ["swap-support"] }
 
 # Bitcoin stack — versions must stay mutually compatible (all on bitcoin 0.32).
 bitcoin = { version = "0.32.102", features = ["serde", "rand-std"] }
@@ -47,6 +47,3 @@ tracing-appender = "0.2.5"
 [profile.release]
 lto = true
 overflow-checks = true
-
-[patch."https://github.com/PoC-Consortium/btcx"]
-electrum-btcx = { path = "../vendor/electrum-btcx" }
