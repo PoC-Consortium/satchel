@@ -20,5 +20,6 @@ Siehe `docs/PEP-PLAN.md`.
 
 ## Bauen und testen
 - Rust-Engine: `cd pact && cargo test -p libswap --lib` (Stand 18.12.2026: 188 Tests grün, unveränderter Upstream).
+- btcx-Crates: `cd vendor/btcx && cargo test --workspace` (Stand 18.12.2026: 36 Tests grün). Upstream-Updates aus PoC-Consortium/btcx von Hand übernehmen.
 - Machbarkeits-Test mit echten Nodes: `tools/pep-regtest/` (braucht selbst gebaute pepecoind/litecoind, siehe README dort).
 - Upstream-Updates von PoC-Consortium/satchel regelmäßig übernehmen (merge), Konflikte sorgfältig lösen.

@@ -1412,7 +1412,6 @@ dependencies = [
 [[package]]
 name = "keys-btcx"
 version = "0.1.1"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=6907bacb132324e460cbe55d3765b4350bb56e61#6907bacb132324e460cbe55d3765b4350bb56e61"
 dependencies = [
  "anyhow",
  "bip39",
@@ -1782,7 +1781,6 @@ dependencies = [
 [[package]]
 name = "params-btcx"
 version = "0.1.1"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=6907bacb132324e460cbe55d3765b4350bb56e61#6907bacb132324e460cbe55d3765b4350bb56e61"
 dependencies = [
  "anyhow",
  "bech32 0.11.1",
@@ -2221,7 +2219,6 @@ dependencies = [
 [[package]]
 name = "seedstore"
 version = "0.1.1"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=6907bacb132324e460cbe55d3765b4350bb56e61#6907bacb132324e460cbe55d3765b4350bb56e61"
 dependencies = [
  "anyhow",
  "bip39",
@@ -2959,7 +2956,6 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 [[package]]
 name = "wallet-btcx"
 version = "0.1.1"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=6907bacb132324e460cbe55d3765b4350bb56e61#6907bacb132324e460cbe55d3765b4350bb56e61"
 dependencies = [
  "anyhow",
  "bdk_wallet",

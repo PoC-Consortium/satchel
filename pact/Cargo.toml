@@ -50,3 +50,8 @@ overflow-checks = true
 
 [patch."https://github.com/PoC-Consortium/btcx"]
 electrum-btcx = { path = "../vendor/electrum-btcx" }
+# pep-dex: alle btcx-Crates liegen im Repo (vendor/btcx), damit wir sie für PEP/DOGE anpassen können.
+params-btcx = { path = "../vendor/btcx/params-btcx" }
+keys-btcx = { path = "../vendor/btcx/keys-btcx" }
+seedstore = { path = "../vendor/btcx/seedstore" }
+wallet-btcx = { path = "../vendor/btcx/wallet-btcx" }

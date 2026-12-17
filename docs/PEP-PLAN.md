@@ -23,7 +23,7 @@ Satchel:
 `tools/pep-regtest/`: PEP (P2SH) ↔ LTC (P2WSH) auf regtest, 15/15 Prüfungen bestanden (Swap in beide Richtungen, Rückerstattung, falsches Geheimnis, zu frühe Rückerstattung, Diebstahlversuch, OP_SIZE-Schutz).
 
 ## Arbeitspakete
-1. **btcx-Crates einbinden:** PoC-Consortium/btcx (MIT) nach `vendor/` übernehmen oder als eigenen Fork unter Avivv7 führen, damit wir sie ändern können. (Entscheidung offen.)
+1. ~~**btcx-Crates einbinden**~~ erledigt 18.12.2026 (Entscheidung David: ins Repo übernehmen). `vendor/btcx/` enthält params-btcx, keys-btcx, seedstore, wallet-btcx aus PoC-Consortium/btcx Rev 6907bac; electrum-btcx bleibt die bereits angepasste Kopie in `vendor/electrum-btcx/`. Eingebunden über `[patch]` in `pact/Cargo.toml`. Hinweis: Das btcx-Repo hat keine LICENSE-Datei, erklärt aber in Cargo.toml `license = "MIT"`.
 2. **Neue Fähigkeit „HTLC über P2SH“:** Protokoll v1 bekommt eine zweite Verpackung pro Seite (`P2wsh` / `P2sh`). Skript identisch. Auswahl: `cltv` reicht; `segwit_v0` entscheidet nur die Verpackung.
 3. **Signieren/Prüfen für Legacy:** `swap.rs`, `reconstruct.rs`: Legacy-Sighash, scriptSig statt Witness, Geheimnis aus scriptSig lesen.
 4. **Malleability:** Alle Stellen prüfen, die TxIDs als Identität verwenden. PEP/DOGE nur über Outpoints verfolgen.
@@ -38,6 +38,5 @@ Satchel:
 
 ## Offen (Entscheidungen von David)
 - Endgültiger Programmname (Repo heißt pep-dex).
-- btcx-Crates: in dieses Repo übernehmen (einfacher) oder eigener Fork (sauberer für Upstream-Updates).
 - Zeitpunkt der Electrum-Server.
 - Wer die rechtliche Prüfung macht.
