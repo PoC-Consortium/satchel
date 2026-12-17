@@ -36,6 +36,12 @@ Satchel:
 11. **Builds:** GitHub Actions für Windows/Mac/Linux, Prüfsummen, Attestation.
 12. **Vor echtem Geld:** externe Prüfung, rechtliche Prüfung (MiCA).
 
+## Bekannte Baustellen aus dem Upstream (Stand 18.12.2026)
+Das übernommene Satchel-CI (`ci.yml`, `security.yml`) schlägt schon ohne unsere Änderungen fehl:
+- **Sicherheits-Audits (Rust + npm):** Seit Satchel v1.0.1 (Sept. 2026) wurden Schwachstellen in Fremd-Bibliotheken veröffentlicht, u. a. rustls (RUSTSEC-2026-0348/0349), quinn-proto/quinn-udp, cookie (in satchel/Cargo.lock) sowie npm-Pakete der Oberfläche (cross-spawn, brace-expansion, minimatch). Abhängigkeiten aktualisieren, bevor wir etwas veröffentlichen.
+- **E2E-Harness:** `pact/harness/ci/fetch-binaries.sh` baut nostr-rs-relay (Rev b5c1f64), das mit dem aktuellen Rust nicht mehr kompiliert (sqlx-core, geänderte Typ-Inferenz). Lösung: Rust-Version für diesen Bau festlegen oder neuere Relay-Version.
+Grün sind: Format, `pep.yml` (btcx-Tests, PEP↔LTC-regtest-Swap).
+
 ## Offen (Entscheidungen von David)
 - Endgültiger Programmname (Repo heißt pep-dex).
 - Zeitpunkt der Electrum-Server.
