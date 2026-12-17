@@ -4,15 +4,15 @@ Spielt Atomic Swaps zwischen Pepecoin (P2SH, Legacy-Signatur) und Litecoin (P2WS
 
 Ergebnis 18.12.2026: 15/15 Prüfungen bestanden.
 
-## Voraussetzungen
-- Pepecoin Core 1.1.0 (github.com/pepecoinppc/pepecoin) und Litecoin Core 0.21.4, jeweils aus dem Quellcode gebaut, Wallet nicht nötig (`--disable-wallet`). Beide Quellordner liegen nebeneinander in `$NODES` (`$NODES/pepecoin`, `$NODES/litecoin`).
-- Python 3 mit `coincurve` und `base58` (`pip install coincurve base58`).
+## Automatisch auf GitHub
+`.github/workflows/pep.yml` führt den Test bei jeder Änderung aus (Job „PEP <-> LTC Swap (regtest)“).
 
-## Aufruf
-```
-NODES=/pfad/zu/den/quellen ./run.sh
-```
-Datenordner standardmäßig `/tmp/pep-regtest` (änderbar mit `DATADIR`). Er wird bei jedem Lauf gelöscht.
+## Lokal ausführen
+1. Node-Programme besorgen: `bash fetch-nodes.sh` (Linux x86_64; baut pepecoind aus dem Quellcode, lädt litecoind als offizielles Release mit SHA-256-Prüfung). Oder eigene Programme angeben: `PEPECOIND=/pfad/pepecoind LITECOIND=/pfad/litecoind`.
+2. Python-Pakete: `pip install coincurve base58` (systemweit, weil der Test Python mit `-I` startet).
+3. `sh run.sh`
+
+Datenordner standardmäßig `/tmp/pep-regtest` (änderbar mit `DATADIR`). Er wird bei jedem Lauf neu angelegt.
 
 ## Hinweise
 - Litecoin-regtest: MWEB wird mit `-vbparams=mweb:4000000000:4000000001` ausgeschaltet, sonst scheitert `generatetoaddress` ohne Wallet.
