@@ -37,9 +37,11 @@ ELECTRS_TAG=v0.11.1-btcx.1
 ELECTRS_BTCX_SHA256=d1ae81c2564f5f4bf42bcca8b425877098d9ec0d45557ec76e19fae659ad42cb
 ELECTRS_BITCOIN_SHA256=625fa69a04839f1a2328a77ca8f9e4d3392dabfaadcec1170967410b6fcf8ba6
 
-# master @ Cargo.toml version 0.10.0 (matches the local dev binaries; the
-# author stopped tagging after 0.9.0)
-NOSTR_RELAY_REV=b5c1f642e4f4c3b9c54f5d18d66f4c53642076b4
+# master @ Cargo.toml version 0.10.0 (the author stopped tagging after 0.9.0).
+# Bumped 2026-12-18 to pick up "upgrade sqlx to support rust 1.100" (sqlx 0.6.3
+# → 0.8): the old rev's sqlx-core 0.6.3 no longer compiles under rustc >= 1.100,
+# which broke the `cargo install --locked` relay build on CI's stable toolchain.
+NOSTR_RELAY_REV=dbf922f5c13b44e96b8509e111a96db37784b9e1
 
 # PoC-Consortium/bitcoin (the Core fork; the `bitcoin` SUBMODULE of
 # bitcoin-pocx — cloned directly since the parent repo holds no sources).
