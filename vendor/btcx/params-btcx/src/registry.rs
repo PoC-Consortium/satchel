@@ -112,6 +112,24 @@ fn builtins() -> Vec<&'static ChainDef> {
 /// Lazily initialized to the built-ins if [`init_from_path`]/[`init_from_str`]
 /// was never called (CLIs, harnesses, and library tests run this way).
 static REGISTRY: OnceLock<Vec<&'static ChainDef>> = OnceLock::new();
+/// pep-dex: coins switched off via `disabled_coins` in coins.toml.
+static DISABLED: OnceLock<Vec<String>> = OnceLock::new();
+
+/// pep-dex: whether `coin_id` was switched off via `disabled_coins`. A
+/// disabled coin is absent from [`all`]/[`get`]; callers that read stored
+/// configuration use this to skip it quietly instead of failing.
+pub fn is_disabled(coin_id: &str) -> bool {
+    let id = coin_id.to_ascii_lowercase();
+    DISABLED.get().is_some_and(|d| d.contains(&id))
+}
+
+/// Built-ins + file coins, minus the ids in `disabled`.
+fn without_disabled(coins: Vec<&'static ChainDef>, disabled: &[String]) -> Vec<&'static ChainDef> {
+    coins
+        .into_iter()
+        .filter(|c| !disabled.iter().any(|d| d == c.id))
+        .collect()
+}
 
 /// All registered coins (built-ins + file coins), in display order.
 pub fn all() -> &'static [&'static ChainDef] {
@@ -188,6 +206,9 @@ fn merge(extra: Vec<&'static ChainDef>) -> (Vec<&'static ChainDef>, Vec<String>)
 /// initialized (call once, at startup, before any [`get`]/[`all`]).
 pub fn init_from_str(toml_str: &str) -> Result<Vec<String>> {
     let (coins, dropped) = merge(build_defs_from_str(toml_str)?);
+    let disabled = coins_file::parse_disabled(toml_str)?;
+    let coins = without_disabled(coins, &disabled);
+    let _ = DISABLED.set(disabled);
     REGISTRY
         .set(coins)
         .map_err(|_| anyhow!("chain registry already initialized"))?;
@@ -318,6 +339,19 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = false }
         let rt = doge.params(Network::Regtest).unwrap();
         assert_eq!(rt.bech32_hrp, "dcrt");
         assert_eq!(rt.coin_id, "doge");
+    }
+
+    // pep-dex: `disabled_coins` switches off coins, built-ins included.
+    #[test]
+    fn disabled_coins_are_removed_from_the_merge() {
+        let toml = format!("disabled_coins = [\"BTCX\", \" \"]\n{DOGE_TOML}");
+        let disabled = coins_file::parse_disabled(&toml).unwrap();
+        assert_eq!(disabled, vec!["btcx".to_string()]);
+        let (merged, _) = merge(build_defs_from_str(&toml).unwrap());
+        let ids: Vec<_> = without_disabled(merged, &disabled).iter().map(|c| c.id).collect();
+        assert_eq!(ids, vec!["btc", "doge"]);
+        // No key at all: nothing is disabled.
+        assert!(coins_file::parse_disabled(DOGE_TOML).unwrap().is_empty());
     }
 
     // A file coin that reuses a built-in id is dropped — the file can never

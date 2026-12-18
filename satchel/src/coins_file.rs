@@ -35,6 +35,23 @@ pub const DEFAULT_COINS_TOML: &str = include_str!("../coins.toml");
 struct CoinFileDoc {
     #[serde(default, rename = "coin")]
     coins: Vec<CoinDoc>,
+    /// pep-dex: coin ids switched off (see coins.toml `disabled_coins`).
+    #[serde(default)]
+    disabled_coins: Vec<String>,
+}
+
+impl CoinFileDoc {
+    /// Drop the `disabled_coins` from the template list (pep-dex).
+    fn without_disabled(mut self) -> Self {
+        let off: Vec<String> = self
+            .disabled_coins
+            .iter()
+            .map(|s| s.trim().to_ascii_lowercase())
+            .collect();
+        self.coins
+            .retain(|c| !off.contains(&c.coin_id.to_ascii_lowercase()));
+        self
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -156,13 +173,14 @@ fn resolve_coins_file_in(
 fn load_doc(config_dir: &Path) -> CoinFileDoc {
     let path = resolve_coins_file(config_dir);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|_| DEFAULT_COINS_TOML.to_string());
-    match toml::from_str::<CoinFileDoc>(&text) {
+    let doc = match toml::from_str::<CoinFileDoc>(&text) {
         Ok(doc) => doc,
         Err(err) => {
-            eprintln!("satchel: coins.toml parse error ({err}); using built-in defaults");
+            eprintln!("pep-dex: coins.toml parse error ({err}); using built-in defaults");
             toml::from_str(DEFAULT_COINS_TOML).expect("baked-in coins.toml is valid")
         }
-    }
+    };
+    doc.without_disabled()
 }
 
 /// Expand the OS tokens Satchel understands in a `datadir` value:
@@ -386,6 +404,13 @@ mod tests {
         let btcx = doc.coins.iter().find(|c| c.coin_id == "btcx").unwrap();
         let rt = btcx.regtest.as_ref().unwrap().connection.as_ref().unwrap();
         assert_eq!(rt.rpc_port, Some(19443));
+        // pep-dex: Bitcoin PoCX ships switched off — gone from the templates.
+        assert_eq!(doc.disabled_coins, vec!["btcx".to_string()]);
+        let shown = toml::from_str::<CoinFileDoc>(DEFAULT_COINS_TOML)
+            .unwrap()
+            .without_disabled();
+        let ids: Vec<_> = shown.coins.iter().map(|c| c.coin_id.as_str()).collect();
+        assert_eq!(ids, vec!["btc", "ltc", "pep", "doge"]);
     }
 
     #[test]

@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const cs: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const cs: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Vlastní úschova — vaše klíče, vaše odpovědnost",
-    body: "Satchel provádí nesvěřenské atomické swapy: své klíče držíte jen vy a seed merchanta drží horké tranzitní klíče, dokud swap probíhá. Swapové protokoly (v1 HTLC a v2 Taproot/MuSig2) jsou prověřené a běží na mainnetu. Licencováno pod MIT a poskytováno tak, jak je, bez jakékoliv záruky — zazálohujte si svou obnovovací frázi a používejte na vlastní riziko.",
+    body: "PEP-DEX provádí nesvěřenské atomické swapy: své klíče držíte jen vy a seed merchanta drží horké tranzitní klíče, dokud swap probíhá. Swapové protokoly (v1 HTLC a v2 Taproot/MuSig2) jsou prověřené a běží na mainnetu. Licencováno pod MIT a poskytováno tak, jak je, bez jakékoliv záruky — zazálohujte si svou obnovovací frázi a používejte na vlastní riziko.",
   },
   nav: {
     public: "Veřejné",
@@ -92,7 +92,7 @@ export const cs: Bundle = {
     makeSlip: "Vytvořit lístek",
     slipTitle: "Váš soukromý nabídkový lístek",
     slipExplainer:
-      "Pošlete ho svému příteli. On ho vloží do Satchelu, aby ho přijal. Nic se neuzamyká; vyprší za {ttl}.",
+      "Pošlete ho svému příteli. On ho vloží do PEP-DEXu, aby ho přijal. Nic se neuzamyká; vyprší za {ttl}.",
     copy: "Kopírovat",
     copied: "Zkopírováno",
     makeAnother: "Vytvořit další",
@@ -179,9 +179,9 @@ export const cs: Bundle = {
     intro:
       "Merchant je jedna obchodní identita — vlastní seed a historie swapů. Obchodování pod jiným merchantem udržuje kontexty nepropojitelné (jednorázová identita). Vaše hlavní mince žijí ve vaší vlastní peněžence, ne tady.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Vítejte v Satchelu",
+    welcomeTitle: "Vítejte v PEP-DEXu",
     welcomeIntro:
-      "Satchel obchoduje pod „merchantem“ — jednou obchodní identitou s vlastním seedem. Zatím žádného nemáte: vytvořte si nového, nebo importujte existující obnovovací frázi a začněte.",
+      "PEP-DEX obchoduje pod „merchantem“ — jednou obchodní identitou s vlastním seedem. Zatím žádného nemáte: vytvořte si nového, nebo importujte existující obnovovací frázi a začněte.",
     importMerchant: "Importovat merchanta",
     none: "Zatím žádní merchanti.",
     switch: "přepnout",
@@ -215,7 +215,7 @@ export const cs: Bundle = {
     recoveryLabel: "Obnovovací fráze",
     encrypt: "Zašifrovat",
     encryptDesc:
-      "Přístupová fráze chrání seed v klidu. Zadáváte ji jednou za relaci — Satchel ji nikdy neukládá. Pozn.: po restartu se bezobslužné automatické vracení pozastaví, dokud ji znovu nezadáte.",
+      "Přístupová fráze chrání seed v klidu. Zadáváte ji jednou za relaci — PEP-DEX ji nikdy neukládá. Pozn.: po restartu se bezobslužné automatické vracení pozastaví, dokud ji znovu nezadáte.",
     noPassphrase: "Bez přístupové fráze (doporučeno)",
     noPassphraseDesc:
       "Automatické vracení funguje i po restartech bez nutnosti cokoli zadávat — jde jen o horký tranzitní seed. Cena: přístup k souboru/hostiteli odhalí tranzitní klíče a identitu tohoto merchanta.",
@@ -223,7 +223,7 @@ export const cs: Bundle = {
     passphrasePlaceholder: "zvolte přístupovou frázi",
     revealTitle: "Zapište si svou obnovovací frázi",
     revealBody:
-      "Kdokoli s těmito slovy ovládá horké klíče tohoto merchanta. Satchel si nenechává žádnou kopii — uložte je offline. Dále potvrdíte několik slov.",
+      "Kdokoli s těmito slovy ovládá horké klíče tohoto merchanta. PEP-DEX si nenechává žádnou kopii — uložte je offline. Dále potvrdíte několik slov.",
     ackLabel: "Zapsal/a jsem si svou obnovovací frázi.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Nastavit {label}",
@@ -304,10 +304,10 @@ export const cs: Bundle = {
   status: {
     notConnectedTitle: "Nepřipojeno k enginu",
     disconnectedBody:
-      "Satchel se nemůže spojit s enginem. Možná se ještě spouští, nebo jsou připojení uzlů aktivního merchanta mimo provoz. Zkuste to znovu, nebo přepněte merchanta v selektoru nahoře.",
-    openInSatchel: "Otevřít toto v Satchelu",
+      "PEP-DEX se nemůže spojit s enginem. Možná se ještě spouští, nebo jsou připojení uzlů aktivního merchanta mimo provoz. Zkuste to znovu, nebo přepněte merchanta v selektoru nahoře.",
+    openInSatchel: "Otevřít toto v PEP-DEXu",
     noTauriBody:
-      "Toto je uživatelské rozhraní Satchelu — pro spojení s enginem potřebuje most Tauri. Spusťte desktopovou aplikaci (cargo tauri dev), nikoli prohlížeč.",
+      "Toto je uživatelské rozhraní PEP-DEXu — pro spojení s enginem potřebuje most Tauri. Spusťte desktopovou aplikaci (cargo tauri dev), nikoli prohlížeč.",
   },
   settings: {
     title: "Nastavení",
@@ -322,7 +322,7 @@ export const cs: Bundle = {
     themeDark: "Tmavý",
     themeLight: "Světlý",
     themeSystem: "Systémový",
-    themeHint: "Zvolte, jak Satchel vypadá. Systémový se řídí nastavením vašeho OS.",
+    themeHint: "Zvolte, jak PEP-DEX vypadá. Systémový se řídí nastavením vašeho OS.",
     language: "Jazyk",
     languageHint: "Další jazyky přibývají s přispěnými překlady.",
     network: "Síť",
@@ -371,11 +371,11 @@ export const cs: Bundle = {
       "Id této instalace. Pokud používáte stejný seed na více než jednom stroji, každý řídí své vlastní swapy — ostatní se zobrazují jen ke čtení jako \"Jiný stroj\" v doku swapů a můžete je odsud převzít, pokud se některý zastaví. Použití na více strojích slouží k převzetí při selhání a obnově, ne k obchodování ze dvou strojů najednou (sdílejí jeden zůstatek).",
     trustModel: "Kde žijí vaše klíče",
     trustModelBody:
-      "Tajemství žijí v enginu, nikdy v Satchelu. Seed merchanta sídlí v datové složce enginu (šifrovaný, nebo v prostém textu — vaše volba); Satchel neukládá žádný seed ani přístupovou frázi. Seed je z principu horký (jen tranzitní klíče) — přesuňte výrazné výnosy do své vlastní studené peněženky.",
+      "Tajemství žijí v enginu, nikdy v PEP-DEXu. Seed merchanta sídlí v datové složce enginu (šifrovaný, nebo v prostém textu — vaše volba); PEP-DEX neukládá žádný seed ani přístupovou frázi. Seed je z principu horký (jen tranzitní klíče) — přesuňte výrazné výnosy do své vlastní studené peněženky.",
   },
   coins: {
     intro:
-      "Připojte každou minci ke svému vlastnímu uzlu. První URL je vlastní peněženka vašeho uzlu — financuje vaše swapové části a přijímá výnosy. Než se cokoli uloží, Satchel zkontroluje genesis blok uzlu, aby prostředky nikdy nemohly být poslány do nesprávného řetězce. Připojení jsou sdílena mezi všemi vašimi merchanty.",
+      "Připojte každou minci ke svému vlastnímu uzlu. První URL je vlastní peněženka vašeho uzlu — financuje vaše swapové části a přijímá výnosy. Než se cokoli uloží, PEP-DEX zkontroluje genesis blok uzlu, aby prostředky nikdy nemohly být poslány do nesprávného řetězce. Připojení jsou sdílena mezi všemi vašimi merchanty.",
     networkBadge: "Konfigurace pro síť {network}",
     needMerchant:
       "Nejprve připojte merchanta — nastavení mincí vyžaduje spuštěný engine. Použijte selektor merchanta vpravo nahoře.",
@@ -403,7 +403,7 @@ export const cs: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Připojit {coin}",
     setupIntro:
-      "Nasměrujte Satchel na svůj vlastní uzel {sym}. Nic se neuloží, dokud uzel neprojde kontrolou genesis bloku — vaše prostředky se vždy dotknou jen skutečného řetězce {sym}.",
+      "Nasměrujte PEP-DEX na svůj vlastní uzel {sym}. Nic se neuloží, dokud uzel neprojde kontrolou genesis bloku — vaše prostředky se vždy dotknou jen skutečného řetězce {sym}.",
     confirmationsLabel: "Potvrzení před finalizací",
     confirmationsHint:
       "Jak hluboko musí být financování nebo výplata na tomto řetězci, než na ni swap zareaguje — rezerva pro bezpečnost při reorganizaci. Povolený rozsah {min}–{max}; nechte prázdné pro doporučenou výchozí hodnotu ({default}), která je zároveň maximem.",
@@ -476,7 +476,7 @@ export const cs: Bundle = {
     degradedWalletTip: "Server peněženky je nedostupný — zůstatek může být zastaralý a odesílání přechází na záložní servery.",
     degradedViewsTip: "{down} z {total} Electrum serverů je nedostupných — kryjí je záložní servery.",
     intro:
-      "Toto jsou peněženky vašich vlastních uzlů (těch, které engine používá k financování swapů a přijímání výnosů) — vaše klíče, váš počítač. Satchel nikdy nedrží vaše mince.",
+      "Toto jsou peněženky vašich vlastních uzlů (těch, které engine používá k financování swapů a přijímání výnosů) — vaše klíče, váš počítač. PEP-DEX nikdy nedrží vaše mince.",
     hotSeedNudge:
       "Toto je útratová peněženka na horkém seedu, ne trezor — přesuňte výrazné zůstatky do své vlastní studené/core peněženky.",
     notConnected: "Nepřipojeno",
@@ -565,7 +565,7 @@ export const cs: Bundle = {
   corkboard: {
     noBoardTitle: "Žádný Corkboard připojen",
     noBoardBody:
-      "Corkboard je sdílená nástěnka, kam makeři připínají nabídky. Nikdy nepáruje obchody ani nedrží mince — nasměrujte Satchel na takovou, které důvěřujete, pro procházení a vystavování.",
+      "Corkboard je sdílená nástěnka, kam makeři připínají nabídky. Nikdy nepáruje obchody ani nedrží mince — nasměrujte PEP-DEX na takovou, které důvěřujete, pro procházení a vystavování.",
     noPairs: "Žádné páry nejsou k dispozici",
     board: "Corkboard",
     boardSettings: "Nakonfigurovat v Nastavení",
@@ -573,7 +573,7 @@ export const cs: Bundle = {
     filterMine: "Moje",
     allPairs: "Všechny páry",
     wireMismatchTip:
-      "Tuto nabídku zveřejnila nekompatibilní verze Satchelu — jeden z vás musí aktualizovat, než budete moci obchodovat.",
+      "Tuto nabídku zveřejnila nekompatibilní verze PEP-DEXu — jeden z vás musí aktualizovat, než budete moci obchodovat.",
     allPairsTip:
       "Procházejte všechny páry na nástěnce, včetně mincí, které nemáte nastavené — jejich nabídky jsou jen k prohlížení, dokud minci nepřipojíte.",
     noOffers: "Žádné nabídky, které byste teď mohli přijmout",
@@ -669,8 +669,8 @@ export const cs: Bundle = {
     cancelTitle: "Zrušit tento swap?",
     cancelConfirm: "Zrušit swap",
     cancelKeep: "Ponechat",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "zrušeno v Satchelu",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "zrušeno v PEP-DEXu",
     cancelBody:
       "Toto opouští swap dříve, než jste poslali financování. Nic z vašeho ještě není uzamčeno, takže nic neztrácíte — nabídka se jen nedokončí.",
     foreignGroup: "Jiný stroj · {machine}",
@@ -746,7 +746,7 @@ export const cs: Bundle = {
     expand: "Rozbalit log",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "neběží uvnitř Satchelu — toto UI potřebuje most Tauri",
+    noTauri: "neběží uvnitř PEP-DEXu — toto UI potřebuje most Tauri",
     startupError: "spuštění: {err}",
     notConnected: "nepřipojeno: {err}",
     connected: "připojeno k pactd {version}",
@@ -841,7 +841,7 @@ export const cs: Bundle = {
     tab: "Oznámení",
     section: "Oznámení na ploše",
     intro:
-      "Swapy chvíli trvají a běží samy — nechte si poslat oznámení operačního systému, když swap dosáhne milníku a Satchel je přitom na pozadí. Dokud se na okno díváte, nic se nezobrazuje.",
+      "Swapy chvíli trvají a běží samy — nechte si poslat oznámení operačního systému, když swap dosáhne milníku a PEP-DEX je přitom na pozadí. Dokud se na okno díváte, nic se nezobrazuje.",
     master: "Povolit oznámení",
     masterHint: "Hlavní přepínač — zapne nebo vypne všechna oznámení níže.",
     evStarted: "Swap zahájen",
@@ -855,22 +855,22 @@ export const cs: Bundle = {
     evReorg: "Varování před reorganizací",
     evReorgHint: "Reorganizace řetězce zasáhla swap, ve kterém jste — kontroluje se znovu.",
     test: "Poslat zkušební oznámení",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "Oznámení fungují.",
     denied:
-      "Operační systém oznámení blokuje — povolte Satchel v systémovém nastavení oznámení.",
+      "Operační systém oznámení blokuje — povolte PEP-DEX v systémovém nastavení oznámení.",
     testSent:
-      "Předáno operačnímu systému. Pokud se žádné oznámení neobjevilo: u vývojových (nezabalených) buildů bývají oznámení často potlačena — Windows je spolehlivě zobrazuje jen u nainstalovaných aplikací. Nainstalovaný Satchel oznamuje normálně; zkontrolujte také režim Nerušit / nastavení oznámení.",
+      "Předáno operačnímu systému. Pokud se žádné oznámení neobjevilo: u vývojových (nezabalených) buildů bývají oznámení často potlačena — Windows je spolehlivě zobrazuje jen u nainstalovaných aplikací. Nainstalovaný PEP-DEX oznamuje normálně; zkontrolujte také režim Nerušit / nastavení oznámení.",
     titleStarted: "Swap zahájen",
     titleLocks: "Aktualizace swapu",
     titleCompleted: "Swap dokončen",
     titleFailed: "Swap nedokončen",
     titleReorg: "Varování před reorganizací",
     reorgBody: "{coin}: zjištěna reorganizace řetězce — potvrzení se kontrolují znovu.",
-    trayNone: "Satchel — žádné probíhající swapy",
-    trayOne: "Satchel — 1 probíhající swap",
-    trayMany: "Satchel — probíhajících swapů: {count}",
-    trayOpen: "Otevřít Satchel",
+    trayNone: "PEP-DEX — žádné probíhající swapy",
+    trayOne: "PEP-DEX — 1 probíhající swap",
+    trayMany: "PEP-DEX — probíhajících swapů: {count}",
+    trayOpen: "Otevřít PEP-DEX",
     trayQuit: "Ukončit",
   },
   exit: {
@@ -882,7 +882,7 @@ export const cs: Bundle = {
     liveBodyMany:
       "Probíhá {count} swapů. Řídí se on-chain timelocky — engine musí dál běžet, aby stihl výplatu nebo vrácení před uplynutím lhůty.",
     keepRunningExplain:
-      "Zavřením okna zůstane engine spuštěný na pozadí, takže swap dokončí bez rozhraní. Satchel můžete kdykoli znovu otevřít a zkontrolovat ho.",
+      "Zavřením okna zůstane engine spuštěný na pozadí, takže swap dokončí bez rozhraní. PEP-DEX můžete kdykoli znovu otevřít a zkontrolovat ho.",
     forceQuitWarn: "Vynucené ukončení nyní zastaví engine a může vést ke ztrátě prostředků.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Pro přesto vynucené ukončení napište níže {word}.",
@@ -893,24 +893,24 @@ export const cs: Bundle = {
     forceQuit: "Vynutit ukončení",
     offersTitle: "Máte vystavené nabídky",
     offersBodyOne:
-      "1 vaše nabídka je stále na Corkboardu. Nabídky nic neuzamykají, ale jejím ponecháním ji protistrany mohou stále přijmout, i když je Satchel zavřený — engine přijetí obslouží.",
+      "1 vaše nabídka je stále na Corkboardu. Nabídky nic neuzamykají, ale jejím ponecháním ji protistrany mohou stále přijmout, i když je PEP-DEX zavřený — engine přijetí obslouží.",
     offersBodyMany:
-      "{count} vašich nabídek je stále na Corkboardu. Nabídky nic neuzamykají, ale jejich ponecháním je protistrany mohou stále přijmout, i když je Satchel zavřený — engine přijetí obslouží.",
+      "{count} vašich nabídek je stále na Corkboardu. Nabídky nic neuzamykají, ale jejich ponecháním je protistrany mohou stále přijmout, i když je PEP-DEX zavřený — engine přijetí obslouží.",
     withdrawExit: "Stáhnout vše a ukončit",
     handoffFailed:
-      "Engine se nepodařilo předat do běhu na pozadí: {err}. Satchel zůstává otevřený a engine dál hlídá vaše swapy — opravte problém a zkuste to znovu.",
+      "Engine se nepodařilo předat do běhu na pozadí: {err}. PEP-DEX zůstává otevřený a engine dál hlídá vaše swapy — opravte problém a zkuste to znovu.",
   },
   unlock: {
     title: "Odemknout merchanta",
     body:
-      "Seed tohoto merchanta je šifrovaný. Zadejte jeho přístupovou frázi, abyste ho pro tuto relaci odemkli — Satchel ji drží pouze v paměti a při ukončení ji zapomene.",
+      "Seed tohoto merchanta je šifrovaný. Zadejte jeho přístupovou frázi, abyste ho pro tuto relaci odemkli — PEP-DEX ji drží pouze v paměti a při ukončení ji zapomene.",
     switchMerchant: "Přepnout merchanta",
     unlock: "Odemknout",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Kolik pro vás dělá 1 {sym} ve vašich vlastních penězích — EUR, USD, RMB, cokoli, v čem počítáte. Každý údaj ~Cash se odvozuje z vašich sazeb, pamatovaných pro každou minci zvlášť. Pouze pro zobrazení — Satchel nikdy nestahuje ceny.",
+      "Kolik pro vás dělá 1 {sym} ve vašich vlastních penězích — EUR, USD, RMB, cokoli, v čem počítáte. Každý údaj ~Cash se odvozuje z vašich sazeb, pamatovaných pro každou minci zvlášť. Pouze pro zobrazení — PEP-DEX nikdy nestahuje ceny.",
     cashrateNoContext:
       "Zde zašedlé — sazba se váže na pár, na který se právě díváte. Otevřete Corkboard nebo formulář nabídky a nastavte sazbu pro jeho kotační minci.",
     cashUnit: "~Cash",

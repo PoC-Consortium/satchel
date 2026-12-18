@@ -597,11 +597,24 @@ fn parse_coin_arg(spec: &str) -> Result<(String, String)> {
     Ok((id, urls.to_string()))
 }
 
+/// pep-dex: whether a `coin_id=…` launch argument names a disabled coin.
+fn spec_is_disabled(spec: &str) -> bool {
+    spec.split_once('=')
+        .is_some_and(|(id, _)| libswap::registry::is_disabled(id.trim()))
+}
+
 /// Assemble the per-coin backend map from the `--coin` flags — the single,
 /// generic way every coin is attached (no per-coin special cases).
 fn coins_from_args(args: &Args) -> Result<BTreeMap<String, String>> {
     let mut coins = BTreeMap::new();
     for spec in &args.coins {
+        // pep-dex: a coin switched off in coins.toml (`disabled_coins`) may
+        // still sit in an older saved configuration — skip it instead of
+        // refusing to start.
+        if spec_is_disabled(spec) {
+            tracing::warn!("--coin {spec:?} skipped: coin is disabled in coins.toml");
+            continue;
+        }
         let (id, urls) = parse_coin_arg(spec)?;
         coins.insert(id, urls);
     }
@@ -627,6 +640,9 @@ fn parse_coin_confs_arg(spec: &str) -> Result<(String, u32)> {
 fn coin_confs_from_args(args: &Args) -> Result<BTreeMap<String, u32>> {
     let mut map = BTreeMap::new();
     for spec in &args.coin_confs {
+        if spec_is_disabled(spec) {
+            continue;
+        }
         let (id, n) = parse_coin_confs_arg(spec)?;
         map.insert(id, n);
     }

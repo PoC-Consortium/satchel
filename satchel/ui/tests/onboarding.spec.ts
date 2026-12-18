@@ -34,7 +34,7 @@ test("first-run welcome cannot be dismissed with Escape", async ({ page }) => {
   page.on("pageerror", error => errors.push(error.message));
   await boot(page);
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Welcome to Satchel");
+  await expect(dialog).toContainText("Welcome to PEP-DEX");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
   expect(errors).toEqual([]);

@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const ptBR: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const ptBR: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Autocustódia — suas chaves, sua responsabilidade",
-    body: "O Satchel realiza atomic swaps sem custódia: somente você detém suas chaves, e a seed de um merchant guarda chaves quentes de trânsito enquanto um swap está em andamento. Os protocolos de swap (v1 HTLC e v2 Taproot/MuSig2) são revisados e estão em produção na mainnet. Licenciado sob MIT e fornecido no estado em que se encontra, sem garantias — faça backup da sua frase de recuperação e use por sua conta e risco.",
+    body: "O PEP-DEX realiza atomic swaps sem custódia: somente você detém suas chaves, e a seed de um merchant guarda chaves quentes de trânsito enquanto um swap está em andamento. Os protocolos de swap (v1 HTLC e v2 Taproot/MuSig2) são revisados e estão em produção na mainnet. Licenciado sob MIT e fornecido no estado em que se encontra, sem garantias — faça backup da sua frase de recuperação e use por sua conta e risco.",
   },
   nav: {
     public: "Público",
@@ -92,7 +92,7 @@ export const ptBR: Bundle = {
     makeSlip: "Criar comprovante",
     slipTitle: "Seu comprovante de oferta privada",
     slipExplainer:
-      "Envie isto ao seu amigo. Ele cola no Satchel para aceitar. Nada fica bloqueado; expira em {ttl}.",
+      "Envie isto ao seu amigo. Ele cola no PEP-DEX para aceitar. Nada fica bloqueado; expira em {ttl}.",
     copy: "Copiar",
     copied: "Copiado",
     makeAnother: "Criar outro",
@@ -179,9 +179,9 @@ export const ptBR: Bundle = {
     intro:
       "Um merchant é uma identidade de negociação — com sua própria seed e histórico de swaps. Negociar sob um merchant diferente mantém os contextos não vinculáveis (uma identidade descartável). Suas moedas principais ficam na sua própria carteira, não aqui.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Bem-vindo ao Satchel",
+    welcomeTitle: "Bem-vindo ao PEP-DEX",
     welcomeIntro:
-      "O Satchel negocia sob um “merchant” — uma identidade de negociação com sua própria seed. Você ainda não tem nenhuma: crie uma nova ou importe uma frase de recuperação existente para começar.",
+      "O PEP-DEX negocia sob um “merchant” — uma identidade de negociação com sua própria seed. Você ainda não tem nenhuma: crie uma nova ou importe uma frase de recuperação existente para começar.",
     importMerchant: "Importar um merchant",
     none: "Nenhum merchant ainda.",
     switch: "trocar",
@@ -215,7 +215,7 @@ export const ptBR: Bundle = {
     recoveryLabel: "Frase de recuperação",
     encrypt: "Criptografar",
     encryptDesc:
-      "Uma senha protege a seed em repouso. Você a digita uma vez por sessão — o Satchel nunca a armazena. Observação: o refund automático sem supervisão fica pausado após um reinício até você digitá-la novamente.",
+      "Uma senha protege a seed em repouso. Você a digita uma vez por sessão — o PEP-DEX nunca a armazena. Observação: o refund automático sem supervisão fica pausado após um reinício até você digitá-la novamente.",
     noPassphrase: "Sem senha (recomendado)",
     noPassphraseDesc:
       "O refund automático continua funcionando após reinícios, sem nada a digitar — esta é apenas uma seed quente de trânsito. Custo: acesso ao arquivo/host expõe as chaves de trânsito e a identidade deste merchant.",
@@ -223,7 +223,7 @@ export const ptBR: Bundle = {
     passphrasePlaceholder: "escolha uma senha",
     revealTitle: "Anote sua frase de recuperação",
     revealBody:
-      "Qualquer um com estas palavras controla as chaves quentes deste merchant. O Satchel não guarda cópia — armazene-a offline. A seguir, você confirmará algumas palavras.",
+      "Qualquer um com estas palavras controla as chaves quentes deste merchant. O PEP-DEX não guarda cópia — armazene-a offline. A seguir, você confirmará algumas palavras.",
     ackLabel: "Anotei minha frase de recuperação.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Configurar {label}",
@@ -304,10 +304,10 @@ export const ptBR: Bundle = {
   status: {
     notConnectedTitle: "Não conectado à engine",
     disconnectedBody:
-      "O Satchel não consegue alcançar a engine. Ela pode ainda estar iniciando, ou as conexões de node do merchant ativo podem estar fora do ar. Tente novamente ou troque de merchant pelo seletor no topo.",
-    openInSatchel: "Abrir isto no Satchel",
+      "O PEP-DEX não consegue alcançar a engine. Ela pode ainda estar iniciando, ou as conexões de node do merchant ativo podem estar fora do ar. Tente novamente ou troque de merchant pelo seletor no topo.",
+    openInSatchel: "Abrir isto no PEP-DEX",
     noTauriBody:
-      "Esta é a interface do Satchel — ela precisa da ponte Tauri para alcançar a engine. Inicie o app desktop (cargo tauri dev) em vez de um navegador.",
+      "Esta é a interface do PEP-DEX — ela precisa da ponte Tauri para alcançar a engine. Inicie o app desktop (cargo tauri dev) em vez de um navegador.",
   },
   settings: {
     title: "Configurações",
@@ -322,7 +322,7 @@ export const ptBR: Bundle = {
     themeDark: "Escuro",
     themeLight: "Claro",
     themeSystem: "Sistema",
-    themeHint: "Escolha a aparência do Satchel. Sistema segue a configuração do seu SO.",
+    themeHint: "Escolha a aparência do PEP-DEX. Sistema segue a configuração do seu SO.",
     language: "Idioma",
     languageHint: "Mais idiomas chegam à medida que traduções são contribuídas.",
     network: "Rede",
@@ -371,11 +371,11 @@ export const ptBR: Bundle = {
       "O id desta instalação. Se você rodar a mesma seed em mais de uma máquina, cada uma conduz seus próprios swaps — as outras aparecem apenas para leitura como “Outra máquina” no dock de swaps, e você pode assumi-las aqui se uma parar. O uso em várias máquinas é para failover e recuperação, não para negociar de duas máquinas ao mesmo tempo (elas compartilham um único saldo).",
     trustModel: "Onde suas chaves ficam",
     trustModelBody:
-      "Os segredos ficam na engine, nunca no Satchel. A seed do merchant fica na pasta de dados da engine (criptografada ou em texto puro — sua escolha); o Satchel não armazena seed nem senha. A seed é quente por design (apenas chaves de trânsito) — varra ganhos consideráveis para sua própria carteira fria (cold wallet).",
+      "Os segredos ficam na engine, nunca no PEP-DEX. A seed do merchant fica na pasta de dados da engine (criptografada ou em texto puro — sua escolha); o PEP-DEX não armazena seed nem senha. A seed é quente por design (apenas chaves de trânsito) — varra ganhos consideráveis para sua própria carteira fria (cold wallet).",
   },
   coins: {
     intro:
-      "Conecte cada moeda ao seu próprio node. A primeira URL é a carteira do seu próprio node — ela financia as pernas do seu swap e recebe os ganhos. Antes de salvar qualquer coisa, o Satchel verifica o bloco gênese do node para que os fundos nunca sejam enviados à chain errada. As conexões são compartilhadas entre todos os seus merchants.",
+      "Conecte cada moeda ao seu próprio node. A primeira URL é a carteira do seu próprio node — ela financia as pernas do seu swap e recebe os ganhos. Antes de salvar qualquer coisa, o PEP-DEX verifica o bloco gênese do node para que os fundos nunca sejam enviados à chain errada. As conexões são compartilhadas entre todos os seus merchants.",
     networkBadge: "Configurando para a rede {network}",
     needMerchant:
       "Conecte um merchant primeiro — a configuração de moedas precisa da engine rodando. Use o seletor de merchant no canto superior direito.",
@@ -403,7 +403,7 @@ export const ptBR: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Conectar {coin}",
     setupIntro:
-      "Aponte o Satchel para o seu próprio node {sym}. Nada é salvo até o node passar na verificação do bloco gênese — seus fundos só tocam a chain real do {sym}.",
+      "Aponte o PEP-DEX para o seu próprio node {sym}. Nada é salvo até o node passar na verificação do bloco gênese — seus fundos só tocam a chain real do {sym}.",
     confirmationsLabel: "Confirmações antes de final",
     confirmationsHint:
       "Quão profundo um funding ou redeem nesta chain deve estar antes de um swap agir sobre ele — a margem de segurança contra reorg. Faixa permitida {min}–{max}; deixe em branco para o padrão recomendado ({default}), que também é o máximo.",
@@ -476,7 +476,7 @@ export const ptBR: Bundle = {
     degradedWalletTip: "O servidor da carteira está inacessível — o saldo pode estar desatualizado e os envios usam os servidores de backup.",
     degradedViewsTip: "{down} de {total} servidores Electrum fora do ar — os servidores de backup estão cobrindo.",
     intro:
-      "Estas são as carteiras dos seus próprios nodes (as que a engine usa para financiar swaps e receber ganhos) — suas chaves, sua máquina. O Satchel nunca guarda suas moedas.",
+      "Estas são as carteiras dos seus próprios nodes (as que a engine usa para financiar swaps e receber ganhos) — suas chaves, sua máquina. O PEP-DEX nunca guarda suas moedas.",
     hotSeedNudge:
       "Esta é uma carteira de gastos em uma seed quente, não um cofre — varra saldos consideráveis para sua própria carteira fria/core.",
     notConnected: "Não conectado",
@@ -562,7 +562,7 @@ export const ptBR: Bundle = {
   corkboard: {
     noBoardTitle: "Nenhum Corkboard conectado",
     noBoardBody:
-      "Um Corkboard é um quadro de avisos compartilhado onde makers fixam ofertas. Ele nunca cruza negociações nem guarda moedas — aponte o Satchel para um em que você confie para navegar e publicar.",
+      "Um Corkboard é um quadro de avisos compartilhado onde makers fixam ofertas. Ele nunca cruza negociações nem guarda moedas — aponte o PEP-DEX para um em que você confie para navegar e publicar.",
     noPairs: "Nenhum par disponível",
     board: "Corkboard",
     boardSettings: "Configurar em Configurações",
@@ -570,7 +570,7 @@ export const ptBR: Bundle = {
     filterMine: "Minhas",
     allPairs: "Todos os pares",
     wireMismatchTip:
-      "Esta oferta foi publicada por uma versão incompatível do Satchel — um de vocês precisa atualizar antes de poder negociar.",
+      "Esta oferta foi publicada por uma versão incompatível do PEP-DEX — um de vocês precisa atualizar antes de poder negociar.",
     allPairsTip:
       "Navegue por todos os pares do board, incluindo moedas que você ainda não configurou — essas ofertas ficam apenas para visualização até você conectar a moeda.",
     noOffers: "Nenhuma oferta que você possa aceitar agora",
@@ -666,8 +666,8 @@ export const ptBR: Bundle = {
     cancelTitle: "Cancelar este swap?",
     cancelConfirm: "Cancelar swap",
     cancelKeep: "Manter",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "cancelado no Satchel",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "cancelado no PEP-DEX",
     cancelBody:
       "Isto abandona o swap antes de você ter feito o funding. Nada seu está bloqueado ainda, então você não perde nada — a oferta apenas não será concluída.",
     foreignGroup: "Outra máquina · {machine}",
@@ -743,7 +743,7 @@ export const ptBR: Bundle = {
     expand: "Expandir registro",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "não rodando dentro do Satchel — esta interface precisa da ponte Tauri",
+    noTauri: "não rodando dentro do PEP-DEX — esta interface precisa da ponte Tauri",
     startupError: "inicialização: {err}",
     notConnected: "não conectado: {err}",
     connected: "conectado ao pactd {version}",
@@ -838,7 +838,7 @@ export const ptBR: Bundle = {
     tab: "Notificações",
     section: "Notificações da área de trabalho",
     intro:
-      "Swaps demoram e correm por conta própria — receba uma notificação do sistema quando um deles atingir um marco enquanto o Satchel está em segundo plano. Nada dispara enquanto você está olhando para a janela.",
+      "Swaps demoram e correm por conta própria — receba uma notificação do sistema quando um deles atingir um marco enquanto o PEP-DEX está em segundo plano. Nada dispara enquanto você está olhando para a janela.",
     master: "Ativar notificações",
     masterHint: "Interruptor geral — liga ou desliga todas as notificações abaixo.",
     evStarted: "Swap iniciado",
@@ -852,22 +852,22 @@ export const ptBR: Bundle = {
     evReorg: "Avisos de reorg",
     evReorgHint: "Uma reorganização da chain afetou um swap seu — sendo verificado novamente.",
     test: "Enviar uma notificação de teste",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "As notificações estão funcionando.",
     denied:
-      "O sistema está bloqueando as notificações — permita o Satchel nas configurações de notificação do seu sistema.",
+      "O sistema está bloqueando as notificações — permita o PEP-DEX nas configurações de notificação do seu sistema.",
     testSent:
-      "Entregue ao sistema. Se nenhuma notificação apareceu: builds de desenvolvimento (não empacotadas) costumam ser suprimidas — o Windows só exibe notificações de forma confiável para apps instalados. O Satchel instalado notifica normalmente; verifique também o Não perturbe / as configurações de notificação.",
+      "Entregue ao sistema. Se nenhuma notificação apareceu: builds de desenvolvimento (não empacotadas) costumam ser suprimidas — o Windows só exibe notificações de forma confiável para apps instalados. O PEP-DEX instalado notifica normalmente; verifique também o Não perturbe / as configurações de notificação.",
     titleStarted: "Swap iniciado",
     titleLocks: "Atualização do swap",
     titleCompleted: "Swap concluído",
     titleFailed: "Swap não concluído",
     titleReorg: "Aviso de reorg",
     reorgBody: "{coin}: reorganização da chain detectada — as confirmações estão sendo verificadas novamente.",
-    trayNone: "Satchel — nenhum swap em andamento",
-    trayOne: "Satchel — 1 swap em andamento",
-    trayMany: "Satchel — {count} swaps em andamento",
-    trayOpen: "Abrir o Satchel",
+    trayNone: "PEP-DEX — nenhum swap em andamento",
+    trayOne: "PEP-DEX — 1 swap em andamento",
+    trayMany: "PEP-DEX — {count} swaps em andamento",
+    trayOpen: "Abrir o PEP-DEX",
     trayQuit: "Sair",
   },
   exit: {
@@ -879,7 +879,7 @@ export const ptBR: Bundle = {
     liveBodyMany:
       "{count} swaps estão em andamento. Eles são governados por timelocks on-chain — a engine precisa continuar rodando para fazer o redeem ou refund antes do prazo.",
     keepRunningExplain:
-      "Fechar a janela mantém a engine rodando em segundo plano, então ela conclui o swap sem interface. Você pode reabrir o Satchel a qualquer momento para conferir.",
+      "Fechar a janela mantém a engine rodando em segundo plano, então ela conclui o swap sem interface. Você pode reabrir o PEP-DEX a qualquer momento para conferir.",
     forceQuitWarn: "Forçar o encerramento agora para a engine e pode causar perda de fundos.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Para forçar o encerramento mesmo assim, digite {word} abaixo.",
@@ -890,24 +890,24 @@ export const ptBR: Bundle = {
     forceQuit: "Forçar encerramento",
     offersTitle: "Você tem ofertas publicadas",
     offersBodyOne:
-      "1 oferta sua ainda está no Corkboard. Ofertas não bloqueiam nada, mas deixá-la no ar significa que contrapartes ainda podem aceitá-la enquanto o Satchel estiver fechado — a engine atenderá o aceite.",
+      "1 oferta sua ainda está no Corkboard. Ofertas não bloqueiam nada, mas deixá-la no ar significa que contrapartes ainda podem aceitá-la enquanto o PEP-DEX estiver fechado — a engine atenderá o aceite.",
     offersBodyMany:
-      "{count} ofertas suas ainda estão no Corkboard. Ofertas não bloqueiam nada, mas deixá-las no ar significa que contrapartes ainda podem aceitá-las enquanto o Satchel estiver fechado — a engine atenderá os aceites.",
+      "{count} ofertas suas ainda estão no Corkboard. Ofertas não bloqueiam nada, mas deixá-las no ar significa que contrapartes ainda podem aceitá-las enquanto o PEP-DEX estiver fechado — a engine atenderá os aceites.",
     withdrawExit: "Retirar todas e sair",
     handoffFailed:
-      "Não foi possível deixar o motor rodando em segundo plano: {err}. O Satchel continua aberto e o motor segue vigiando suas trocas — corrija o problema e tente novamente.",
+      "Não foi possível deixar o motor rodando em segundo plano: {err}. O PEP-DEX continua aberto e o motor segue vigiando suas trocas — corrija o problema e tente novamente.",
   },
   unlock: {
     title: "Desbloquear merchant",
     body:
-      "A seed deste merchant está criptografada. Digite a senha dela para desbloqueá-la nesta sessão — o Satchel a mantém apenas em memória e a esquece ao sair.",
+      "A seed deste merchant está criptografada. Digite a senha dela para desbloqueá-la nesta sessão — o PEP-DEX a mantém apenas em memória e a esquece ao sair.",
     switchMerchant: "Trocar merchant",
     unlock: "Desbloquear",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Quanto vale 1 {sym} no seu próprio dinheiro — EUR, USD, RMB, o que você usa para pensar. Todo valor em ~Cash deriva das suas cotações, lembradas por moeda. Apenas exibição — o Satchel nunca busca preços.",
+      "Quanto vale 1 {sym} no seu próprio dinheiro — EUR, USD, RMB, o que você usa para pensar. Todo valor em ~Cash deriva das suas cotações, lembradas por moeda. Apenas exibição — o PEP-DEX nunca busca preços.",
     cashrateNoContext:
       "Acinzentado aqui — a cotação se vincula ao par que você está vendo. Abra o Corkboard ou um formulário de oferta para definir a cotação da moeda de quote dele.",
     cashUnit: "~Cash",

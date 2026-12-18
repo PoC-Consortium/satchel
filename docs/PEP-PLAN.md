@@ -65,3 +65,12 @@ Stand 18.12.2026: Alle Rust-Lockfiles und die UI ohne bekannte Schwachstellen (`
 - Endgültiger Programmname (Repo heißt pep-dex).
 - Zeitpunkt der Electrum-Server.
 - Wer die rechtliche Prüfung macht.
+
+## 18.12.2026 – Aussehen und Coins
+- Bitcoin PoCX ist vorerst aus: `disabled_coins = ["btcx"]` in `satchel/coins.toml` (wirkt auf Engine-Registry und Coin-Vorlagen; gespeicherte btcx-Verbindungen werden beim Start übersprungen). Zum Wiedereinschalten den Eintrag löschen. Das Test-Harness nutzt eine Kopie ohne diese Zeile (upstream-btcx-Tests bleiben).
+- Alles Sichtbare heißt PEP-DEX: 26 Sprachdateien, Fenstertitel, Tray, Fehlermeldungen, Installer-Beschreibung. Einstellungsdatei heißt jetzt `pep-dex.json` (eine alte `satchel.json` wird einmalig übernommen).
+- Hauptfarbe Pepecoin-Grün (#269B4D hell / #3fae66 dunkel) statt Satchel-Gold. Programm-Icon: Zauberer-Pepe (Bildrechte vor öffentlicher Verteilung klären).
+- Coin-Symbole: PEP aus dem Pepecoin Brand Kit, LTC/DOGE aus cryptocurrency-icons (CC0).
+- Fix: Die Oberfläche verlangte für HTLC noch SegWit – PEP/DOGE-Paare fehlten. Jetzt wie die Engine (nur CLTV), Test `pep-pairs.spec.ts`.
+- MIT-Lizenz (PoC Consortium) bleibt im Repo und wird als `LICENSE` mit ausgeliefert – das verlangt die Lizenz.
+- Intern heißen Ordner/Crates weiter `satchel`, `pact` usw. (für Upstream-Merges); für Nutzer unsichtbar.

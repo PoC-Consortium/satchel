@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const hi: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const hi: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "स्व-अभिरक्षा (self-custody) — आपकी keys, आपकी ज़िम्मेदारी",
-    body: "Satchel नॉन-कस्टोडियल atomic swap करता है: keys केवल आपके पास रहती हैं, और स्वैप के दौरान एक merchant का seed hot ट्रांज़िट keys रखता है। स्वैप protocol (v1 HTLC और v2 Taproot/MuSig2) की समीक्षा हो चुकी है और ये mainnet पर लाइव हैं। MIT-लाइसेंस के तहत, बिना किसी वारंटी के, जैसा है वैसा ही प्रदान किया गया — अपना recovery phrase बैक अप करें और अपने जोखिम पर उपयोग करें।",
+    body: "PEP-DEX नॉन-कस्टोडियल atomic swap करता है: keys केवल आपके पास रहती हैं, और स्वैप के दौरान एक merchant का seed hot ट्रांज़िट keys रखता है। स्वैप protocol (v1 HTLC और v2 Taproot/MuSig2) की समीक्षा हो चुकी है और ये mainnet पर लाइव हैं। MIT-लाइसेंस के तहत, बिना किसी वारंटी के, जैसा है वैसा ही प्रदान किया गया — अपना recovery phrase बैक अप करें और अपने जोखिम पर उपयोग करें।",
   },
   nav: {
     public: "सार्वजनिक",
@@ -92,7 +92,7 @@ export const hi: Bundle = {
     makeSlip: "slip बनाएँ",
     slipTitle: "आपकी निजी offer slip",
     slipExplainer:
-      "इसे अपने मित्र को भेजें। वे इसे लेने के लिए Satchel में पेस्ट करते हैं। कुछ भी लॉक नहीं होता; यह {ttl} में समाप्त हो जाती है।",
+      "इसे अपने मित्र को भेजें। वे इसे लेने के लिए PEP-DEX में पेस्ट करते हैं। कुछ भी लॉक नहीं होता; यह {ttl} में समाप्त हो जाती है।",
     copy: "कॉपी करें",
     copied: "कॉपी हो गया",
     makeAnother: "एक और बनाएँ",
@@ -179,9 +179,9 @@ export const hi: Bundle = {
     intro:
       "एक merchant एक व्यापारिक पहचान है — इसका अपना seed और स्वैप इतिहास होता है। किसी अलग merchant के तहत व्यापार करने से संदर्भ अलग-अलग बने रहते हैं (एक बर्नर पहचान)। आपके मुख्य coins आपके अपने wallet में रहते हैं, यहाँ नहीं।",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Satchel में आपका स्वागत है",
+    welcomeTitle: "PEP-DEX में आपका स्वागत है",
     welcomeIntro:
-      "Satchel एक “merchant” के तहत व्यापार करता है — एक व्यापारिक पहचान जिसका अपना seed होता है। आपके पास अभी कोई नहीं है: शुरू करने के लिए एक नया बनाएँ, या एक मौजूदा recovery phrase आयात करें।",
+      "PEP-DEX एक “merchant” के तहत व्यापार करता है — एक व्यापारिक पहचान जिसका अपना seed होता है। आपके पास अभी कोई नहीं है: शुरू करने के लिए एक नया बनाएँ, या एक मौजूदा recovery phrase आयात करें।",
     importMerchant: "एक merchant आयात करें",
     none: "अभी कोई merchants नहीं।",
     switch: "स्विच करें",
@@ -215,7 +215,7 @@ export const hi: Bundle = {
     recoveryLabel: "Recovery phrase",
     encrypt: "एन्क्रिप्ट करें",
     encryptDesc:
-      "एक passphrase seed को निष्क्रिय अवस्था में सुरक्षित रखता है। आप इसे प्रति सत्र एक बार दर्ज करते हैं — Satchel इसे कभी संग्रहीत नहीं करता। ध्यान दें: पुनरारंभ के बाद आपके इसे फिर से दर्ज करने तक अनअटेंडेड auto-refund रुक जाता है।",
+      "एक passphrase seed को निष्क्रिय अवस्था में सुरक्षित रखता है। आप इसे प्रति सत्र एक बार दर्ज करते हैं — PEP-DEX इसे कभी संग्रहीत नहीं करता। ध्यान दें: पुनरारंभ के बाद आपके इसे फिर से दर्ज करने तक अनअटेंडेड auto-refund रुक जाता है।",
     noPassphrase: "कोई passphrase नहीं (अनुशंसित)",
     noPassphraseDesc:
       "रिबूट के दौरान auto-refund बिना कुछ दर्ज किए काम करता रहता है — यह केवल एक hot ट्रांज़िट seed है। लागत: फ़ाइल/होस्ट तक पहुँच इस merchant की ट्रांज़िट keys + पहचान को उजागर करती है।",
@@ -223,7 +223,7 @@ export const hi: Bundle = {
     passphrasePlaceholder: "एक passphrase चुनें",
     revealTitle: "अपना recovery phrase लिख लें",
     revealBody:
-      "इन शब्दों वाला कोई भी व्यक्ति इस merchant की hot keys को नियंत्रित करता है। Satchel कोई प्रति नहीं रखता — इसे ऑफ़लाइन संग्रहीत करें। आगे आप कुछ शब्दों की पुष्टि करेंगे।",
+      "इन शब्दों वाला कोई भी व्यक्ति इस merchant की hot keys को नियंत्रित करता है। PEP-DEX कोई प्रति नहीं रखता — इसे ऑफ़लाइन संग्रहीत करें। आगे आप कुछ शब्दों की पुष्टि करेंगे।",
     ackLabel: "मैंने अपना recovery phrase लिख लिया है।",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "{label} सेट अप करें",
@@ -304,10 +304,10 @@ export const hi: Bundle = {
   status: {
     notConnectedTitle: "engine से कनेक्ट नहीं है",
     disconnectedBody:
-      "Satchel engine तक नहीं पहुँच पा रहा। यह अब भी शुरू हो रहा हो सकता है, या सक्रिय merchant के node कनेक्शन बंद हो सकते हैं। पुनः प्रयास करें, या ऊपर सेलेक्टर से merchant स्विच करें।",
-    openInSatchel: "इसे Satchel में खोलें",
+      "PEP-DEX engine तक नहीं पहुँच पा रहा। यह अब भी शुरू हो रहा हो सकता है, या सक्रिय merchant के node कनेक्शन बंद हो सकते हैं। पुनः प्रयास करें, या ऊपर सेलेक्टर से merchant स्विच करें।",
+    openInSatchel: "इसे PEP-DEX में खोलें",
     noTauriBody:
-      "यह Satchel का UI है — engine तक पहुँचने के लिए इसे Tauri ब्रिज की आवश्यकता है। ब्राउज़र के बजाय डेस्कटॉप ऐप (cargo tauri dev) लॉन्च करें।",
+      "यह PEP-DEX का UI है — engine तक पहुँचने के लिए इसे Tauri ब्रिज की आवश्यकता है। ब्राउज़र के बजाय डेस्कटॉप ऐप (cargo tauri dev) लॉन्च करें।",
   },
   settings: {
     title: "सेटिंग्स",
@@ -322,7 +322,7 @@ export const hi: Bundle = {
     themeDark: "डार्क",
     themeLight: "लाइट",
     themeSystem: "सिस्टम",
-    themeHint: "चुनें कि Satchel कैसा दिखता है। सिस्टम आपकी OS सेटिंग का अनुसरण करता है।",
+    themeHint: "चुनें कि PEP-DEX कैसा दिखता है। सिस्टम आपकी OS सेटिंग का अनुसरण करता है।",
     language: "भाषा",
     languageHint: "जैसे-जैसे अनुवाद योगदान किए जाते हैं और भाषाएँ जुड़ती जाती हैं।",
     network: "Network",
@@ -371,11 +371,11 @@ export const hi: Bundle = {
       "इस इंस्टॉल की id। यदि आप एक ही seed को एक से अधिक मशीनों पर चलाते हैं, तो हर मशीन अपने खुद के स्वैप चलाती है — बाकी swap dock में केवल-पढ़ने के रूप में “दूसरी मशीन” के रूप में दिखती हैं, और यदि कोई रुक जाए तो आप उन्हें यहाँ अपने नियंत्रण में ले सकते हैं। बहु-मशीन उपयोग failover और रिकवरी के लिए है, दो मशीनों से एक साथ व्यापार करने के लिए नहीं (वे एक ही बैलेंस साझा करती हैं)।",
     trustModel: "आपकी keys कहाँ रहती हैं",
     trustModelBody:
-      "Secrets engine में रहते हैं, कभी Satchel में नहीं। merchant seed engine के डेटा फ़ोल्डर में रहता है (एन्क्रिप्टेड या प्लेनटेक्स्ट — आपकी पसंद); Satchel कोई seed या passphrase संग्रहीत नहीं करता। seed डिज़ाइन के अनुसार hot है (केवल ट्रांज़िट keys) — बड़ी आय को अपने cold wallet में स्वीप करें।",
+      "Secrets engine में रहते हैं, कभी PEP-DEX में नहीं। merchant seed engine के डेटा फ़ोल्डर में रहता है (एन्क्रिप्टेड या प्लेनटेक्स्ट — आपकी पसंद); PEP-DEX कोई seed या passphrase संग्रहीत नहीं करता। seed डिज़ाइन के अनुसार hot है (केवल ट्रांज़िट keys) — बड़ी आय को अपने cold wallet में स्वीप करें।",
   },
   coins: {
     intro:
-      "हर coin को अपने node से कनेक्ट करें। पहला URL आपके node का अपना wallet है — यह आपके स्वैप legs को फंड करता है और आय प्राप्त करता है। कुछ भी सहेजने से पहले, Satchel node के genesis block की जाँच करता है ताकि funds कभी गलत chain पर न भेजे जाएँ। कनेक्शन आपके सभी merchants में साझा होते हैं।",
+      "हर coin को अपने node से कनेक्ट करें। पहला URL आपके node का अपना wallet है — यह आपके स्वैप legs को फंड करता है और आय प्राप्त करता है। कुछ भी सहेजने से पहले, PEP-DEX node के genesis block की जाँच करता है ताकि funds कभी गलत chain पर न भेजे जाएँ। कनेक्शन आपके सभी merchants में साझा होते हैं।",
     networkBadge: "{network} network के लिए कॉन्फ़िगर किया जा रहा है",
     needMerchant:
       "पहले एक merchant कनेक्ट करें — coin सेटअप के लिए engine का चलना आवश्यक है। ऊपर दाईं ओर merchant सेलेक्टर का उपयोग करें।",
@@ -403,7 +403,7 @@ export const hi: Bundle = {
     // CoinSetup dialog.
     setupTitle: "{coin} कनेक्ट करें",
     setupIntro:
-      "Satchel को अपने स्वयं के {sym} node पर इंगित करें। node के genesis-block चेक पास करने तक कुछ भी सहेजा नहीं जाता — आपके funds केवल असली {sym} chain को ही छूते हैं।",
+      "PEP-DEX को अपने स्वयं के {sym} node पर इंगित करें। node के genesis-block चेक पास करने तक कुछ भी सहेजा नहीं जाता — आपके funds केवल असली {sym} chain को ही छूते हैं।",
     confirmationsLabel: "अंतिम होने से पहले confirmations",
     confirmationsHint:
       "इस chain पर एक स्वैप के कार्य करने से पहले funding या redeem कितनी गहरी होनी चाहिए — reorg-सुरक्षा मार्जिन। अनुमत सीमा {min}–{max}; अनुशंसित डिफ़ॉल्ट ({default}) के लिए खाली छोड़ें, जो अधिकतम भी है।",
@@ -476,7 +476,7 @@ export const hi: Bundle = {
     degradedWalletTip: "Wallet सर्वर पहुँच से बाहर है — बैलेंस पुराना हो सकता है और भेजना backup सर्वरों पर चला जाता है।",
     degradedViewsTip: "{total} में से {down} Electrum सर्वर डाउन हैं — backup सर्वर संभाल रहे हैं।",
     intro:
-      "ये आपके अपने nodes के wallets हैं (वे जिन्हें engine स्वैप फंड करने और आय प्राप्त करने के लिए उपयोग करता है) — आपकी keys, आपकी मशीन। Satchel कभी आपके coins नहीं रखता।",
+      "ये आपके अपने nodes के wallets हैं (वे जिन्हें engine स्वैप फंड करने और आय प्राप्त करने के लिए उपयोग करता है) — आपकी keys, आपकी मशीन। PEP-DEX कभी आपके coins नहीं रखता।",
     hotSeedNudge:
       "यह एक hot seed पर एक खर्च-योग्य wallet है, vault नहीं — बड़ी राशियों को अपने cold/core wallet में स्वीप करें।",
     notConnected: "कनेक्ट नहीं है",
@@ -562,7 +562,7 @@ export const hi: Bundle = {
   corkboard: {
     noBoardTitle: "कोई Corkboard कनेक्ट नहीं",
     noBoardBody:
-      "Corkboard एक साझा बुलेटिन बोर्ड है जहाँ makers offers पिन करते हैं। यह कभी व्यापारों का मिलान नहीं करता या coins नहीं रखता — ब्राउज़ और पोस्ट करने के लिए Satchel को एक भरोसेमंद बोर्ड पर इंगित करें।",
+      "Corkboard एक साझा बुलेटिन बोर्ड है जहाँ makers offers पिन करते हैं। यह कभी व्यापारों का मिलान नहीं करता या coins नहीं रखता — ब्राउज़ और पोस्ट करने के लिए PEP-DEX को एक भरोसेमंद बोर्ड पर इंगित करें।",
     noPairs: "कोई pairs उपलब्ध नहीं",
     board: "Corkboard",
     boardSettings: "Settings में कॉन्फ़िगर करें",
@@ -570,7 +570,7 @@ export const hi: Bundle = {
     filterMine: "मेरे",
     allPairs: "सभी pairs",
     wireMismatchTip:
-      "यह offer एक असंगत Satchel रिलीज़ से पोस्ट किया गया — व्यापार से पहले आप दोनों में से एक को अपडेट करना होगा।",
+      "यह offer एक असंगत PEP-DEX रिलीज़ से पोस्ट किया गया — व्यापार से पहले आप दोनों में से एक को अपडेट करना होगा।",
     allPairsTip:
       "बोर्ड के हर pair को ब्राउज़ करें, उन coins समेत जो आपने सेट अप नहीं किए — वे offers तब तक केवल देखने के लिए हैं जब तक आप उस coin को कनेक्ट नहीं करते।",
     noOffers: "अभी आप कोई offer नहीं ले सकते",
@@ -666,8 +666,8 @@ export const hi: Bundle = {
     cancelTitle: "इस स्वैप को रद्द करें?",
     cancelConfirm: "स्वैप रद्द करें",
     cancelKeep: "इसे रखें",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "Satchel में रद्द किया गया",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "PEP-DEX में रद्द किया गया",
     cancelBody:
       "यह फंडिंग से पहले स्वैप को छोड़ देता है। अभी आपका कुछ भी लॉक नहीं है, इसलिए आप कुछ नहीं खोते — offer बस पूरा नहीं होगा।",
     foreignGroup: "दूसरी मशीन · {machine}",
@@ -743,7 +743,7 @@ export const hi: Bundle = {
     expand: "लॉग विस्तृत करें",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "Satchel के अंदर नहीं चल रहा — इस UI को Tauri ब्रिज की आवश्यकता है",
+    noTauri: "PEP-DEX के अंदर नहीं चल रहा — इस UI को Tauri ब्रिज की आवश्यकता है",
     startupError: "startup: {err}",
     notConnected: "कनेक्ट नहीं: {err}",
     connected: "pactd {version} से कनेक्टेड",
@@ -838,7 +838,7 @@ export const hi: Bundle = {
     tab: "सूचनाएँ",
     section: "डेस्कटॉप सूचनाएँ",
     intro:
-      "स्वैप में समय लगता है और वे अपने आप चलते हैं — जब Satchel पृष्ठभूमि में हो और कोई स्वैप किसी पड़ाव पर पहुँचे, तो OS सूचना पाएँ। जब आप विंडो देख रहे हों तो कुछ नहीं आता।",
+      "स्वैप में समय लगता है और वे अपने आप चलते हैं — जब PEP-DEX पृष्ठभूमि में हो और कोई स्वैप किसी पड़ाव पर पहुँचे, तो OS सूचना पाएँ। जब आप विंडो देख रहे हों तो कुछ नहीं आता।",
     master: "सूचनाएँ चालू करें",
     masterHint: "मुख्य स्विच — नीचे की हर सूचना को चालू या बंद करता है।",
     evStarted: "स्वैप शुरू हुआ",
@@ -853,21 +853,21 @@ export const hi: Bundle = {
     evReorgHint:
       "एक chain reorganization ने आपके किसी चालू स्वैप को छुआ — फिर से जाँच हो रही है।",
     test: "एक परीक्षण सूचना भेजें",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "सूचनाएँ काम कर रही हैं।",
-    denied: "OS सूचनाएँ रोक रहा है — अपने सिस्टम की सूचना सेटिंग्स में Satchel को अनुमति दें।",
+    denied: "OS सूचनाएँ रोक रहा है — अपने सिस्टम की सूचना सेटिंग्स में PEP-DEX को अनुमति दें।",
     testSent:
-      "OS को सौंप दी गई। यदि कोई टोस्ट नहीं दिखा: विकास (बिना पैकेज वाले) बिल्ड अक्सर दबा दिए जाते हैं — Windows केवल इंस्टॉल किए गए ऐप्स के लिए ही भरोसेमंद ढंग से टोस्ट दिखाता है। इंस्टॉल किया हुआ Satchel सामान्य रूप से सूचित करता है; परेशान न करें / सूचना सेटिंग्स भी जाँचें।",
+      "OS को सौंप दी गई। यदि कोई टोस्ट नहीं दिखा: विकास (बिना पैकेज वाले) बिल्ड अक्सर दबा दिए जाते हैं — Windows केवल इंस्टॉल किए गए ऐप्स के लिए ही भरोसेमंद ढंग से टोस्ट दिखाता है। इंस्टॉल किया हुआ PEP-DEX सामान्य रूप से सूचित करता है; परेशान न करें / सूचना सेटिंग्स भी जाँचें।",
     titleStarted: "स्वैप शुरू हुआ",
     titleLocks: "स्वैप अपडेट",
     titleCompleted: "स्वैप पूरा हुआ",
     titleFailed: "स्वैप पूरा नहीं हुआ",
     titleReorg: "रीऑर्ग चेतावनी",
     reorgBody: "{coin}: chain reorganization पाया गया — कन्फ़र्मेशन फिर से जाँचे जा रहे हैं।",
-    trayNone: "Satchel — कोई स्वैप चालू नहीं",
-    trayOne: "Satchel — 1 स्वैप चालू",
-    trayMany: "Satchel — {count} स्वैप चालू",
-    trayOpen: "Satchel खोलें",
+    trayNone: "PEP-DEX — कोई स्वैप चालू नहीं",
+    trayOne: "PEP-DEX — 1 स्वैप चालू",
+    trayMany: "PEP-DEX — {count} स्वैप चालू",
+    trayOpen: "PEP-DEX खोलें",
     trayQuit: "बंद करें",
   },
   exit: {
@@ -879,7 +879,7 @@ export const hi: Bundle = {
     liveBodyMany:
       "{count} स्वैप मध्य-प्रवाह में हैं। ये on-chain timelocks द्वारा नियंत्रित हैं — डेडलाइन से पहले redeem या refund करने के लिए engine का चलते रहना ज़रूरी है।",
     keepRunningExplain:
-      "विंडो बंद करने पर engine पृष्ठभूमि में चलता रहता है, इसलिए यह स्वैप को बिना UI के पूरा करता है। आप इसकी जाँच के लिए Satchel कभी भी फिर से खोल सकते हैं।",
+      "विंडो बंद करने पर engine पृष्ठभूमि में चलता रहता है, इसलिए यह स्वैप को बिना UI के पूरा करता है। आप इसकी जाँच के लिए PEP-DEX कभी भी फिर से खोल सकते हैं।",
     forceQuitWarn: "अभी ज़बरदस्ती बंद करने से engine रुक जाता है और funds खो सकते हैं।",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "फिर भी ज़बरदस्ती बंद करने के लिए, नीचे {word} टाइप करें।",
@@ -890,24 +890,24 @@ export const hi: Bundle = {
     forceQuit: "ज़बरदस्ती बंद करें",
     offersTitle: "आपके offers पोस्ट किए गए हैं",
     offersBodyOne:
-      "आपका 1 offer अभी भी Corkboard पर है। Offers कुछ भी लॉक नहीं करते, पर इसे बने रहने देने का मतलब है कि Satchel बंद रहते हुए भी प्रतिपक्ष इसे ले सकते हैं — engine उस take की सेवा करेगा।",
+      "आपका 1 offer अभी भी Corkboard पर है। Offers कुछ भी लॉक नहीं करते, पर इसे बने रहने देने का मतलब है कि PEP-DEX बंद रहते हुए भी प्रतिपक्ष इसे ले सकते हैं — engine उस take की सेवा करेगा।",
     offersBodyMany:
-      "आपके {count} offers अभी भी Corkboard पर हैं। Offers कुछ भी लॉक नहीं करते, पर इन्हें बने रहने देने का मतलब है कि Satchel बंद रहते हुए भी प्रतिपक्ष इन्हें ले सकते हैं — engine उन takes की सेवा करेगा।",
+      "आपके {count} offers अभी भी Corkboard पर हैं। Offers कुछ भी लॉक नहीं करते, पर इन्हें बने रहने देने का मतलब है कि PEP-DEX बंद रहते हुए भी प्रतिपक्ष इन्हें ले सकते हैं — engine उन takes की सेवा करेगा।",
     withdrawExit: "सभी वापस लें और बाहर निकलें",
     handoffFailed:
-      "इंजन को पृष्ठभूमि में चलते रहने के लिए सौंपा नहीं जा सका: {err}. Satchel खुला रहता है और इंजन आपके स्वैप पर नज़र रखता रहता है — समस्या ठीक करें और फिर से प्रयास करें।",
+      "इंजन को पृष्ठभूमि में चलते रहने के लिए सौंपा नहीं जा सका: {err}. PEP-DEX खुला रहता है और इंजन आपके स्वैप पर नज़र रखता रहता है — समस्या ठीक करें और फिर से प्रयास करें।",
   },
   unlock: {
     title: "Merchant अनलॉक करें",
     body:
-      "इस merchant का seed एन्क्रिप्टेड है। इस सत्र के लिए इसे अनलॉक करने हेतु इसका passphrase दर्ज करें — Satchel इसे केवल मेमोरी में रखता है और बाहर निकलने पर भूल जाता है।",
+      "इस merchant का seed एन्क्रिप्टेड है। इस सत्र के लिए इसे अनलॉक करने हेतु इसका passphrase दर्ज करें — PEP-DEX इसे केवल मेमोरी में रखता है और बाहर निकलने पर भूल जाता है।",
     switchMerchant: "Merchant स्विच करें",
     unlock: "अनलॉक करें",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "आपकी अपनी मुद्रा में 1 {sym} की जो कीमत आप मानते हैं — EUR, USD, RMB, जिसमें भी आप सोचते हैं। हर ~Cash आँकड़ा आपकी दरों से निकलता है, जो हर coin के लिए याद रखी जाती हैं। केवल दिखाने के लिए — Satchel कभी कीमतें नहीं मँगाता।",
+      "आपकी अपनी मुद्रा में 1 {sym} की जो कीमत आप मानते हैं — EUR, USD, RMB, जिसमें भी आप सोचते हैं। हर ~Cash आँकड़ा आपकी दरों से निकलता है, जो हर coin के लिए याद रखी जाती हैं। केवल दिखाने के लिए — PEP-DEX कभी कीमतें नहीं मँगाता।",
     cashrateNoContext:
       "यहाँ धूसर है — दर उसी pair से जुड़ती है जिसे आप देख रहे हैं। उसके quote coin की दर सेट करने के लिए Corkboard या कोई offer फ़ॉर्म खोलें।",
     cashUnit: "~Cash",

@@ -101,7 +101,7 @@ def write_satchel_json(net_dir, coins, board_urls, nostr_relays, listen_port,
     if not auto_fund:
         del cfg["auto_fund"]
     os.makedirs(net_dir, exist_ok=True)
-    path = os.path.join(net_dir, "satchel.json")
+    path = os.path.join(net_dir, "pep-dex.json")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:  # no BOM
         json.dump(cfg, fh, indent=2)
         fh.write("\n")
@@ -111,7 +111,7 @@ def write_satchel_json(net_dir, coins, board_urls, nostr_relays, listen_port,
 def refresh_pactd_path(net_dir):
     """Viewer --persist: keep the user's config, but make pactd_path track
     this checkout."""
-    path = os.path.join(net_dir, "satchel.json")
+    path = os.path.join(net_dir, "pep-dex.json")
     with open(path, encoding="utf-8") as fh:
         cfg = json.load(fh)
     cfg["pactd_path"] = binaries.pactd().replace(os.sep, "/")
@@ -134,7 +134,9 @@ def copy_coin_templates(net_dir):
     icon next to satchel.json, so Satchel AND its managed pactd resolve the
     `ltc` template. Harmless when ltc is unused."""
     src = os.path.join(binaries.REPO_DIR, "satchel")
-    shutil.copy2(os.path.join(src, "coins.toml"), os.path.join(net_dir, "coins.toml"))
+    from framework.stack import harness_coins_text
+    with open(os.path.join(net_dir, "coins.toml"), "w", encoding="utf-8") as f:
+        f.write(harness_coins_text())
     shutil.copy2(os.path.join(src, "ltc.svg"), os.path.join(net_dir, "ltc.svg"))
 
 

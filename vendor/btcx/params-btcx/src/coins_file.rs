@@ -32,6 +32,21 @@ pub struct CoinFile {
     /// `[[coin]]` array.
     #[serde(default, rename = "coin")]
     pub coins: Vec<CoinEntry>,
+    /// pep-dex: coin ids to switch off entirely — built-ins included (e.g.
+    /// `["btcx"]`). A disabled coin is not offered, listed or tradable.
+    #[serde(default)]
+    pub disabled_coins: Vec<String>,
+}
+
+/// pep-dex: the lowercase ids listed under top-level `disabled_coins`.
+pub fn parse_disabled(toml_str: &str) -> Result<Vec<String>> {
+    let file: CoinFile = toml::from_str(toml_str).context("parsing coins.toml")?;
+    Ok(file
+        .disabled_coins
+        .iter()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect())
 }
 
 /// One `[[coin]]` entry.

@@ -169,6 +169,7 @@ export default function Sidebar({
               fontWeight: 700,
               fontSize: 20,
               lineHeight: 1.1,
+              whiteSpace: "nowrap",
               color: "primary.main",
             }}
           >

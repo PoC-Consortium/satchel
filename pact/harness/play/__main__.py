@@ -197,7 +197,7 @@ def run_viewer(args):
         subprocess.run(["cargo", "build", "--manifest-path",
                         os.path.join(binaries.PACT_DIR, "Cargo.toml"),
                         "-p", "pactd", "-p", "pact-cli"], check=True)
-    cfg = os.path.join(view_dir, "satchel.json")
+    cfg = os.path.join(view_dir, "pep-dex.json")
     if args.persist and os.path.exists(cfg):
         satchel.refresh_pactd_path(view_dir)
         print("[viewer] reusing existing satchel.json (your setup persists).")

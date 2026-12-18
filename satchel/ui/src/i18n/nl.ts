@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const nl: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const nl: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Zelfbeheer — jouw sleutels, jouw verantwoordelijkheid",
-    body: "Satchel voert non-custodial atomic swaps uit: alleen jij beheert je sleutels, en het seed van een merchant houdt hot transit-sleutels vast terwijl een swap loopt. De swap-protocollen (v1 HTLC en v2 Taproot/MuSig2) zijn beoordeeld en draaien live op mainnet. MIT-gelicentieerd en geleverd zoals het is, zonder enige garantie — maak een back-up van je herstelzin en gebruik op eigen risico.",
+    body: "PEP-DEX voert non-custodial atomic swaps uit: alleen jij beheert je sleutels, en het seed van een merchant houdt hot transit-sleutels vast terwijl een swap loopt. De swap-protocollen (v1 HTLC en v2 Taproot/MuSig2) zijn beoordeeld en draaien live op mainnet. MIT-gelicentieerd en geleverd zoals het is, zonder enige garantie — maak een back-up van je herstelzin en gebruik op eigen risico.",
   },
   nav: {
     public: "Openbaar",
@@ -92,7 +92,7 @@ export const nl: Bundle = {
     makeSlip: "Slip aanmaken",
     slipTitle: "Je privé aanbod-slip",
     slipExplainer:
-      "Stuur dit naar je vriend. Hij plakt het in Satchel om het aan te nemen. Er wordt niets vergrendeld; het verloopt over {ttl}.",
+      "Stuur dit naar je vriend. Hij plakt het in PEP-DEX om het aan te nemen. Er wordt niets vergrendeld; het verloopt over {ttl}.",
     copy: "Kopiëren",
     copied: "Gekopieerd",
     makeAnother: "Maak er nog een",
@@ -179,9 +179,9 @@ export const nl: Bundle = {
     intro:
       "Een merchant is één handelsidentiteit — met een eigen seed en swap-geschiedenis. Handelen onder een andere merchant houdt contexten onkoppelbaar (een wegwerpidentiteit). Je belangrijkste munten staan in je eigen wallet, niet hier.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Welkom bij Satchel",
+    welcomeTitle: "Welkom bij PEP-DEX",
     welcomeIntro:
-      "Satchel handelt onder een “merchant” — één handelsidentiteit met een eigen seed. Je hebt er nog geen: maak een nieuwe aan, of importeer een bestaande herstelzin om te beginnen.",
+      "PEP-DEX handelt onder een “merchant” — één handelsidentiteit met een eigen seed. Je hebt er nog geen: maak een nieuwe aan, of importeer een bestaande herstelzin om te beginnen.",
     importMerchant: "Importeer een merchant",
     none: "Nog geen merchants.",
     switch: "wisselen",
@@ -215,7 +215,7 @@ export const nl: Bundle = {
     recoveryLabel: "Herstelzin",
     encrypt: "Versleutelen",
     encryptDesc:
-      "Een wachtwoordzin beschermt het seed in rust. Je voert hem één keer per sessie in — Satchel slaat hem nooit op. Let op: onbeheerde auto-refund pauzeert na een herstart tot je hem opnieuw invoert.",
+      "Een wachtwoordzin beschermt het seed in rust. Je voert hem één keer per sessie in — PEP-DEX slaat hem nooit op. Let op: onbeheerde auto-refund pauzeert na een herstart tot je hem opnieuw invoert.",
     noPassphrase: "Geen wachtwoordzin (aanbevolen)",
     noPassphraseDesc:
       "Auto-refund blijft werken na herstarts zonder dat er iets ingevoerd hoeft te worden — dit is slechts een hot transit-seed. Kosten: bestands-/host-toegang stelt de transit-sleutels + identiteit van deze merchant bloot.",
@@ -223,7 +223,7 @@ export const nl: Bundle = {
     passphrasePlaceholder: "kies een wachtwoordzin",
     revealTitle: "Schrijf je herstelzin op",
     revealBody:
-      "Iedereen met deze woorden beheert de hot keys van deze merchant. Satchel bewaart geen kopie — bewaar hem offline. Hierna bevestig je een paar woorden.",
+      "Iedereen met deze woorden beheert de hot keys van deze merchant. PEP-DEX bewaart geen kopie — bewaar hem offline. Hierna bevestig je een paar woorden.",
     ackLabel: "Ik heb mijn herstelzin opgeschreven.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Stel {label} in",
@@ -304,10 +304,10 @@ export const nl: Bundle = {
   status: {
     notConnectedTitle: "Niet verbonden met de engine",
     disconnectedBody:
-      "Satchel kan de engine niet bereiken. Hij is mogelijk nog aan het opstarten, of de node-verbindingen van de actieve merchant liggen eruit. Probeer opnieuw, of wissel van merchant via de selector bovenaan.",
-    openInSatchel: "Open dit in Satchel",
+      "PEP-DEX kan de engine niet bereiken. Hij is mogelijk nog aan het opstarten, of de node-verbindingen van de actieve merchant liggen eruit. Probeer opnieuw, of wissel van merchant via de selector bovenaan.",
+    openInSatchel: "Open dit in PEP-DEX",
     noTauriBody:
-      "Dit is de UI van Satchel — hij heeft de Tauri-brug nodig om de engine te bereiken. Start de desktop-app (cargo tauri dev) in plaats van een browser.",
+      "Dit is de UI van PEP-DEX — hij heeft de Tauri-brug nodig om de engine te bereiken. Start de desktop-app (cargo tauri dev) in plaats van een browser.",
   },
   settings: {
     title: "Instellingen",
@@ -322,7 +322,7 @@ export const nl: Bundle = {
     themeDark: "Donker",
     themeLight: "Licht",
     themeSystem: "Systeem",
-    themeHint: "Kies hoe Satchel eruitziet. Systeem volgt je OS-instelling.",
+    themeHint: "Kies hoe PEP-DEX eruitziet. Systeem volgt je OS-instelling.",
     language: "Taal",
     languageHint: "Meer talen verschijnen naarmate vertalingen worden bijgedragen.",
     network: "Netwerk",
@@ -371,11 +371,11 @@ export const nl: Bundle = {
       "De id van deze installatie. Als je hetzelfde seed op meer dan één machine draait, bestuurt elk zijn eigen swaps — de andere verschijnen alleen-lezen als “Een andere machine” in de swaps-dock, en je kunt ze hier overnemen als er een stopt. Gebruik op meerdere machines is voor failover en herstel, niet om vanaf twee machines tegelijk te handelen (ze delen één saldo).",
     trustModel: "Waar je sleutels staan",
     trustModelBody:
-      "Geheimen staan in de engine, nooit in Satchel. Het merchant-seed staat in de datamap van de engine (versleuteld of platte tekst — jouw keuze); Satchel slaat geen seed of wachtwoordzin op. Het seed is bewust hot (alleen transit-sleutels) — veeg aanzienlijke opbrengsten naar je eigen cold wallet.",
+      "Geheimen staan in de engine, nooit in PEP-DEX. Het merchant-seed staat in de datamap van de engine (versleuteld of platte tekst — jouw keuze); PEP-DEX slaat geen seed of wachtwoordzin op. Het seed is bewust hot (alleen transit-sleutels) — veeg aanzienlijke opbrengsten naar je eigen cold wallet.",
   },
   coins: {
     intro:
-      "Verbind elke munt met je eigen node. De eerste URL is de eigen wallet van je node — die fundt je swap-legs en ontvangt de opbrengsten. Voordat er iets wordt opgeslagen, controleert Satchel het genesis-block van de node zodat fondsen nooit naar de verkeerde keten kunnen worden gestuurd. Verbindingen worden gedeeld over al je merchants.",
+      "Verbind elke munt met je eigen node. De eerste URL is de eigen wallet van je node — die fundt je swap-legs en ontvangt de opbrengsten. Voordat er iets wordt opgeslagen, controleert PEP-DEX het genesis-block van de node zodat fondsen nooit naar de verkeerde keten kunnen worden gestuurd. Verbindingen worden gedeeld over al je merchants.",
     networkBadge: "Configureren voor het {network}-netwerk",
     needMerchant:
       "Verbind eerst een merchant — muntinstelling vereist een draaiende engine. Gebruik de merchant-selector rechtsboven.",
@@ -403,7 +403,7 @@ export const nl: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Verbind {coin}",
     setupIntro:
-      "Wijs Satchel naar je eigen {sym}-node. Er wordt niets opgeslagen tot de node een genesis-block-controle doorstaat — je fondsen raken alleen ooit de echte {sym}-keten.",
+      "Wijs PEP-DEX naar je eigen {sym}-node. Er wordt niets opgeslagen tot de node een genesis-block-controle doorstaat — je fondsen raken alleen ooit de echte {sym}-keten.",
     confirmationsLabel: "Bevestigingen voor definitief",
     confirmationsHint:
       "Hoe diep een funding of redeem op deze keten moet zijn voordat een swap erop reageert — de reorg-veiligheidsmarge. Toegestaan bereik {min}–{max}; laat leeg voor de aanbevolen standaard ({default}), die tevens het maximum is.",
@@ -476,7 +476,7 @@ export const nl: Bundle = {
     degradedWalletTip: "De wallet-server is onbereikbaar — het saldo kan verouderd zijn en verzendingen wijken uit naar reserveservers.",
     degradedViewsTip: "{down} van {total} Electrum-servers zijn offline — reserveservers vangen op.",
     intro:
-      "Dit zijn de wallets van je eigen nodes (degene die de engine gebruikt om swaps te funden en opbrengsten te ontvangen) — jouw sleutels, jouw machine. Satchel houdt nooit je munten vast.",
+      "Dit zijn de wallets van je eigen nodes (degene die de engine gebruikt om swaps te funden en opbrengsten te ontvangen) — jouw sleutels, jouw machine. PEP-DEX houdt nooit je munten vast.",
     hotSeedNudge:
       "Dit is een uitgeef-wallet op een hot seed, geen kluis — veeg aanzienlijke saldi naar je eigen cold/core-wallet.",
     notConnected: "Niet verbonden",
@@ -562,7 +562,7 @@ export const nl: Bundle = {
   corkboard: {
     noBoardTitle: "Geen Corkboard verbonden",
     noBoardBody:
-      "Een Corkboard is een gedeeld prikbord waar makers aanbiedingen vastpinnen. Het matcht nooit handels of houdt munten vast — wijs Satchel naar een die je vertrouwt om te bladeren en te plaatsen.",
+      "Een Corkboard is een gedeeld prikbord waar makers aanbiedingen vastpinnen. Het matcht nooit handels of houdt munten vast — wijs PEP-DEX naar een die je vertrouwt om te bladeren en te plaatsen.",
     noPairs: "Geen paren beschikbaar",
     board: "Corkboard",
     boardSettings: "Configureer in Instellingen",
@@ -570,7 +570,7 @@ export const nl: Bundle = {
     filterMine: "Mijne",
     allPairs: "Alle paren",
     wireMismatchTip:
-      "Deze aanbieding is geplaatst door een incompatibele Satchel-versie — een van jullie moet updaten voordat je kunt handelen.",
+      "Deze aanbieding is geplaatst door een incompatibele PEP-DEX-versie — een van jullie moet updaten voordat je kunt handelen.",
     allPairsTip:
       "Blader door elk paar op het bord, ook munten die je niet hebt ingesteld — die aanbiedingen zijn alleen te bekijken tot je de munt verbindt.",
     noOffers: "Geen aanbiedingen die je nu kunt aannemen",
@@ -666,8 +666,8 @@ export const nl: Bundle = {
     cancelTitle: "Deze swap annuleren?",
     cancelConfirm: "Swap annuleren",
     cancelKeep: "Behouden",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "geannuleerd in Satchel",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "geannuleerd in PEP-DEX",
     cancelBody:
       "Dit verlaat de swap voordat je hebt gefund. Niets van jou is nog vergrendeld, dus je verliest niets — het aanbod komt alleen niet tot stand.",
     foreignGroup: "Een andere machine · {machine}",
@@ -743,7 +743,7 @@ export const nl: Bundle = {
     expand: "Log uitklappen",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "draait niet binnen Satchel — deze UI heeft de Tauri-brug nodig",
+    noTauri: "draait niet binnen PEP-DEX — deze UI heeft de Tauri-brug nodig",
     startupError: "opstarten: {err}",
     notConnected: "niet verbonden: {err}",
     connected: "verbonden met pactd {version}",
@@ -838,7 +838,7 @@ export const nl: Bundle = {
     tab: "Meldingen",
     section: "Bureaubladmeldingen",
     intro:
-      "Swaps duren even en lopen vanzelf — krijg een OS-melding wanneer er een een mijlpaal bereikt terwijl Satchel op de achtergrond staat. Er verschijnt niets zolang je naar het venster kijkt.",
+      "Swaps duren even en lopen vanzelf — krijg een OS-melding wanneer er een een mijlpaal bereikt terwijl PEP-DEX op de achtergrond staat. Er verschijnt niets zolang je naar het venster kijkt.",
     master: "Meldingen inschakelen",
     masterHint: "Hoofdschakelaar — zet elke melding hieronder aan of uit.",
     evStarted: "Swap gestart",
@@ -854,12 +854,12 @@ export const nl: Bundle = {
     evReorgHint:
       "Een chain-reorganisatie raakte een swap waar je in zit — wordt opnieuw gecontroleerd.",
     test: "Stuur een testmelding",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "Meldingen werken.",
     denied:
-      "Het OS blokkeert meldingen — sta Satchel toe in de meldingsinstellingen van je systeem.",
+      "Het OS blokkeert meldingen — sta PEP-DEX toe in de meldingsinstellingen van je systeem.",
     testSent:
-      "Doorgegeven aan het OS. Als er geen melding verscheen: ontwikkelbuilds (niet-geïnstalleerd) worden vaak onderdrukt — Windows toont meldingen alleen betrouwbaar voor geïnstalleerde apps. De geïnstalleerde Satchel meldt gewoon; controleer ook Niet storen / meldingsinstellingen.",
+      "Doorgegeven aan het OS. Als er geen melding verscheen: ontwikkelbuilds (niet-geïnstalleerd) worden vaak onderdrukt — Windows toont meldingen alleen betrouwbaar voor geïnstalleerde apps. De geïnstalleerde PEP-DEX meldt gewoon; controleer ook Niet storen / meldingsinstellingen.",
     titleStarted: "Swap gestart",
     titleLocks: "Swap-update",
     titleCompleted: "Swap voltooid",
@@ -867,10 +867,10 @@ export const nl: Bundle = {
     titleReorg: "Reorg-waarschuwing",
     reorgBody:
       "{coin}: chain-reorganisatie gedetecteerd — bevestigingen worden opnieuw gecontroleerd.",
-    trayNone: "Satchel — geen swaps onderweg",
-    trayOne: "Satchel — 1 swap onderweg",
-    trayMany: "Satchel — {count} swaps onderweg",
-    trayOpen: "Satchel openen",
+    trayNone: "PEP-DEX — geen swaps onderweg",
+    trayOne: "PEP-DEX — 1 swap onderweg",
+    trayMany: "PEP-DEX — {count} swaps onderweg",
+    trayOpen: "PEP-DEX openen",
     trayQuit: "Afsluiten",
   },
   exit: {
@@ -882,7 +882,7 @@ export const nl: Bundle = {
     liveBodyMany:
       "{count} swaps zijn halverwege. Ze worden beheerd door on-chain timelocks — de engine moet blijven draaien om te redeemen of refunden voor de deadline.",
     keepRunningExplain:
-      "Het venster sluiten houdt de engine op de achtergrond draaiend, zodat hij de swap headless afrondt. Je kunt Satchel op elk moment heropenen om te controleren.",
+      "Het venster sluiten houdt de engine op de achtergrond draaiend, zodat hij de swap headless afrondt. Je kunt PEP-DEX op elk moment heropenen om te controleren.",
     forceQuitWarn: "Nu geforceerd afsluiten stopt de engine en kan fondsen verliezen.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Om toch geforceerd af te sluiten, typ {word} hieronder.",
@@ -893,24 +893,24 @@ export const nl: Bundle = {
     forceQuit: "Geforceerd afsluiten",
     offersTitle: "Je hebt aanbiedingen geplaatst",
     offersBodyOne:
-      "1 aanbod van jou staat nog op de Corkboard. Aanbiedingen vergrendelen niets, maar het laten staan betekent dat tegenpartijen het nog kunnen aannemen terwijl Satchel gesloten is — de engine bedient de aanname.",
+      "1 aanbod van jou staat nog op de Corkboard. Aanbiedingen vergrendelen niets, maar het laten staan betekent dat tegenpartijen het nog kunnen aannemen terwijl PEP-DEX gesloten is — de engine bedient de aanname.",
     offersBodyMany:
-      "{count} aanbiedingen van jou staan nog op de Corkboard. Aanbiedingen vergrendelen niets, maar ze laten staan betekent dat tegenpartijen ze nog kunnen aannemen terwijl Satchel gesloten is — de engine bedient de aannames.",
+      "{count} aanbiedingen van jou staan nog op de Corkboard. Aanbiedingen vergrendelen niets, maar ze laten staan betekent dat tegenpartijen ze nog kunnen aannemen terwijl PEP-DEX gesloten is — de engine bedient de aannames.",
     withdrawExit: "Trek alles terug & sluit af",
     handoffFailed:
-      "De engine kon niet op de achtergrond blijven draaien: {err}. Satchel blijft open en de engine blijft je swaps bewaken — los het probleem op en probeer het opnieuw.",
+      "De engine kon niet op de achtergrond blijven draaien: {err}. PEP-DEX blijft open en de engine blijft je swaps bewaken — los het probleem op en probeer het opnieuw.",
   },
   unlock: {
     title: "Merchant ontgrendelen",
     body:
-      "Het seed van deze merchant is versleuteld. Voer de wachtwoordzin in om het voor deze sessie te ontgrendelen — Satchel houdt het alleen in het geheugen en vergeet het bij afsluiten.",
+      "Het seed van deze merchant is versleuteld. Voer de wachtwoordzin in om het voor deze sessie te ontgrendelen — PEP-DEX houdt het alleen in het geheugen en vergeet het bij afsluiten.",
     switchMerchant: "Merchant wisselen",
     unlock: "Ontgrendelen",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Wat jij 1 {sym} noemt in je eigen geld — EUR, USD, RMB, waar je ook in denkt. Elk ~Cash-bedrag is afgeleid van jouw koersen, per munt onthouden. Alleen weergave — Satchel haalt nooit prijzen op.",
+      "Wat jij 1 {sym} noemt in je eigen geld — EUR, USD, RMB, waar je ook in denkt. Elk ~Cash-bedrag is afgeleid van jouw koersen, per munt onthouden. Alleen weergave — PEP-DEX haalt nooit prijzen op.",
     cashrateNoContext:
       "Hier grijs — de koers hoort bij het paar dat je bekijkt. Open de Corkboard of een aanbodformulier om de koers voor zijn quote-munt in te stellen.",
     cashUnit: "~Cash",

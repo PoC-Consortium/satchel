@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const id: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const id: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Self-custody — kunci Anda, tanggung jawab Anda",
-    body: "Satchel melakukan atomic swap non-kustodian: hanya Anda yang memegang kunci Anda, dan seed seorang merchant memegang kunci transit panas selama swap berlangsung. Protokol swap (v1 HTLC dan v2 Taproot/MuSig2) sudah ditinjau dan berjalan di mainnet. Dilisensikan MIT dan disediakan apa adanya, tanpa jaminan — cadangkan frasa pemulihan Anda dan gunakan dengan risiko Anda sendiri.",
+    body: "PEP-DEX melakukan atomic swap non-kustodian: hanya Anda yang memegang kunci Anda, dan seed seorang merchant memegang kunci transit panas selama swap berlangsung. Protokol swap (v1 HTLC dan v2 Taproot/MuSig2) sudah ditinjau dan berjalan di mainnet. Dilisensikan MIT dan disediakan apa adanya, tanpa jaminan — cadangkan frasa pemulihan Anda dan gunakan dengan risiko Anda sendiri.",
   },
   nav: {
     public: "Publik",
@@ -92,7 +92,7 @@ export const id: Bundle = {
     makeSlip: "Buat slip",
     slipTitle: "Slip penawaran privat Anda",
     slipExplainer:
-      "Kirim ini ke teman Anda. Mereka menempelkannya ke Satchel untuk mengambilnya. Tidak ada yang dikunci; kedaluwarsa dalam {ttl}.",
+      "Kirim ini ke teman Anda. Mereka menempelkannya ke PEP-DEX untuk mengambilnya. Tidak ada yang dikunci; kedaluwarsa dalam {ttl}.",
     copy: "Salin",
     copied: "Tersalin",
     makeAnother: "Buat lagi",
@@ -179,9 +179,9 @@ export const id: Bundle = {
     intro:
       "Sebuah merchant adalah satu identitas dagang — dengan seed dan riwayat swap-nya sendiri. Berdagang di bawah merchant berbeda menjaga konteks tetap tidak bisa dikaitkan (identitas sekali pakai). Koin utama Anda ada di dompet Anda sendiri, bukan di sini.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Selamat datang di Satchel",
+    welcomeTitle: "Selamat datang di PEP-DEX",
     welcomeIntro:
-      "Satchel berdagang di bawah sebuah “merchant” — satu identitas dagang dengan seed-nya sendiri. Anda belum punya: buat yang baru, atau impor frasa pemulihan yang sudah ada untuk memulai.",
+      "PEP-DEX berdagang di bawah sebuah “merchant” — satu identitas dagang dengan seed-nya sendiri. Anda belum punya: buat yang baru, atau impor frasa pemulihan yang sudah ada untuk memulai.",
     importMerchant: "Impor merchant",
     none: "Belum ada merchant.",
     switch: "beralih",
@@ -215,7 +215,7 @@ export const id: Bundle = {
     recoveryLabel: "Frasa pemulihan",
     encrypt: "Enkripsi",
     encryptDesc:
-      "Frasa sandi melindungi seed saat disimpan. Anda memasukkannya sekali per sesi — Satchel tidak pernah menyimpannya. Catatan: auto-refund tanpa pengawasan akan terhenti setelah restart sampai Anda memasukkannya kembali.",
+      "Frasa sandi melindungi seed saat disimpan. Anda memasukkannya sekali per sesi — PEP-DEX tidak pernah menyimpannya. Catatan: auto-refund tanpa pengawasan akan terhenti setelah restart sampai Anda memasukkannya kembali.",
     noPassphrase: "Tanpa frasa sandi (disarankan)",
     noPassphraseDesc:
       "Auto-refund tetap bekerja menembus reboot tanpa perlu memasukkan apa pun — ini hanya seed transit panas. Risikonya: akses file/host akan membuka kunci transit + identitas merchant ini.",
@@ -223,7 +223,7 @@ export const id: Bundle = {
     passphrasePlaceholder: "pilih frasa sandi",
     revealTitle: "Catat frasa pemulihan Anda",
     revealBody:
-      "Siapa pun yang memiliki kata-kata ini mengendalikan kunci panas merchant ini. Satchel tidak menyimpan salinan — simpan secara offline. Berikutnya Anda akan mengonfirmasi beberapa kata.",
+      "Siapa pun yang memiliki kata-kata ini mengendalikan kunci panas merchant ini. PEP-DEX tidak menyimpan salinan — simpan secara offline. Berikutnya Anda akan mengonfirmasi beberapa kata.",
     ackLabel: "Saya telah mencatat frasa pemulihan saya.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Atur {label}",
@@ -304,10 +304,10 @@ export const id: Bundle = {
   status: {
     notConnectedTitle: "Tidak terhubung ke engine",
     disconnectedBody:
-      "Satchel tidak bisa menjangkau engine. Mungkin masih memulai, atau koneksi node merchant aktif sedang mati. Coba lagi, atau beralih merchant dari pemilih di bagian atas.",
-    openInSatchel: "Buka ini di Satchel",
+      "PEP-DEX tidak bisa menjangkau engine. Mungkin masih memulai, atau koneksi node merchant aktif sedang mati. Coba lagi, atau beralih merchant dari pemilih di bagian atas.",
+    openInSatchel: "Buka ini di PEP-DEX",
     noTauriBody:
-      "Ini antarmuka Satchel — ia membutuhkan jembatan Tauri untuk menjangkau engine. Jalankan aplikasi desktop (cargo tauri dev) alih-alih browser.",
+      "Ini antarmuka PEP-DEX — ia membutuhkan jembatan Tauri untuk menjangkau engine. Jalankan aplikasi desktop (cargo tauri dev) alih-alih browser.",
   },
   settings: {
     title: "Pengaturan",
@@ -322,7 +322,7 @@ export const id: Bundle = {
     themeDark: "Gelap",
     themeLight: "Terang",
     themeSystem: "Sistem",
-    themeHint: "Pilih tampilan Satchel. Sistem mengikuti pengaturan OS Anda.",
+    themeHint: "Pilih tampilan PEP-DEX. Sistem mengikuti pengaturan OS Anda.",
     language: "Bahasa",
     languageHint: "Bahasa lain akan hadir seiring kontribusi terjemahan.",
     network: "Jaringan",
@@ -371,11 +371,11 @@ export const id: Bundle = {
       "Id instalasi ini. Jika Anda menjalankan seed yang sama di lebih dari satu mesin, masing-masing menggerakkan swap-nya sendiri — yang lain muncul hanya-baca sebagai \"Mesin lain\" di dok swap, dan Anda bisa mengambil alihnya di sini jika salah satu berhenti. Penggunaan multi-mesin ditujukan untuk failover dan pemulihan, bukan untuk berdagang dari dua mesin sekaligus (keduanya berbagi satu saldo).",
     trustModel: "Di mana kunci Anda tersimpan",
     trustModelBody:
-      "Rahasia berada di engine, tidak pernah di Satchel. Seed merchant duduk di folder data engine (terenkripsi atau teks biasa — pilihan Anda); Satchel tidak menyimpan seed atau frasa sandi. Seed bersifat panas secara desain (hanya kunci transit) — sapu hasil yang besar ke dompet dingin Anda sendiri.",
+      "Rahasia berada di engine, tidak pernah di PEP-DEX. Seed merchant duduk di folder data engine (terenkripsi atau teks biasa — pilihan Anda); PEP-DEX tidak menyimpan seed atau frasa sandi. Seed bersifat panas secara desain (hanya kunci transit) — sapu hasil yang besar ke dompet dingin Anda sendiri.",
   },
   coins: {
     intro:
-      "Hubungkan tiap koin ke node Anda sendiri. URL pertama adalah dompet node Anda sendiri — ia mendanai leg swap Anda dan menerima hasilnya. Sebelum apa pun disimpan, Satchel memeriksa blok genesis node sehingga dana tidak akan pernah dikirim ke chain yang salah. Koneksi dibagi di antara semua merchant Anda.",
+      "Hubungkan tiap koin ke node Anda sendiri. URL pertama adalah dompet node Anda sendiri — ia mendanai leg swap Anda dan menerima hasilnya. Sebelum apa pun disimpan, PEP-DEX memeriksa blok genesis node sehingga dana tidak akan pernah dikirim ke chain yang salah. Koneksi dibagi di antara semua merchant Anda.",
     networkBadge: "Mengonfigurasi untuk jaringan {network}",
     needMerchant:
       "Hubungkan merchant dulu — pengaturan koin membutuhkan engine yang berjalan. Gunakan pemilih merchant di kanan atas.",
@@ -403,7 +403,7 @@ export const id: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Hubungkan {coin}",
     setupIntro:
-      "Arahkan Satchel ke node {sym} Anda sendiri. Tidak ada yang disimpan sampai node lolos pemeriksaan blok genesis — dana Anda hanya pernah menyentuh chain {sym} yang asli.",
+      "Arahkan PEP-DEX ke node {sym} Anda sendiri. Tidak ada yang disimpan sampai node lolos pemeriksaan blok genesis — dana Anda hanya pernah menyentuh chain {sym} yang asli.",
     confirmationsLabel: "Konfirmasi sebelum final",
     confirmationsHint:
       "Seberapa dalam sebuah pendanaan atau redeem di chain ini harus ada sebelum swap bertindak atasnya — margin keamanan reorg. Rentang yang diizinkan {min}–{max}; biarkan kosong untuk bawaan yang disarankan ({default}), yang juga merupakan maksimum.",
@@ -476,7 +476,7 @@ export const id: Bundle = {
     degradedWalletTip: "Server dompet tidak terjangkau — saldo mungkin usang dan pengiriman beralih ke server cadangan.",
     degradedViewsTip: "{down} dari {total} server Electrum tumbang — server cadangan menutupi.",
     intro:
-      "Ini adalah dompet dari node Anda sendiri (yang dipakai engine untuk mendanai swap dan menerima hasil) — kunci Anda, mesin Anda. Satchel tidak pernah menyimpan koin Anda.",
+      "Ini adalah dompet dari node Anda sendiri (yang dipakai engine untuk mendanai swap dan menerima hasil) — kunci Anda, mesin Anda. PEP-DEX tidak pernah menyimpan koin Anda.",
     hotSeedNudge:
       "Ini dompet belanja pada seed panas, bukan brankas — sapu saldo yang besar ke dompet dingin/inti Anda sendiri.",
     notConnected: "Tidak terhubung",
@@ -562,7 +562,7 @@ export const id: Bundle = {
   corkboard: {
     noBoardTitle: "Tidak ada Corkboard terhubung",
     noBoardBody:
-      "Corkboard adalah papan buletin bersama tempat maker menyematkan penawaran. Ia tidak pernah mencocokkan perdagangan atau menyimpan koin — arahkan Satchel ke salah satu yang Anda percaya untuk menjelajah dan memasang.",
+      "Corkboard adalah papan buletin bersama tempat maker menyematkan penawaran. Ia tidak pernah mencocokkan perdagangan atau menyimpan koin — arahkan PEP-DEX ke salah satu yang Anda percaya untuk menjelajah dan memasang.",
     noPairs: "Tidak ada pasangan yang tersedia",
     board: "Corkboard",
     boardSettings: "Konfigurasikan di Pengaturan",
@@ -570,7 +570,7 @@ export const id: Bundle = {
     filterMine: "Milik saya",
     allPairs: "Semua pasangan",
     wireMismatchTip:
-      "Penawaran ini diposting oleh rilis Satchel yang tidak kompatibel — salah satu dari kalian harus memperbarui sebelum dapat bertransaksi.",
+      "Penawaran ini diposting oleh rilis PEP-DEX yang tidak kompatibel — salah satu dari kalian harus memperbarui sebelum dapat bertransaksi.",
     allPairsTip:
       "Jelajahi setiap pasangan di papan, termasuk koin yang belum Anda atur — penawaran itu hanya bisa dilihat sampai Anda menghubungkan koinnya.",
     noOffers: "Tidak ada penawaran yang bisa Anda ambil sekarang",
@@ -666,8 +666,8 @@ export const id: Bundle = {
     cancelTitle: "Batalkan swap ini?",
     cancelConfirm: "Batalkan swap",
     cancelKeep: "Tetap pertahankan",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "dibatalkan di Satchel",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "dibatalkan di PEP-DEX",
     cancelBody:
       "Ini meninggalkan swap sebelum Anda mendanai. Tidak ada milik Anda yang dikunci, jadi Anda tidak kehilangan apa pun — penawaran hanya tidak akan selesai.",
     foreignGroup: "Mesin lain · {machine}",
@@ -743,7 +743,7 @@ export const id: Bundle = {
     expand: "Bentangkan log",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "tidak berjalan di dalam Satchel — antarmuka ini membutuhkan jembatan Tauri",
+    noTauri: "tidak berjalan di dalam PEP-DEX — antarmuka ini membutuhkan jembatan Tauri",
     startupError: "startup: {err}",
     notConnected: "tidak terhubung: {err}",
     connected: "terhubung ke pactd {version}",
@@ -838,7 +838,7 @@ export const id: Bundle = {
     tab: "Notifikasi",
     section: "Notifikasi desktop",
     intro:
-      "Swap butuh waktu dan berjalan sendiri — dapatkan notifikasi OS saat sebuah swap mencapai tonggak penting selagi Satchel di latar belakang. Tidak ada yang muncul selagi Anda melihat jendelanya.",
+      "Swap butuh waktu dan berjalan sendiri — dapatkan notifikasi OS saat sebuah swap mencapai tonggak penting selagi PEP-DEX di latar belakang. Tidak ada yang muncul selagi Anda melihat jendelanya.",
     master: "Aktifkan notifikasi",
     masterHint: "Sakelar utama — menyalakan atau mematikan semua notifikasi di bawah.",
     evStarted: "Swap dimulai",
@@ -854,22 +854,22 @@ export const id: Bundle = {
     evReorgHint:
       "Reorganisasi rantai menyentuh swap yang Anda ikuti — sedang diperiksa ulang.",
     test: "Kirim notifikasi uji",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "Notifikasi berfungsi.",
     denied:
-      "OS memblokir notifikasi — izinkan Satchel di pengaturan notifikasi sistem Anda.",
+      "OS memblokir notifikasi — izinkan PEP-DEX di pengaturan notifikasi sistem Anda.",
     testSent:
-      "Diserahkan ke OS. Jika tidak ada toast yang muncul: build pengembangan (belum dipaket) sering ditekan — Windows hanya menampilkan toast secara andal untuk aplikasi terpasang. Satchel yang terpasang memberi notifikasi secara normal; periksa juga mode Jangan Ganggu / pengaturan notifikasi.",
+      "Diserahkan ke OS. Jika tidak ada toast yang muncul: build pengembangan (belum dipaket) sering ditekan — Windows hanya menampilkan toast secara andal untuk aplikasi terpasang. PEP-DEX yang terpasang memberi notifikasi secara normal; periksa juga mode Jangan Ganggu / pengaturan notifikasi.",
     titleStarted: "Swap dimulai",
     titleLocks: "Pembaruan swap",
     titleCompleted: "Swap selesai",
     titleFailed: "Swap tidak selesai",
     titleReorg: "Peringatan reorg",
     reorgBody: "{coin}: reorganisasi rantai terdeteksi — konfirmasi sedang diperiksa ulang.",
-    trayNone: "Satchel — tidak ada swap yang berjalan",
-    trayOne: "Satchel — 1 swap sedang berjalan",
-    trayMany: "Satchel — {count} swap sedang berjalan",
-    trayOpen: "Buka Satchel",
+    trayNone: "PEP-DEX — tidak ada swap yang berjalan",
+    trayOne: "PEP-DEX — 1 swap sedang berjalan",
+    trayMany: "PEP-DEX — {count} swap sedang berjalan",
+    trayOpen: "Buka PEP-DEX",
     trayQuit: "Keluar",
   },
   exit: {
@@ -881,7 +881,7 @@ export const id: Bundle = {
     liveBodyMany:
       "{count} swap sedang berjalan. Mereka diatur oleh timelock on-chain — engine harus tetap berjalan untuk redeem atau refund sebelum batas waktu.",
     keepRunningExplain:
-      "Menutup jendela membuat engine tetap berjalan di latar belakang, jadi ia menyelesaikan swap tanpa antarmuka. Anda bisa membuka kembali Satchel kapan saja untuk memeriksanya.",
+      "Menutup jendela membuat engine tetap berjalan di latar belakang, jadi ia menyelesaikan swap tanpa antarmuka. Anda bisa membuka kembali PEP-DEX kapan saja untuk memeriksanya.",
     forceQuitWarn: "Memaksa keluar sekarang menghentikan engine dan bisa kehilangan dana.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Untuk tetap memaksa keluar, ketik {word} di bawah.",
@@ -892,24 +892,24 @@ export const id: Bundle = {
     forceQuit: "Paksa keluar",
     offersTitle: "Anda memiliki penawaran terpasang",
     offersBodyOne:
-      "1 penawaran milik Anda masih ada di Corkboard. Penawaran tidak mengunci apa pun, tapi membiarkannya terpasang berarti lawan transaksi masih bisa mengambilnya saat Satchel ditutup — engine akan melayani pengambilan itu.",
+      "1 penawaran milik Anda masih ada di Corkboard. Penawaran tidak mengunci apa pun, tapi membiarkannya terpasang berarti lawan transaksi masih bisa mengambilnya saat PEP-DEX ditutup — engine akan melayani pengambilan itu.",
     offersBodyMany:
-      "{count} penawaran milik Anda masih ada di Corkboard. Penawaran tidak mengunci apa pun, tapi membiarkannya terpasang berarti lawan transaksi masih bisa mengambilnya saat Satchel ditutup — engine akan melayani pengambilan itu.",
+      "{count} penawaran milik Anda masih ada di Corkboard. Penawaran tidak mengunci apa pun, tapi membiarkannya terpasang berarti lawan transaksi masih bisa mengambilnya saat PEP-DEX ditutup — engine akan melayani pengambilan itu.",
     withdrawExit: "Tarik semua & keluar",
     handoffFailed:
-      "Mesin tidak dapat diserahkan untuk terus berjalan di latar belakang: {err}. Satchel tetap terbuka dan mesin tetap mengawasi swap Anda — perbaiki masalahnya lalu coba lagi.",
+      "Mesin tidak dapat diserahkan untuk terus berjalan di latar belakang: {err}. PEP-DEX tetap terbuka dan mesin tetap mengawasi swap Anda — perbaiki masalahnya lalu coba lagi.",
   },
   unlock: {
     title: "Buka kunci merchant",
     body:
-      "Seed merchant ini terenkripsi. Masukkan frasa sandinya untuk membukanya pada sesi ini — Satchel menyimpannya hanya di memori dan melupakannya saat keluar.",
+      "Seed merchant ini terenkripsi. Masukkan frasa sandinya untuk membukanya pada sesi ini — PEP-DEX menyimpannya hanya di memori dan melupakannya saat keluar.",
     switchMerchant: "Beralih merchant",
     unlock: "Buka kunci",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Berapa nilai 1 {sym} menurut Anda dalam uang Anda sendiri — EUR, USD, RMB, apa pun yang biasa Anda pakai. Setiap angka ~Cash diturunkan dari kurs Anda, diingat per koin. Hanya untuk tampilan — Satchel tidak pernah mengambil harga.",
+      "Berapa nilai 1 {sym} menurut Anda dalam uang Anda sendiri — EUR, USD, RMB, apa pun yang biasa Anda pakai. Setiap angka ~Cash diturunkan dari kurs Anda, diingat per koin. Hanya untuk tampilan — PEP-DEX tidak pernah mengambil harga.",
     cashrateNoContext:
       "Di sini diredupkan — kurs terikat pada pasangan yang sedang Anda lihat. Buka Corkboard atau formulir penawaran untuk menetapkan kurs koin kuotasinya.",
     cashUnit: "~Cash",

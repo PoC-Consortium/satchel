@@ -425,7 +425,14 @@ fn clear_running_pactd(config_dir: &Path) {
 }
 
 fn config_path(config_dir: &Path) -> PathBuf {
-    config_dir.join("satchel.json")
+    let path = config_dir.join("pep-dex.json");
+    // pep-dex: the config file used to be `satchel.json` (and the test
+    // harness/playground still write that name) — adopt it once.
+    let legacy = config_dir.join("satchel.json");
+    if !path.exists() && legacy.exists() {
+        let _ = std::fs::rename(&legacy, &path);
+    }
+    path
 }
 
 fn load_or_create_config(config_dir: &Path) -> anyhow::Result<Config> {
@@ -1413,7 +1420,7 @@ async fn quit_app(app: tauri::AppHandle, keep_running: bool, withdraw: bool) -> 
         *app.state::<DetachFlag>().0.lock().unwrap() = true;
         let _ = app.state::<ManagedPactd>().0.lock().unwrap().take();
         eprintln!(
-            "satchel: detaching managed pactd (pid {pid}) — left running headless (withdraw={withdraw})"
+            "pep-dex: detaching managed pactd (pid {pid}) — left running headless (withdraw={withdraw})"
         );
     } else if is_managed {
         // Stop & exit: a stopped daemon can't honor takes — only the no-live-swap
@@ -1421,10 +1428,10 @@ async fn quit_app(app: tauri::AppHandle, keep_running: bool, withdraw: bool) -> 
         // Live offers are retired by the next boot's revoke-on-open.
         stop_managed(&app);
         clear_running_pactd(&app.state::<AppState>().config_dir);
-        eprintln!("satchel: stopped managed pactd on quit (withdraw={withdraw})");
+        eprintln!("pep-dex: stopped managed pactd on quit (withdraw={withdraw})");
     } else {
         // External/adopt mode: not ours to stop. Always safe to just leave.
-        eprintln!("satchel: external/adopt pactd left running on quit");
+        eprintln!("pep-dex: external/adopt pactd left running on quit");
     }
 
     app.exit(0);
@@ -1457,11 +1464,11 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     // English defaults; the webview pushes localized labels + the live-swap
     // tooltip through `set_tray_status` once it boots (it owns i18n).
     let show =
-        tauri::menu::MenuItem::with_id(app, "tray-show", "Open Satchel", true, None::<&str>)?;
+        tauri::menu::MenuItem::with_id(app, "tray-show", "Open PEP-DEX", true, None::<&str>)?;
     let quit = tauri::menu::MenuItem::with_id(app, "tray-quit", "Quit", true, None::<&str>)?;
     let menu = tauri::menu::Menu::with_items(app, &[&show, &quit])?;
     let mut tray = tauri::tray::TrayIconBuilder::with_id("main")
-        .tooltip("Satchel")
+        .tooltip("PEP-DEX")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -1588,7 +1595,7 @@ mod update {
     pub async fn check_app_update() -> Result<UpdateInfo, String> {
         let current = env!("CARGO_PKG_VERSION");
         let client = reqwest::Client::builder()
-            .user_agent("Satchel-PoCX-Wallet")
+            .user_agent("PEP-DEX")
             .build()
             .map_err(|e| format!("Failed to create HTTP client: {e}"))?;
         let response = client
@@ -1761,7 +1768,7 @@ fn main() {
             match app.path().resource_dir() {
                 Ok(dir) => coins_file::set_resource_dir(dir),
                 Err(e) => eprintln!(
-                    "satchel: resource dir unavailable ({e}); coin templates fall \
+                    "pep-dex: resource dir unavailable ({e}); coin templates fall \
                      back to the config-dir copy or baked-in defaults"
                 ),
             }
@@ -1771,7 +1778,7 @@ fn main() {
             // desktop without a tray host (minimal Linux WMs) must not stop a
             // funds-watching app from launching — degrade to no tray.
             if let Err(e) = build_tray(app) {
-                eprintln!("satchel: tray unavailable ({e}) — continuing without it");
+                eprintln!("pep-dex: tray unavailable ({e}) — continuing without it");
             }
 
             // Mode 1 — external: attach to a pactd someone else runs.
@@ -1878,8 +1885,8 @@ fn main() {
                 // actionable misconfiguration (typically a stale/colliding `listen`).
                 return Err(format!(
                     "configured listen {listen} is already serving a different engine \
-                     (not this {} install) — another network's Satchel/pactd is using \
-                     that port. Set a distinct `listen` in satchel.json (regtest uses \
+                     (not this {} install) — another network's PEP-DEX/pactd is using \
+                     that port. Set a distinct `listen` in pep-dex.json (regtest uses \
                      9769, testnet 9768, mainnet 9767), or stop the other instance, \
                      then relaunch.",
                     active_network()
@@ -1905,7 +1912,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Satchel")
+        .expect("error while building PEP-DEX")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 // C6: skip the graceful stop when we deliberately detached the

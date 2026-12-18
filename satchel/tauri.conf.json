@@ -34,19 +34,19 @@
     ],
     "category": "Finance",
     "shortDescription": "Trustless P2P atomic swaps for Pepecoin",
-    "longDescription": "PEP-DEX — desktop wallet for trustless cross-chain atomic swaps (Pepecoin <-> BTC/LTC/DOGE), a fork of Satchel by the PoC-Consortium (MIT). Bundles the pactd swap engine and the pact-cli client. Non-custodial: keys never leave this computer.",
+    "longDescription": "PEP-DEX — desktop wallet for trustless cross-chain atomic swaps between Pepecoin and BTC, LTC and DOGE. Bundles the pactd swap engine and the pact-cli client. Non-custodial: keys never leave this computer.",
     "externalBin": [
       "binaries/pactd",
       "binaries/pact-cli"
     ],
-    "resources": [
-      "coins.toml",
-      "btc.svg",
-      "btcx.svg",
-      "ltc.svg",
-      "pep.svg",
-      "doge.svg"
-    ],
+    "resources": {
+      "coins.toml": "coins.toml",
+      "btc.svg": "btc.svg",
+      "ltc.svg": "ltc.svg",
+      "pep.svg": "pep.svg",
+      "doge.svg": "doge.svg",
+      "../LICENSE": "LICENSE"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

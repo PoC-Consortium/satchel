@@ -36,6 +36,11 @@
 
 schema_version = 1
 
+# pep-dex: coins switched off entirely (not listed, not offered, not tradable),
+# built-ins included. Bitcoin PoCX is off for now; delete it from this list to
+# bring it back. (The test harness strips this line to keep its btcx tests.)
+disabled_coins = ["btcx"]
+
 # ---------------------------------------------------------------------------
 [[coin]]
 coin_id = "btcx"

@@ -17,7 +17,8 @@ use crate::params::Network;
 // The chain registry proper (params-btcx): ChainDef/Capabilities, the
 // BTCX/BTC built-ins, coins.toml loading, and the id/network lookups.
 pub use params_btcx::registry::{
-    all, bip32_coin_type, build_defs_from_str, get, init_from_path, init_from_str, lookup,
+    all, bip32_coin_type, build_defs_from_str, get, init_from_path, init_from_str, is_disabled,
+    lookup,
     Capabilities, ChainDef, BTC, BTCX,
 };
 

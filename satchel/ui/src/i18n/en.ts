@@ -11,7 +11,7 @@
 // pactd, only appears in the advanced external-connect path where it's typed).
 export const en = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -29,7 +29,7 @@ export const en = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Self-custody — your keys, your responsibility",
-    body: "Satchel performs non-custodial atomic swaps: you alone hold your keys, and a merchant's seed holds hot transit keys while a swap is in flight. The swap protocols (v1 HTLC and v2 Taproot/MuSig2) are reviewed and live on mainnet. MIT-licensed and provided as-is, with no warranty — back up your recovery phrase and use at your own risk.",
+    body: "PEP-DEX performs non-custodial atomic swaps: you alone hold your keys, and a merchant's seed holds hot transit keys while a swap is in flight. The swap protocols (v1 HTLC and v2 Taproot/MuSig2) are reviewed and live on mainnet. MIT-licensed and provided as-is, with no warranty — back up your recovery phrase and use at your own risk.",
   },
   nav: {
     public: "Public",
@@ -102,7 +102,7 @@ export const en = {
     makeSlip: "Create slip",
     slipTitle: "Your private offer slip",
     slipExplainer:
-      "Send this to your friend. They paste it into Satchel to take it. Nothing is locked; it expires in {ttl}.",
+      "Send this to your friend. They paste it into PEP-DEX to take it. Nothing is locked; it expires in {ttl}.",
     copy: "Copy",
     copied: "Copied",
     makeAnother: "Make another",
@@ -189,9 +189,9 @@ export const en = {
     intro:
       "A merchant is one trading identity — its own seed and swap history. Trading under a different merchant keeps contexts unlinkable (a burner identity). Your main coins live in your own wallet, not here.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Welcome to Satchel",
+    welcomeTitle: "Welcome to PEP-DEX",
     welcomeIntro:
-      "Satchel trades under a “merchant” — one trading identity with its own seed. You have none yet: create a fresh one, or import an existing recovery phrase to get started.",
+      "PEP-DEX trades under a “merchant” — one trading identity with its own seed. You have none yet: create a fresh one, or import an existing recovery phrase to get started.",
     importMerchant: "Import a merchant",
     none: "No merchants yet.",
     switch: "switch",
@@ -225,7 +225,7 @@ export const en = {
     recoveryLabel: "Recovery phrase",
     encrypt: "Encrypt",
     encryptDesc:
-      "A passphrase protects the seed at rest. You enter it once per session — Satchel never stores it. Note: unattended auto-refund pauses after a restart until you re-enter it.",
+      "A passphrase protects the seed at rest. You enter it once per session — PEP-DEX never stores it. Note: unattended auto-refund pauses after a restart until you re-enter it.",
     noPassphrase: "No passphrase (recommended)",
     noPassphraseDesc:
       "Auto-refund keeps working through reboots with nothing to enter — this is only a hot transit seed. Cost: file/host access exposes this merchant's transit keys + identity.",
@@ -233,7 +233,7 @@ export const en = {
     passphrasePlaceholder: "choose a passphrase",
     revealTitle: "Write down your recovery phrase",
     revealBody:
-      "Anyone with these words controls this merchant's hot keys. Satchel keeps no copy — store it offline. You'll confirm a few words next.",
+      "Anyone with these words controls this merchant's hot keys. PEP-DEX keeps no copy — store it offline. You'll confirm a few words next.",
     ackLabel: "I have written down my recovery phrase.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Set up {label}",
@@ -322,10 +322,10 @@ export const en = {
   status: {
     notConnectedTitle: "Not connected to the engine",
     disconnectedBody:
-      "Satchel can't reach the engine. It may still be starting, or the active merchant's node connections may be down. Retry, or switch merchant from the selector up top.",
-    openInSatchel: "Open this in Satchel",
+      "PEP-DEX can't reach the engine. It may still be starting, or the active merchant's node connections may be down. Retry, or switch merchant from the selector up top.",
+    openInSatchel: "Open this in PEP-DEX",
     noTauriBody:
-      "This is Satchel's UI — it needs the Tauri bridge to reach the engine. Launch the desktop app (cargo tauri dev) rather than a browser.",
+      "This is PEP-DEX's UI — it needs the Tauri bridge to reach the engine. Launch the desktop app (cargo tauri dev) rather than a browser.",
   },
   settings: {
     title: "Settings",
@@ -340,7 +340,7 @@ export const en = {
     themeDark: "Dark",
     themeLight: "Light",
     themeSystem: "System",
-    themeHint: "Choose how Satchel looks. System follows your OS setting.",
+    themeHint: "Choose how PEP-DEX looks. System follows your OS setting.",
     language: "Language",
     languageHint: "More languages land as translations are contributed.",
     network: "Network",
@@ -389,11 +389,11 @@ export const en = {
       "This install's id. If you run the same seed on more than one machine, each drives its own swaps — the others show up read-only as \"Another machine\" in the swaps dock, and you can take them over here if one stops. Multi-machine use is for failover and recovery, not trading from two machines at once (they share one balance).",
     trustModel: "Where your keys live",
     trustModelBody:
-      "Secrets live in the engine, never in Satchel. The merchant seed sits in the engine's data folder (encrypted or plaintext — your choice); Satchel stores no seed or passphrase. The seed is hot by design (transit keys only) — sweep sizable proceeds to your own cold wallet.",
+      "Secrets live in the engine, never in PEP-DEX. The merchant seed sits in the engine's data folder (encrypted or plaintext — your choice); PEP-DEX stores no seed or passphrase. The seed is hot by design (transit keys only) — sweep sizable proceeds to your own cold wallet.",
   },
   coins: {
     intro:
-      "Connect each coin to your own node. The first URL is your node's own wallet — it funds your swap legs and receives the proceeds. Before anything is saved, Satchel checks the node's genesis block so funds can never be sent to the wrong chain. Connections are shared across all your merchants.",
+      "Connect each coin to your own node. The first URL is your node's own wallet — it funds your swap legs and receives the proceeds. Before anything is saved, PEP-DEX checks the node's genesis block so funds can never be sent to the wrong chain. Connections are shared across all your merchants.",
     networkBadge: "Configuring for the {network} network",
     needMerchant:
       "Connect a merchant first — coin setup needs the engine running. Use the merchant selector at the top right.",
@@ -420,7 +420,7 @@ export const en = {
     // CoinSetup dialog.
     setupTitle: "Connect {coin}",
     setupIntro:
-      "Point Satchel at your own {sym} node. Nothing is saved until the node passes a genesis-block check — your funds only ever touch the real {sym} chain.",
+      "Point PEP-DEX at your own {sym} node. Nothing is saved until the node passes a genesis-block check — your funds only ever touch the real {sym} chain.",
     confirmationsLabel: "Confirmations before final",
     confirmationsHint:
       "How deep a funding or redeem on this chain must be before a swap acts on it — the reorg-safety margin. Allowed range {min}–{max}; leave blank for the recommended default ({default}), which is also the maximum.",
@@ -499,7 +499,7 @@ export const en = {
       "The wallet server is unreachable — the balance may be stale, and sends fall over to backup servers.",
     degradedViewsTip: "{down} of {total} Electrum servers are down — backup servers are covering.",
     intro:
-      "These are the wallets of your own nodes (the ones the engine uses to fund swaps and receive proceeds) — your keys, your machine. Satchel never holds your coins.",
+      "These are the wallets of your own nodes (the ones the engine uses to fund swaps and receive proceeds) — your keys, your machine. PEP-DEX never holds your coins.",
     hotSeedNudge:
       "This is a spending wallet on a hot seed, not a vault — sweep sizable balances to your own cold/core wallet.",
     notConnected: "Not connected",
@@ -588,7 +588,7 @@ export const en = {
   corkboard: {
     noBoardTitle: "No Corkboard connected",
     noBoardBody:
-      "A Corkboard is a shared bulletin board where makers pin offers. It never matches trades or holds coins — point Satchel at one you trust to browse and post.",
+      "A Corkboard is a shared bulletin board where makers pin offers. It never matches trades or holds coins — point PEP-DEX at one you trust to browse and post.",
     noPairs: "No pairs available",
     board: "Corkboard",
     boardSettings: "Configure in Settings",
@@ -596,7 +596,7 @@ export const en = {
     filterMine: "Mine",
     allPairs: "All pairs",
     wireMismatchTip:
-      "This offer was posted by an incompatible Satchel release — one of you needs to update before you can trade.",
+      "This offer was posted by an incompatible PEP-DEX release — one of you needs to update before you can trade.",
     allPairsTip:
       "Browse every pair on the board, including coins you haven't set up — those offers are view-only until you connect the coin.",
     noOffers: "No offers you can take right now",
@@ -697,8 +697,8 @@ export const en = {
     cancelTitle: "Cancel this swap?",
     cancelConfirm: "Cancel swap",
     cancelKeep: "Keep it",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "cancelled in Satchel",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "cancelled in PEP-DEX",
     cancelBody:
       "This abandons the swap before you've funded. Nothing of yours is locked yet, so you lose nothing — the offer just won't complete.",
     // Multi-machine (#122): swaps driven by ANOTHER machine on the same seed
@@ -778,7 +778,7 @@ export const en = {
     expand: "Expand log",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "not running inside Satchel — this UI needs the Tauri bridge",
+    noTauri: "not running inside PEP-DEX — this UI needs the Tauri bridge",
     startupError: "startup: {err}",
     notConnected: "not connected: {err}",
     connected: "connected to pactd {version}",
@@ -879,7 +879,7 @@ export const en = {
     tab: "Notifications",
     section: "Desktop notifications",
     intro:
-      "Swaps take a while and run on their own — get an OS notification when one hits a milestone while Satchel is in the background. Nothing fires while you're looking at the window.",
+      "Swaps take a while and run on their own — get an OS notification when one hits a milestone while PEP-DEX is in the background. Nothing fires while you're looking at the window.",
     master: "Enable notifications",
     masterHint: "Master switch — turns every notification below on or off.",
     evStarted: "Swap started",
@@ -893,22 +893,22 @@ export const en = {
     evReorg: "Reorg warnings",
     evReorgHint: "A chain reorganization touched a swap you're in — being re-checked.",
     test: "Send a test notification",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "Notifications are working.",
     denied:
-      "The OS is blocking notifications — allow Satchel in your system notification settings.",
+      "The OS is blocking notifications — allow PEP-DEX in your system notification settings.",
     testSent:
-      "Handed to the OS. If no toast appeared: development (unpackaged) builds are often suppressed — Windows only reliably shows toasts for installed apps. The installed Satchel notifies normally; also check Do Not Disturb / notification settings.",
+      "Handed to the OS. If no toast appeared: development (unpackaged) builds are often suppressed — Windows only reliably shows toasts for installed apps. The installed PEP-DEX notifies normally; also check Do Not Disturb / notification settings.",
     titleStarted: "Swap started",
     titleLocks: "Swap update",
     titleCompleted: "Swap completed",
     titleFailed: "Swap not completed",
     titleReorg: "Reorg warning",
     reorgBody: "{coin}: chain reorganization detected — confirmations are being re-checked.",
-    trayNone: "Satchel — no swaps in flight",
-    trayOne: "Satchel — 1 swap in flight",
-    trayMany: "Satchel — {count} swaps in flight",
-    trayOpen: "Open Satchel",
+    trayNone: "PEP-DEX — no swaps in flight",
+    trayOne: "PEP-DEX — 1 swap in flight",
+    trayMany: "PEP-DEX — {count} swaps in flight",
+    trayOpen: "Open PEP-DEX",
     trayQuit: "Quit",
   },
   exit: {
@@ -920,7 +920,7 @@ export const en = {
     liveBodyMany:
       "{count} swaps are mid-flight. They're governed by on-chain timelocks — the engine must keep running to redeem or refund before the deadline.",
     keepRunningExplain:
-      "Closing the window keeps the engine running in the background, so it finishes the swap headless. You can reopen Satchel any time to check on it.",
+      "Closing the window keeps the engine running in the background, so it finishes the swap headless. You can reopen PEP-DEX any time to check on it.",
     forceQuitWarn: "Force-quitting now stops the engine and can lose funds.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "To force-quit anyway, type {word} below.",
@@ -931,31 +931,31 @@ export const en = {
     forceQuit: "Force-quit",
     offersTitle: "You have offers posted",
     offersBodyOne:
-      "1 offer of yours is still on the Corkboard. Offers lock nothing, but leaving it up means counterparties can still take it while Satchel is closed — the engine will service the take.",
+      "1 offer of yours is still on the Corkboard. Offers lock nothing, but leaving it up means counterparties can still take it while PEP-DEX is closed — the engine will service the take.",
     offersBodyMany:
-      "{count} offers of yours are still on the Corkboard. Offers lock nothing, but leaving them up means counterparties can still take them while Satchel is closed — the engine will service the takes.",
+      "{count} offers of yours are still on the Corkboard. Offers lock nothing, but leaving them up means counterparties can still take them while PEP-DEX is closed — the engine will service the takes.",
     withdrawExit: "Withdraw all & exit",
-    // Keep-running hand-off failed before the engine was detached: Satchel
+    // Keep-running hand-off failed before the engine was detached: PEP-DEX
     // stays open on purpose (closing now would STOP the engine).
     handoffFailed:
-      "Could not hand the engine off to keep running: {err}. Satchel stays open and the engine keeps watching your swaps — fix the problem and try again.",
+      "Could not hand the engine off to keep running: {err}. PEP-DEX stays open and the engine keeps watching your swaps — fix the problem and try again.",
   },
   unlock: {
     title: "Unlock merchant",
     body:
-      "This merchant's seed is encrypted. Enter its passphrase to unlock it for this session — Satchel holds it in memory only and forgets it on exit.",
+      "This merchant's seed is encrypted. Enter its passphrase to unlock it for this session — PEP-DEX holds it in memory only and forgets it on exit.",
     switchMerchant: "Switch merchant",
     unlock: "Unlock",
   },
   // Manual Cashrate (issue #56) — display-only "~Cash" equivalents derived from
   // user-entered per-coin anchors. Currency-NEUTRAL on purpose: the user thinks
-  // in whatever money they think in (EUR, USD, RMB, …) and Satchel never names
+  // in whatever money they think in (EUR, USD, RMB, …) and PEP-DEX never names
   // it. Deliberately manual: BTCX is unlisted so no feed could price it, and
-  // Satchel makes no external calls. The rate entry lives in the sidebar.
+  // PEP-DEX makes no external calls. The rate entry lives in the sidebar.
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "What you call 1 {sym} in your own money — EUR, USD, RMB, whatever you think in. Every ~Cash figure derives from your rates, remembered per coin. Display-only — Satchel never fetches prices.",
+      "What you call 1 {sym} in your own money — EUR, USD, RMB, whatever you think in. Every ~Cash figure derives from your rates, remembered per coin. Display-only — PEP-DEX never fetches prices.",
     cashrateNoContext:
       "Greyed here — the rate binds to the pair you're looking at. Open the Corkboard or an offer form to set the rate for its quote coin.",
     cashUnit: "~Cash",
