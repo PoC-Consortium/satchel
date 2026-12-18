@@ -7,7 +7,12 @@
 name: PEP Electrum Probe
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      history_address:
+        description: "Optional: PEP-Adresse fuer die Wallet-Sync-Diagnose"
+        required: false
+        default: ""
   push:
     branches: [master]
     paths: [satchel/coins.toml, .github/workflows/pep-probe.yml]
@@ -28,3 +33,15 @@ jobs:
       - name: Probe ${{ matrix.coin }} mainnet servers
         working-directory: pact
         run: cargo run --locked -p libswap --example electrum_probe -- ${{ matrix.coin }} --all
+
+  history:
+    if: ${{ github.event.inputs.history_address != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - name: Wallet-sync diagnostic
+        working-directory: pact
+        env:
+          ADDR: ${{ github.event.inputs.history_address }}
+        run: cargo run --locked -p libswap --example electrum_probe -- pep --history "$ADDR"

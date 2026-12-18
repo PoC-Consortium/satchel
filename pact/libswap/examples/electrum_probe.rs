@@ -15,6 +15,11 @@
 //       (one coin / all coins) — the vetting gate to re-run before every
 //       change to the shipped server fleets (#102). Exits non-zero if any
 //       configured server fails, so it can gate scripts.
+//   cargo run -p libswap --example electrum_probe -- pep --history <address>
+//     → pep-dex wallet-sync diagnostic: walks the exact Electrum calls the
+//       nodeless wallet sync makes (tip, scripthash history, raw txs, block
+//       headers) for one address on every shipped server and prints what
+//       each returns or where it fails.
 use std::time::Instant;
 
 use libswap::params::{ChainParams, Network};
@@ -94,6 +99,80 @@ fn main() {
     let toml_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../satchel/coins.toml");
     let toml_str = std::fs::read_to_string(toml_path).expect("read coins.toml");
     libswap::registry::init_from_str(&toml_str).expect("init registry from coins.toml");
+
+    // --history: replay the wallet-sync reads for one address.
+    if let Some(idx) = args.iter().position(|a| a == "--history") {
+        let coin = args[0].clone();
+        let address = args.get(idx + 1).expect("--history <address>").clone();
+        let params = libswap::registry::lookup(&coin, Network::Mainnet).expect("coin params");
+        let spk = params
+            .parse_address(&address)
+            .expect("address parses for this coin");
+        println!("spk {}", spk.to_hex_string());
+        let mut failed = false;
+        for (c, urls) in shipped_fleets(&toml_str) {
+            if c != coin {
+                continue;
+            }
+            for url in urls {
+                println!("== {url}");
+                let b = match libswap::chain::ElectrumBackend::new(params, &url) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        println!("  connect ERR {e:#}");
+                        failed = true;
+                        continue;
+                    }
+                };
+                match b.tip() {
+                    Ok((h, raw)) => {
+                        println!("  tip height {h}, header {} bytes", raw.len());
+                        match params.header_hash(&raw) {
+                            Ok(hash) => println!("  tip hash {hash}"),
+                            Err(e) => {
+                                println!("  tip header_hash ERR {e:#}");
+                                failed = true;
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        println!("  tip ERR {e:#}");
+                        failed = true;
+                    }
+                }
+                let hist = match b.histories(std::slice::from_ref(&spk)) {
+                    Ok(h) => h.into_iter().next().unwrap_or_default(),
+                    Err(e) => {
+                        println!("  history ERR {e:#}");
+                        failed = true;
+                        continue;
+                    }
+                };
+                println!("  history {} entries: {hist:?}", hist.len());
+                let txids: Vec<String> = hist.iter().map(|(t, _)| t.clone()).collect();
+                match b.get_raw_txs(&txids) {
+                    Ok(txs) => println!("  raw txs OK ({})", txs.len()),
+                    Err(e) => {
+                        println!("  raw txs ERR {e:#}");
+                        failed = true;
+                    }
+                }
+                let heights: Vec<u64> = hist
+                    .iter()
+                    .filter(|(_, h)| *h > 0)
+                    .map(|(_, h)| *h as u64)
+                    .collect();
+                match b.headers_at(&heights) {
+                    Ok(hs) => println!("  headers OK {hs:?}"),
+                    Err(e) => {
+                        println!("  headers ERR {e:#}");
+                        failed = true;
+                    }
+                }
+            }
+        }
+        std::process::exit(i32::from(failed));
+    }
 
     // --all forms: vet the SHIPPED fleets (one coin or every coin).
     if let Some(idx) = args.iter().position(|a| a == "--all") {
