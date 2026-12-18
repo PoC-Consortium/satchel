@@ -21,11 +21,11 @@ export const ro: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Auto-custodie — cheile tale, responsabilitatea ta",
-    body: "PEP-DEX efectuează atomic swap-uri non-custodiale: doar tu îți deții cheile, iar seed-ul unui merchant păstrează cheile fierbinți de tranzit cât timp un swap este în desfășurare. Protocoalele de swap (v1 HTLC și v2 Taproot/MuSig2) sunt revizuite și active pe mainnet. Licențiate MIT și oferite ca atare, fără nicio garanție — fă o copie de rezervă a frazei de recuperare și folosește pe propriul risc.",
+    body: "PEP-DEX efectuează atomic swap-uri non-custodiale: doar tu îți deții cheile, iar seed-ul unui profil păstrează cheile fierbinți de tranzit cât timp un swap este în desfășurare. Protocoalele de swap (v1 HTLC și v2 Taproot/MuSig2) sunt revizuite și active pe mainnet. Licențiate MIT și oferite ca atare, fără nicio garanție — fă o copie de rezervă a frazei de recuperare și folosește pe propriul risc.",
   },
   nav: {
     public: "Public",
-    corkboard: "Corkboard",
+    corkboard: "Piață",
     postOffer: "Postează o ofertă",
     private: "Privat",
     privateCreate: "Creează bilet",
@@ -39,9 +39,16 @@ export const ro: Bundle = {
     coins: "Monede",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Vrei în total ({sym})",
+    totalBuy: "Plătești în total ({sym})",
+    unitMode: "Introdu un preț pe monedă",
+    totalMode: "Introdu totalul",
+    advanced: "Setări avansate",
+    advancedHide: "Ascunde setările avansate",
     title: "Postează o ofertă",
     intro:
-      "Postează o ofertă semnată pe Corkboard. Nimic nu este blocat — este doar un anunț; retrage-o oricând, iar un swap pornește doar când cineva o acceptă și ambele părți finanțează.",
+      "Postează o ofertă semnată pe Piață. Nimic nu este blocat — este doar un anunț; retrage-o oricând, iar un swap pornește doar când cineva o acceptă și ambele părți finanțează.",
     give: "Tu dai",
     want: "Tu primești",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,7 +94,7 @@ export const ro: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Cât timp rămâne listată oferta. Cât timp ești online, este menținută activă automat; după aceea expiră. Închiderea aplicației o retrage.",
-    note: "Ofertă cu dimensiune fixă — nimic nu este blocat până când cineva nu o acceptă. Sumele sunt on-chain; plătești comisioanele de rețea în plus, iar Corkboard nu percepe nimic. Timelock-ul este fereastra de rambursare automată dacă un swap se blochează.",
+    note: "Ofertă cu dimensiune fixă — nimic nu este blocat până când cineva nu o acceptă. Sumele sunt on-chain; plătești comisioanele de rețea în plus, iar Piață nu percepe nimic. Timelock-ul este fereastra de rambursare automată dacă un swap se blochează.",
     post: "Postează oferta",
     makeSlip: "Creează bilet",
     slipTitle: "Biletul tău de ofertă privată",
@@ -136,9 +143,9 @@ export const ro: Bundle = {
       "Maker-ul își blochează {sym} primul — tu nu trimiți niciodată primul. Poți totuși anula înainte de a-ți finanța partea, iar engine-ul rambursează automat după timelock-ul de siguranță dacă swap-ul se blochează.",
   },
   header: {
-    activeMerchant: "Merchant activ — apasă pentru a schimba sau gestiona",
-    manageMerchants: "Gestionează merchant-urile…",
-    noMerchant: "niciun merchant",
+    activeMerchant: "Profil activ — apasă pentru a schimba sau gestiona",
+    manageMerchants: "Gestionează profilurile…",
+    noMerchant: "niciun profil",
     openMenu: "Deschide meniul",
     collapseMenu: "restrânge meniul",
     settings: "Setări",
@@ -175,34 +182,34 @@ export const ro: Bundle = {
       "Poți verifica acest bilet, dar acceptarea lui necesită ambele monede conectate și active.",
   },
   merchants: {
-    title: "Merchant-urile tale",
+    title: "Profilurile tale",
     intro:
-      "Un merchant este o singură identitate de tranzacționare — cu propriul seed și istoric de swap-uri. Tranzacționarea sub un merchant diferit menține contextele neasociabile (o identitate de unică folosință). Monedele tale principale stau în propriul portofel, nu aici.",
+      "Un profil este o singură identitate de tranzacționare — cu propriul seed și istoric de swap-uri. Tranzacționarea sub un profil diferit menține contextele neasociabile (o identitate de unică folosință). Monedele tale principale stau în propriul portofel, nu aici.",
     // First-run welcome (empty merchant manager).
     welcomeTitle: "Bun venit la PEP-DEX",
     welcomeIntro:
-      "PEP-DEX tranzacționează sub un „merchant” — o identitate de tranzacționare cu propriul seed. Nu ai încă niciunul: creează unul nou sau importă o frază de recuperare existentă pentru a începe.",
-    importMerchant: "Importă un merchant",
-    none: "Niciun merchant încă.",
+      "PEP-DEX tranzacționează sub un „profil” — o identitate de tranzacționare cu propriul seed. Nu ai încă niciunul: creează unul nou sau importă o frază de recuperare existentă pentru a începe.",
+    importMerchant: "Importă un profil",
+    none: "Niciun profil încă.",
     switch: "schimbă",
-    newMerchant: "Merchant nou",
-    thisMerchant: "acest merchant",
-    nameLabel: "Numele merchant-ului",
+    newMerchant: "Profil nou",
+    thisMerchant: "acest profil",
+    nameLabel: "Numele profilului",
     namePlaceholder: "de ex. Principal",
     rename: "Redenumește",
     introFirst:
-      "Configurează prima ta identitate de tranzacționare (un „merchant”). Aceasta deține doar chei fierbinți de tranzit pentru swap-urile în desfășurare — monedele tale principale rămân în propriul portofel.",
-    introNew: "Un merchant nou este o identitate proaspătă, separată, cu propriul seed și istoric de swap-uri.",
+      "Configurează prima ta identitate de tranzacționare (un „profil”). Aceasta deține doar chei fierbinți de tranzit pentru swap-urile în desfășurare — monedele tale principale rămân în propriul portofel.",
+    introNew: "Un profil nou este o identitate proaspătă, separată, cu propriul seed și istoric de swap-uri.",
     // UI-5 merchant selector (phoenix wallet-selector parity).
     createNew: "Creează nou",
     import: "Importă",
-    load: "Încarcă merchant",
+    load: "Încarcă profil",
     loaded: "încărcat",
     locked: "blocat",
     lockedTip: "Seed criptat — deblochează-l cu parola ta când îl încarci.",
     close: "Închide",
     idLabel: "folder",
-    switching: "Se schimbă merchant-ul…",
+    switching: "Se schimbă profilul…",
     switchingBody: "Se relansează engine-ul pe acel folder.",
   },
   // Seed create/import (SeedForm) + counterparty + status.
@@ -218,12 +225,12 @@ export const ro: Bundle = {
       "O parolă protejează seed-ul în repaus. O introduci o dată pe sesiune — PEP-DEX nu o stochează niciodată. Notă: rambursarea automată nesupravegheată se întrerupe după o repornire până când o reintroduci.",
     noPassphrase: "Fără parolă (recomandat)",
     noPassphraseDesc:
-      "Rambursarea automată continuă să funcționeze peste reporniri fără nimic de introdus — acesta este doar un seed fierbinte de tranzit. Cost: accesul la fișier/gazdă expune cheile de tranzit + identitatea acestui merchant.",
+      "Rambursarea automată continuă să funcționeze peste reporniri fără nimic de introdus — acesta este doar un seed fierbinte de tranzit. Cost: accesul la fișier/gazdă expune cheile de tranzit + identitatea acestui profil.",
     passphraseLabel: "Parolă",
     passphrasePlaceholder: "alege o parolă",
     revealTitle: "Notează-ți fraza de recuperare",
     revealBody:
-      "Oricine deține aceste cuvinte controlează cheile fierbinți ale acestui merchant. PEP-DEX nu păstrează nicio copie — stochează-o offline. În continuare vei confirma câteva cuvinte.",
+      "Oricine deține aceste cuvinte controlează cheile fierbinți ale acestui profil. PEP-DEX nu păstrează nicio copie — stochează-o offline. În continuare vei confirma câteva cuvinte.",
     ackLabel: "Mi-am notat fraza de recuperare.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Configurează {label}",
@@ -304,7 +311,7 @@ export const ro: Bundle = {
   status: {
     notConnectedTitle: "Neconectat la engine",
     disconnectedBody:
-      "PEP-DEX nu poate ajunge la engine. Poate că încă pornește sau conexiunile la noduri ale merchant-ului activ sunt oprite. Reîncearcă sau schimbă merchant-ul din selectorul de sus.",
+      "PEP-DEX nu poate ajunge la engine. Poate că încă pornește sau conexiunile la noduri ale profilului activ sunt oprite. Reîncearcă sau schimbă profilul din selectorul de sus.",
     openInSatchel: "Deschide asta în PEP-DEX",
     noTauriBody:
       "Aceasta este interfața PEP-DEX — are nevoie de puntea Tauri pentru a ajunge la engine. Lansează aplicația desktop (cargo tauri dev) în loc de un browser.",
@@ -326,7 +333,7 @@ export const ro: Bundle = {
     language: "Limbă",
     languageHint: "Mai multe limbi apar pe măsură ce sunt contribuite traduceri.",
     network: "Rețea",
-    boards: "Corkboard-uri",
+    boards: "Piețe",
     boardsDesc:
       "Board-uri HTTP opționale găzduite personal. Adaugă oricare în care ai încredere; lasă gol pentru a te baza pe Nostr.",
     boardsNone: "Niciunul configurat",
@@ -344,7 +351,7 @@ export const ro: Bundle = {
     // Fees tab — fee-bump policy (per active merchant).
     tabFees: "Comisioane",
     fees: "Creșterea comisioanelor",
-    feesScope: "Aceste setări se aplică merchant-ului activ.",
+    feesScope: "Aceste setări se aplică profilului activ.",
     feesIntro:
       "Compromisuri siguranță/cost pentru creșterea comisioanelor, nu o configurare obligatorie. Valorile noi se aplică creșterilor viitoare; swap-urile deja finanțate păstrează politica sub care au fost finanțate.",
     feeMax: "Feerate maxim (sat/vB)",
@@ -371,14 +378,14 @@ export const ro: Bundle = {
       "Id-ul acestei instalări. Dacă rulezi același seed pe mai mult de o mașină, fiecare își conduce propriile swap-uri — celelalte apar doar pentru citire ca „Altă mașină” în dock-ul de swap-uri, iar dacă una se oprește le poți prelua aici. Utilizarea pe mai multe mașini este pentru failover și recuperare, nu pentru a tranzacționa de pe două mașini deodată (împart un singur sold).",
     trustModel: "Unde stau cheile tale",
     trustModelBody:
-      "Secretele stau în engine, niciodată în PEP-DEX. Seed-ul merchant-ului stă în folderul de date al engine-ului (criptat sau în text simplu — alegerea ta); PEP-DEX nu stochează niciun seed sau parolă. Seed-ul este fierbinte prin design (doar chei de tranzit) — mută câștigurile considerabile în propriul tău portofel rece.",
+      "Secretele stau în engine, niciodată în PEP-DEX. Seed-ul profilului stă în folderul de date al engine-ului (criptat sau în text simplu — alegerea ta); PEP-DEX nu stochează niciun seed sau parolă. Seed-ul este fierbinte prin design (doar chei de tranzit) — mută câștigurile considerabile în propriul tău portofel rece.",
   },
   coins: {
     intro:
-      "Conectează fiecare monedă la propriul tău nod. Primul URL este chiar portofelul nodului tău — finanțează picioarele swap-ului și primește câștigurile. Înainte de a salva orice, PEP-DEX verifică blocul genesis al nodului astfel încât fondurile să nu poată fi trimise niciodată pe lanțul greșit. Conexiunile sunt partajate între toate merchant-urile tale.",
+      "Monedele tale se conectează automat prin servere publice ale comunității — nimic de configurat. Fiecare server este verificat întâi, ca monedele tale să nu ajungă niciodată în rețeaua greșită. Aici poți schimba serverul sau folosi propriul nod.",
     networkBadge: "Se configurează pentru rețeaua {network}",
     needMerchant:
-      "Conectează mai întâi un merchant — configurarea monedelor necesită engine-ul în funcțiune. Folosește selectorul de merchant din dreapta sus.",
+      "Conectează mai întâi un profil — configurarea monedelor necesită engine-ul în funcțiune. Folosește selectorul de profil din dreapta sus.",
     pairsTitle: "Perechi de tranzacționare",
     pairsHint:
       "Perechile sunt derivate din ce poate face fiecare monedă — nu există o listă fixă. O pereche se deschide odată ce ambele sale monede sunt conectate.",
@@ -448,7 +455,7 @@ export const ro: Bundle = {
     connRpcLocal: "RPC (local)",
     connRpcRemote: "RPC (la distanță)",
     connElectrumLocal: "Electrum (local)",
-    connElectrumRemote: "Electrum (la distanță)",
+    connElectrumRemote: "Servere ale comunității",
     connRpcTip:
       "Această monedă vorbește prin RPC cu un nod în stil Bitcoin Core; portofelul nodului finanțează swap-urile.",
     connElectrumTip:
@@ -472,15 +479,18 @@ export const ro: Bundle = {
     nodeDown: "Nod oprit",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Cod QR al adresei",
+    copyAddress: "Copiază adresa",
     degraded: "degradat",
     degradedWalletTip: "Serverul portofelului este inaccesibil — soldul poate fi învechit, iar trimiterile trec pe serverele de rezervă.",
     degradedViewsTip: "{down} din {total} servere Electrum sunt căzute — serverele de rezervă acoperă.",
     intro:
-      "Acestea sunt portofelele propriilor tale noduri (cele pe care engine-ul le folosește pentru a finanța swap-uri și a primi câștiguri) — cheile tale, mașina ta. PEP-DEX nu îți deține niciodată monedele.",
+      "Monedele tale pentru schimburi. Doar tu ai cheile — PEP-DEX nu păstrează niciodată monedele tale.",
     hotSeedNudge:
-      "Acesta este un portofel de cheltuieli pe un seed fierbinte, nu un seif — mută soldurile considerabile în propriul tău portofel rece/core.",
+      "Ține aici doar ce vrei să schimbi. Pentru economii, folosește propriul portofel.",
     notConnected: "Neconectat",
-    notConnectedBody: "Conectează mai întâi un merchant — vederea portofelului necesită engine-ul în funcțiune.",
+    notConnectedBody: "Conectează mai întâi un profil — vederea portofelului necesită engine-ul în funcțiune.",
     noCoins: "Nicio monedă configurată încă",
     noCoinsBody: "Conectează o monedă în Setări → Monede și portofelul ei apare aici.",
     goToCoins: "Mergi la Monede",
@@ -560,11 +570,11 @@ export const ro: Bundle = {
     bumpConfirm: "Mărește taxa",
   },
   corkboard: {
-    noBoardTitle: "Niciun Corkboard conectat",
+    noBoardTitle: "Niciun Piață conectat",
     noBoardBody:
-      "Un Corkboard este un avizier partajat unde maker-ii fixează oferte. Nu potrivește niciodată tranzacții și nu deține monede — îndreaptă PEP-DEX către unul în care ai încredere pentru a răsfoi și posta.",
+      "Un Piață este un avizier partajat unde maker-ii fixează oferte. Nu potrivește niciodată tranzacții și nu deține monede — îndreaptă PEP-DEX către unul în care ai încredere pentru a răsfoi și posta.",
     noPairs: "Nicio pereche disponibilă",
-    board: "Corkboard",
+    board: "Piață",
     boardSettings: "Configurează în Setări",
     filterAll: "Toate",
     filterMine: "Ale mele",
@@ -645,16 +655,16 @@ export const ro: Bundle = {
     noneBody: "Adaugă un relay Nostr în Setări → Rețea pentru a publica și primi oferte prin rețea.",
     goToNetwork: "Mergi la Setări",
     notConnected: "Neconectat",
-    notConnectedBody: "Vederea relay-urilor necesită engine-ul în funcțiune — conectează mai întâi un merchant.",
+    notConnectedBody: "Vederea relay-urilor necesită engine-ul în funcțiune — conectează mai întâi un profil.",
   },
   swaps: {
     maker: "Maker",
     taker: "Taker",
     title: "Swap-uri",
-    hint: "Registrul tău complet — swap-urile în desfășurare sus, tranzacțiile finalizate jos. Poți de asemenea acționa asupra swap-urilor active din Corkboard.",
+    hint: "Registrul tău complet — swap-urile în desfășurare sus, tranzacțiile finalizate jos. Poți de asemenea acționa asupra swap-urilor active din Piață.",
     activeTitle: "În desfășurare",
     historyTitle: "Istoric",
-    none: "Niciun swap încă — acceptă o ofertă pe Corkboard.",
+    none: "Niciun swap încă — acceptă o ofertă pe Piață.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "anulează",
     dump: "extrage jurnale",
@@ -706,6 +716,10 @@ export const ro: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Comisioane totale: circa {give} + {get}",
+    details: "Arată detaliile",
+    hideDetails: "Ascunde detaliile",
     title: "Previzualizare cost de rețea",
     estimated: "estimat",
     provisionalNote: "Acest build pactd nu expune încă estimarea comisioanelor.",
@@ -748,13 +762,13 @@ export const ro: Bundle = {
     notConnected: "neconectat: {err}",
     connected: "conectat la pactd {version}",
     listcoinsError: "listcoins: {err}",
-    switchedMerchant: "s-a schimbat la merchant-ul {id}",
-    renamedMerchant: "merchant redenumit în {name}",
-    renameMerchantError: "redenumire merchant: {err}",
-    switchMerchantError: "schimbare merchant: {err}",
-    loadMerchantError: "încărcare merchant: {err}",
-    merchantCreated: "merchant-ul {id} creat",
-    merchantReady: "merchant pregătit",
+    switchedMerchant: "s-a schimbat la profilul {id}",
+    renamedMerchant: "profil redenumit în {name}",
+    renameMerchantError: "redenumire profil: {err}",
+    switchMerchantError: "schimbare profil: {err}",
+    loadMerchantError: "încărcare profil: {err}",
+    merchantCreated: "profilul {id} creat",
+    merchantReady: "profil pregătit",
     actionOk: "{action} {id}: ok",
     actionError: "{action} {id}: {err}",
     diagCopied: "diagnosticare pentru {id} copiată ({count} linii de jurnal) — lipește-o dezvoltatorilor",
@@ -823,6 +837,19 @@ export const ro: Bundle = {
     aborted: "Anulat înainte ca vreun ban să se miște.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Pasul {n} din 4",
+    step1: "Partener găsit — se pregătește schimbul",
+    step2: "Monedele tale sunt blocate în siguranță",
+    step3: "Ambele părți blocate — se finalizează",
+    step4: "Aproape gata — monedele tale sosesc",
+    eta: "mai sunt circa {min} min",
+    calm: "Nu trebuie să faci nimic — lasă PEP-DEX deschis. Dacă un schimb nu se poate încheia, monedele revin automat.",
+    offTip: "Dacă se oprește calculatorul, monedele tale rămân în siguranță. Pornește-l și deschide din nou PEP-DEX — schimbul continuă. Dacă nu se poate încheia, primești monedele înapoi automat după timpul de siguranță.",
+    state: {
+      refunded: "Rambursat",
+      aborted: "Anulat",
+    },
     awaitingLock: "Se așteaptă blocarea lor",
     awaitingOurLock: "Se așteaptă blocarea ta",
     awaitingClaim: "Se așteaptă revendicarea lor",
@@ -892,29 +919,38 @@ export const ro: Bundle = {
     forceQuit: "Forțează închiderea",
     offersTitle: "Ai oferte postate",
     offersBodyOne:
-      "1 ofertă de-a ta este încă pe Corkboard. Ofertele nu blochează nimic, dar lăsând-o activă înseamnă că contrapartidele o pot încă accepta cât timp PEP-DEX este închis — engine-ul va deservi acceptarea.",
+      "1 ofertă de-a ta este încă pe Piață. Ofertele nu blochează nimic, dar lăsând-o activă înseamnă că contrapartidele o pot încă accepta cât timp PEP-DEX este închis — engine-ul va deservi acceptarea.",
     offersBodyMany:
-      "{count} oferte de-ale tale sunt încă pe Corkboard. Ofertele nu blochează nimic, dar lăsându-le active înseamnă că contrapartidele le pot încă accepta cât timp PEP-DEX este închis — engine-ul va deservi acceptările.",
+      "{count} oferte de-ale tale sunt încă pe Piață. Ofertele nu blochează nimic, dar lăsându-le active înseamnă că contrapartidele le pot încă accepta cât timp PEP-DEX este închis — engine-ul va deservi acceptările.",
     withdrawExit: "Retrage tot și ieși",
     handoffFailed:
       "Motorul nu a putut fi predat pentru a rula în fundal: {err}. PEP-DEX rămâne deschis, iar motorul continuă să supravegheze schimburile tale — remediază problema și încearcă din nou.",
   },
   unlock: {
-    title: "Deblochează merchant-ul",
+    title: "Deblochează profilul",
     body:
-      "Seed-ul acestui merchant este criptat. Introdu parola lui pentru a-l debloca pentru această sesiune — PEP-DEX îl ține doar în memorie și îl uită la ieșire.",
-    switchMerchant: "Schimbă merchant-ul",
+      "Seed-ul acestui profil este criptat. Introdu parola lui pentru a-l debloca pentru această sesiune — PEP-DEX îl ține doar în memorie și îl uită la ieșire.",
+    switchMerchant: "Schimbă profilul",
     unlock: "Deblochează",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "Cursul meu ({sym})",
     cashrateTip:
       "Cât valorează pentru tine 1 {sym} în banii tăi — EUR, USD, RMB, orice monedă în care gândești. Fiecare valoare ~Cash derivă din ratele tale, memorate per monedă. Doar pentru afișare — PEP-DEX nu preia niciodată prețuri.",
     cashrateNoContext:
-      "Gri aici — rata se leagă de perechea la care te uiți. Deschide Corkboard-ul sau un formular de ofertă pentru a seta rata monedei sale de cotare.",
+      "Gri aici — rata se leagă de perechea la care te uiți. Deschide Piața sau un formular de ofertă pentru a seta rata monedei sale de cotare.",
     cashUnit: "~Cash",
     refTip:
-      "La propriul tău Cashrate — reperul tău, nu un preț de piață. Ambele picioare ale unei oferte valorează la fel la prețul ei propriu. Setează ratele prin chip-ul din antet.",
+      "La propriul tău curs — reperul tău, nu un preț de piață. Ambele picioare ale unei oferte valorează la fel la prețul ei propriu. Setează ratele prin chip-ul din antet.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Nu sunt destule monede (inclusiv comisioane).",
+    network: "Nu există conexiune la server. Verifică internetul și încearcă din nou peste puțin timp.",
+    engine: "PEP-DEX încă pornește. Așteaptă puțin și încearcă din nou.",
+    passphrase: "Parola nu este corectă.",
+    address: "Această adresă nu este validă pentru această monedă.",
+    tooSmall: "Suma este prea mică.",
   },
   common: {
     cancel: "Anulează",

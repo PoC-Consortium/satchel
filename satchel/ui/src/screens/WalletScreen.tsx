@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
+import CallReceivedIcon from "@mui/icons-material/CallReceived";
+import CallMadeIcon from "@mui/icons-material/CallMade";
 import { useApp, type Bal } from "../AppContext";
 import { fmtBare } from "../format";
 import { useNavigate } from "../ui/nav";
@@ -218,11 +220,12 @@ function WalletCard({
         </Box>
       </CardContent>
       <CardContent sx={{ pt: 0, pb: "12px !important" }}>
-        <Stack direction="row" spacing={1}>
-          <Button size="small" variant="outlined" onClick={() => setDialog("receive")}>
+        {/* pep-dex: two big, obvious actions — like a banking app. */}
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Button variant="contained" startIcon={<CallReceivedIcon />} onClick={() => setDialog("receive")} sx={{ minHeight: 44, px: 2.5 }}>
             {t("wallets.receive")}
           </Button>
-          <Button size="small" variant="outlined" onClick={() => setDialog("send")}>
+          <Button variant="outlined" startIcon={<CallMadeIcon />} onClick={() => setDialog("send")} sx={{ minHeight: 44, px: 2.5 }}>
             {t("wallets.send")}
           </Button>
           {c.nodeless && (

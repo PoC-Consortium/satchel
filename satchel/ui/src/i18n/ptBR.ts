@@ -21,11 +21,11 @@ export const ptBR: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Autocustódia — suas chaves, sua responsabilidade",
-    body: "O PEP-DEX realiza atomic swaps sem custódia: somente você detém suas chaves, e a seed de um merchant guarda chaves quentes de trânsito enquanto um swap está em andamento. Os protocolos de swap (v1 HTLC e v2 Taproot/MuSig2) são revisados e estão em produção na mainnet. Licenciado sob MIT e fornecido no estado em que se encontra, sem garantias — faça backup da sua frase de recuperação e use por sua conta e risco.",
+    body: "O PEP-DEX realiza atomic swaps sem custódia: somente você detém suas chaves, e a seed de um perfil guarda chaves quentes de trânsito enquanto um swap está em andamento. Os protocolos de swap (v1 HTLC e v2 Taproot/MuSig2) são revisados e estão em produção na mainnet. Licenciado sob MIT e fornecido no estado em que se encontra, sem garantias — faça backup da sua frase de recuperação e use por sua conta e risco.",
   },
   nav: {
     public: "Público",
-    corkboard: "Corkboard",
+    corkboard: "Mercado",
     postOffer: "Publicar uma oferta",
     private: "Privado",
     privateCreate: "Criar comprovante",
@@ -39,9 +39,16 @@ export const ptBR: Bundle = {
     coins: "Moedas",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Você quer no total ({sym})",
+    totalBuy: "Você paga no total ({sym})",
+    unitMode: "Informar um preço por moeda",
+    totalMode: "Informar o total",
+    advanced: "Configurações avançadas",
+    advancedHide: "Ocultar configurações avançadas",
     title: "Publicar uma oferta",
     intro:
-      "Publique uma oferta assinada no Corkboard. Nada fica bloqueado — é apenas um anúncio; retire quando quiser, e um swap só começa quando alguém aceita e os dois lados fazem o funding.",
+      "Publique uma oferta assinada no Mercado. Nada fica bloqueado — é apenas um anúncio; retire quando quiser, e um swap só começa quando alguém aceita e os dois lados fazem o funding.",
     give: "Você dá",
     want: "Você recebe",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,7 +94,7 @@ export const ptBR: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Por quanto tempo a oferta fica listada. Enquanto você estiver online, ela é mantida atualizada automaticamente; depois disso, expira. Fechar o app a retira.",
-    note: "Oferta de tamanho fixo — nada fica bloqueado até que alguém a aceite. As quantias são on-chain; você paga as taxas de rede por cima e o Corkboard não cobra nada. O timelock é a janela de refund automático caso um swap trave.",
+    note: "Oferta de tamanho fixo — nada fica bloqueado até que alguém a aceite. As quantias são on-chain; você paga as taxas de rede por cima e o Mercado não cobra nada. O timelock é a janela de refund automático caso um swap trave.",
     post: "Publicar oferta",
     makeSlip: "Criar comprovante",
     slipTitle: "Seu comprovante de oferta privada",
@@ -136,9 +143,9 @@ export const ptBR: Bundle = {
       "O maker bloqueia seu {sym} primeiro — você nunca envia primeiro. Você ainda pode cancelar antes de fazer o funding do seu lado, e a engine faz o refund automático após o timelock de segurança se o swap travar.",
   },
   header: {
-    activeMerchant: "Merchant ativo — clique para trocar ou gerenciar",
-    manageMerchants: "Gerenciar Merchants…",
-    noMerchant: "nenhum merchant",
+    activeMerchant: "Perfil ativo — clique para trocar ou gerenciar",
+    manageMerchants: "Gerenciar Perfis…",
+    noMerchant: "nenhum perfil",
     openMenu: "Abrir menu",
     collapseMenu: "recolher menu",
     settings: "Configurações",
@@ -175,34 +182,34 @@ export const ptBR: Bundle = {
       "Você pode revisar este comprovante, mas aceitá-lo exige as duas moedas conectadas e ativas.",
   },
   merchants: {
-    title: "Seus merchants",
+    title: "Seus perfis",
     intro:
-      "Um merchant é uma identidade de negociação — com sua própria seed e histórico de swaps. Negociar sob um merchant diferente mantém os contextos não vinculáveis (uma identidade descartável). Suas moedas principais ficam na sua própria carteira, não aqui.",
+      "Um perfil é uma identidade de negociação — com sua própria seed e histórico de swaps. Negociar sob um perfil diferente mantém os contextos não vinculáveis (uma identidade descartável). Suas moedas principais ficam na sua própria carteira, não aqui.",
     // First-run welcome (empty merchant manager).
     welcomeTitle: "Bem-vindo ao PEP-DEX",
     welcomeIntro:
-      "O PEP-DEX negocia sob um “merchant” — uma identidade de negociação com sua própria seed. Você ainda não tem nenhuma: crie uma nova ou importe uma frase de recuperação existente para começar.",
-    importMerchant: "Importar um merchant",
-    none: "Nenhum merchant ainda.",
+      "O PEP-DEX negocia sob um “perfil” — uma identidade de negociação com sua própria seed. Você ainda não tem nenhuma: crie uma nova ou importe uma frase de recuperação existente para começar.",
+    importMerchant: "Importar um perfil",
+    none: "Nenhum perfil ainda.",
     switch: "trocar",
-    newMerchant: "Novo merchant",
-    thisMerchant: "este merchant",
-    nameLabel: "Nome do merchant",
+    newMerchant: "Novo perfil",
+    thisMerchant: "este perfil",
+    nameLabel: "Nome do perfil",
     namePlaceholder: "ex.: Principal",
     rename: "Renomear",
     introFirst:
-      "Configure sua primeira identidade de negociação (um “merchant”). Ela guarda apenas chaves quentes de trânsito para swaps em andamento — suas moedas principais ficam na sua própria carteira.",
-    introNew: "Um novo merchant é uma identidade nova e separada, com sua própria seed e histórico de swaps.",
+      "Configure sua primeira identidade de negociação (um “perfil”). Ela guarda apenas chaves quentes de trânsito para swaps em andamento — suas moedas principais ficam na sua própria carteira.",
+    introNew: "Um novo perfil é uma identidade nova e separada, com sua própria seed e histórico de swaps.",
     // UI-5 merchant selector (phoenix wallet-selector parity).
     createNew: "Criar novo",
     import: "Importar",
-    load: "Carregar Merchant",
+    load: "Carregar Perfil",
     loaded: "carregado",
     locked: "bloqueado",
     lockedTip: "Seed criptografada — desbloqueie com sua senha ao carregá-la.",
     close: "Fechar",
     idLabel: "pasta",
-    switching: "Trocando de merchant…",
+    switching: "Trocando de perfil…",
     switchingBody: "Reiniciando a engine contra aquela pasta.",
   },
   // Seed create/import (SeedForm) + counterparty + status.
@@ -218,12 +225,12 @@ export const ptBR: Bundle = {
       "Uma senha protege a seed em repouso. Você a digita uma vez por sessão — o PEP-DEX nunca a armazena. Observação: o refund automático sem supervisão fica pausado após um reinício até você digitá-la novamente.",
     noPassphrase: "Sem senha (recomendado)",
     noPassphraseDesc:
-      "O refund automático continua funcionando após reinícios, sem nada a digitar — esta é apenas uma seed quente de trânsito. Custo: acesso ao arquivo/host expõe as chaves de trânsito e a identidade deste merchant.",
+      "O refund automático continua funcionando após reinícios, sem nada a digitar — esta é apenas uma seed quente de trânsito. Custo: acesso ao arquivo/host expõe as chaves de trânsito e a identidade deste perfil.",
     passphraseLabel: "Senha",
     passphrasePlaceholder: "escolha uma senha",
     revealTitle: "Anote sua frase de recuperação",
     revealBody:
-      "Qualquer um com estas palavras controla as chaves quentes deste merchant. O PEP-DEX não guarda cópia — armazene-a offline. A seguir, você confirmará algumas palavras.",
+      "Qualquer um com estas palavras controla as chaves quentes deste perfil. O PEP-DEX não guarda cópia — armazene-a offline. A seguir, você confirmará algumas palavras.",
     ackLabel: "Anotei minha frase de recuperação.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Configurar {label}",
@@ -304,7 +311,7 @@ export const ptBR: Bundle = {
   status: {
     notConnectedTitle: "Não conectado à engine",
     disconnectedBody:
-      "O PEP-DEX não consegue alcançar a engine. Ela pode ainda estar iniciando, ou as conexões de node do merchant ativo podem estar fora do ar. Tente novamente ou troque de merchant pelo seletor no topo.",
+      "O PEP-DEX não consegue alcançar a engine. Ela pode ainda estar iniciando, ou as conexões de node do perfil ativo podem estar fora do ar. Tente novamente ou troque de perfil pelo seletor no topo.",
     openInSatchel: "Abrir isto no PEP-DEX",
     noTauriBody:
       "Esta é a interface do PEP-DEX — ela precisa da ponte Tauri para alcançar a engine. Inicie o app desktop (cargo tauri dev) em vez de um navegador.",
@@ -326,7 +333,7 @@ export const ptBR: Bundle = {
     language: "Idioma",
     languageHint: "Mais idiomas chegam à medida que traduções são contribuídas.",
     network: "Rede",
-    boards: "Corkboards",
+    boards: "Mercados",
     boardsDesc:
       "Boards HTTP auto-hospedados opcionais. Adicione os que você confiar; deixe vazio para depender do Nostr.",
     boardsNone: "Nenhum configurado",
@@ -344,7 +351,7 @@ export const ptBR: Bundle = {
     // Fees tab — fee-bump policy (per active merchant).
     tabFees: "Taxas",
     fees: "Aumento de taxa (fee bumping)",
-    feesScope: "Estas configurações se aplicam ao merchant ativo.",
+    feesScope: "Estas configurações se aplicam ao perfil ativo.",
     feesIntro:
       "Contrapartidas de segurança/custo para fee bumps, não é configuração obrigatória. Novos valores se aplicam a bumps futuros; swaps já financiados mantêm a política sob a qual foram financiados.",
     feeMax: "Feerate máxima (sat/vB)",
@@ -371,14 +378,14 @@ export const ptBR: Bundle = {
       "O id desta instalação. Se você rodar a mesma seed em mais de uma máquina, cada uma conduz seus próprios swaps — as outras aparecem apenas para leitura como “Outra máquina” no dock de swaps, e você pode assumi-las aqui se uma parar. O uso em várias máquinas é para failover e recuperação, não para negociar de duas máquinas ao mesmo tempo (elas compartilham um único saldo).",
     trustModel: "Onde suas chaves ficam",
     trustModelBody:
-      "Os segredos ficam na engine, nunca no PEP-DEX. A seed do merchant fica na pasta de dados da engine (criptografada ou em texto puro — sua escolha); o PEP-DEX não armazena seed nem senha. A seed é quente por design (apenas chaves de trânsito) — varra ganhos consideráveis para sua própria carteira fria (cold wallet).",
+      "Os segredos ficam na engine, nunca no PEP-DEX. A seed do perfil fica na pasta de dados da engine (criptografada ou em texto puro — sua escolha); o PEP-DEX não armazena seed nem senha. A seed é quente por design (apenas chaves de trânsito) — varra ganhos consideráveis para sua própria carteira fria (cold wallet).",
   },
   coins: {
     intro:
-      "Conecte cada moeda ao seu próprio node. A primeira URL é a carteira do seu próprio node — ela financia as pernas do seu swap e recebe os ganhos. Antes de salvar qualquer coisa, o PEP-DEX verifica o bloco gênese do node para que os fundos nunca sejam enviados à chain errada. As conexões são compartilhadas entre todos os seus merchants.",
+      "Suas moedas se conectam automaticamente por servidores públicos da comunidade — nada para configurar. Cada servidor é verificado antes, então suas moedas nunca vão para a rede errada. Aqui você pode trocar de servidor ou usar seu próprio nó.",
     networkBadge: "Configurando para a rede {network}",
     needMerchant:
-      "Conecte um merchant primeiro — a configuração de moedas precisa da engine rodando. Use o seletor de merchant no canto superior direito.",
+      "Conecte um perfil primeiro — a configuração de moedas precisa da engine rodando. Use o seletor de perfil no canto superior direito.",
     pairsTitle: "Pares de negociação",
     pairsHint:
       "Os pares derivam do que cada moeda consegue fazer — não há lista fixa. Um par abre assim que ambas as suas moedas estiverem conectadas.",
@@ -448,7 +455,7 @@ export const ptBR: Bundle = {
     connRpcLocal: "RPC (local)",
     connRpcRemote: "RPC (remoto)",
     connElectrumLocal: "Electrum (local)",
-    connElectrumRemote: "Electrum (remoto)",
+    connElectrumRemote: "Servidores da comunidade",
     connRpcTip:
       "Esta moeda fala por RPC com um node no estilo Bitcoin Core; a carteira do node financia os swaps.",
     connElectrumTip:
@@ -472,15 +479,18 @@ export const ptBR: Bundle = {
     nodeDown: "Node fora do ar",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Código QR do endereço",
+    copyAddress: "Copiar endereço",
     degraded: "degradado",
     degradedWalletTip: "O servidor da carteira está inacessível — o saldo pode estar desatualizado e os envios usam os servidores de backup.",
     degradedViewsTip: "{down} de {total} servidores Electrum fora do ar — os servidores de backup estão cobrindo.",
     intro:
-      "Estas são as carteiras dos seus próprios nodes (as que a engine usa para financiar swaps e receber ganhos) — suas chaves, sua máquina. O PEP-DEX nunca guarda suas moedas.",
+      "Suas moedas para trocar. Só você tem as chaves — o PEP-DEX nunca guarda suas moedas.",
     hotSeedNudge:
-      "Esta é uma carteira de gastos em uma seed quente, não um cofre — varra saldos consideráveis para sua própria carteira fria/core.",
+      "Mantenha aqui só o que você quer trocar. Para economias, use sua própria carteira.",
     notConnected: "Não conectado",
-    notConnectedBody: "Conecte um merchant primeiro — a visão da carteira precisa da engine rodando.",
+    notConnectedBody: "Conecte um perfil primeiro — a visão da carteira precisa da engine rodando.",
     noCoins: "Nenhuma moeda configurada ainda",
     noCoinsBody: "Conecte uma moeda em Configurações → Moedas e a carteira dela aparece aqui.",
     goToCoins: "Ir para Moedas",
@@ -560,11 +570,11 @@ export const ptBR: Bundle = {
     bumpConfirm: "Aumentar taxa",
   },
   corkboard: {
-    noBoardTitle: "Nenhum Corkboard conectado",
+    noBoardTitle: "Nenhum Mercado conectado",
     noBoardBody:
-      "Um Corkboard é um quadro de avisos compartilhado onde makers fixam ofertas. Ele nunca cruza negociações nem guarda moedas — aponte o PEP-DEX para um em que você confie para navegar e publicar.",
+      "Um Mercado é um quadro de avisos compartilhado onde makers fixam ofertas. Ele nunca cruza negociações nem guarda moedas — aponte o PEP-DEX para um em que você confie para navegar e publicar.",
     noPairs: "Nenhum par disponível",
-    board: "Corkboard",
+    board: "Mercado",
     boardSettings: "Configurar em Configurações",
     filterAll: "Todas",
     filterMine: "Minhas",
@@ -645,16 +655,16 @@ export const ptBR: Bundle = {
     noneBody: "Adicione um relay Nostr em Configurações → Rede para publicar e receber ofertas pela rede.",
     goToNetwork: "Ir para Configurações",
     notConnected: "Não conectado",
-    notConnectedBody: "A visão de relays precisa da engine rodando — conecte um merchant primeiro.",
+    notConnectedBody: "A visão de relays precisa da engine rodando — conecte um perfil primeiro.",
   },
   swaps: {
     maker: "Maker",
     taker: "Taker",
     title: "Swaps",
-    hint: "Seu registro completo — swaps em andamento no topo, negociações concluídas abaixo. Você também pode agir sobre swaps ativos pelo Corkboard.",
+    hint: "Seu registro completo — swaps em andamento no topo, negociações concluídas abaixo. Você também pode agir sobre swaps ativos pelo Mercado.",
     activeTitle: "Em andamento",
     historyTitle: "Histórico",
-    none: "Nenhum swap ainda — aceite uma oferta no Corkboard.",
+    none: "Nenhum swap ainda — aceite uma oferta no Mercado.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "cancelar",
     dump: "exportar logs",
@@ -706,6 +716,10 @@ export const ptBR: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Taxas no total: cerca de {give} + {get}",
+    details: "Mostrar detalhes",
+    hideDetails: "Ocultar detalhes",
     title: "Prévia do custo de rede",
     estimated: "estimado",
     provisionalNote: "Esta build do pactd ainda não expõe estimativa de taxa.",
@@ -748,13 +762,13 @@ export const ptBR: Bundle = {
     notConnected: "não conectado: {err}",
     connected: "conectado ao pactd {version}",
     listcoinsError: "listcoins: {err}",
-    switchedMerchant: "trocado para o merchant {id}",
-    renamedMerchant: "merchant renomeado para {name}",
-    renameMerchantError: "renomear merchant: {err}",
-    switchMerchantError: "trocar merchant: {err}",
-    loadMerchantError: "carregar merchant: {err}",
-    merchantCreated: "merchant {id} criado",
-    merchantReady: "merchant pronto",
+    switchedMerchant: "trocado para o perfil {id}",
+    renamedMerchant: "perfil renomeado para {name}",
+    renameMerchantError: "renomear perfil: {err}",
+    switchMerchantError: "trocar perfil: {err}",
+    loadMerchantError: "carregar perfil: {err}",
+    merchantCreated: "perfil {id} criado",
+    merchantReady: "perfil pronto",
     actionOk: "{action} {id}: ok",
     actionError: "{action} {id}: {err}",
     diagCopied: "diagnóstico de {id} copiado ({count} linhas de log) — cole aos devs",
@@ -823,6 +837,19 @@ export const ptBR: Bundle = {
     aborted: "Cancelado antes de qualquer dinheiro se mover.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Etapa {n} de 4",
+    step1: "Parceiro encontrado — preparando a troca",
+    step2: "Suas moedas estão sendo bloqueadas com segurança",
+    step3: "Os dois lados bloqueados — finalizando",
+    step4: "Quase pronto — suas moedas estão chegando",
+    eta: "faltam cerca de {min} min",
+    calm: "Nada a fazer — apenas deixe o PEP-DEX aberto. Se uma troca não for concluída, suas moedas voltam automaticamente.",
+    offTip: "Se o computador desligar, suas moedas continuam seguras. Ligue-o e abra o PEP-DEX de novo — a troca continua. Se não puder ser concluída, você recebe suas moedas de volta automaticamente após o tempo de segurança.",
+    state: {
+      refunded: "Reembolsado",
+      aborted: "Cancelado",
+    },
     awaitingLock: "Aguardando o bloqueio deles",
     awaitingOurLock: "Aguardando o seu bloqueio",
     awaitingClaim: "Aguardando o resgate deles",
@@ -890,29 +917,38 @@ export const ptBR: Bundle = {
     forceQuit: "Forçar encerramento",
     offersTitle: "Você tem ofertas publicadas",
     offersBodyOne:
-      "1 oferta sua ainda está no Corkboard. Ofertas não bloqueiam nada, mas deixá-la no ar significa que contrapartes ainda podem aceitá-la enquanto o PEP-DEX estiver fechado — a engine atenderá o aceite.",
+      "1 oferta sua ainda está no Mercado. Ofertas não bloqueiam nada, mas deixá-la no ar significa que contrapartes ainda podem aceitá-la enquanto o PEP-DEX estiver fechado — a engine atenderá o aceite.",
     offersBodyMany:
-      "{count} ofertas suas ainda estão no Corkboard. Ofertas não bloqueiam nada, mas deixá-las no ar significa que contrapartes ainda podem aceitá-las enquanto o PEP-DEX estiver fechado — a engine atenderá os aceites.",
+      "{count} ofertas suas ainda estão no Mercado. Ofertas não bloqueiam nada, mas deixá-las no ar significa que contrapartes ainda podem aceitá-las enquanto o PEP-DEX estiver fechado — a engine atenderá os aceites.",
     withdrawExit: "Retirar todas e sair",
     handoffFailed:
       "Não foi possível deixar o motor rodando em segundo plano: {err}. O PEP-DEX continua aberto e o motor segue vigiando suas trocas — corrija o problema e tente novamente.",
   },
   unlock: {
-    title: "Desbloquear merchant",
+    title: "Desbloquear perfil",
     body:
-      "A seed deste merchant está criptografada. Digite a senha dela para desbloqueá-la nesta sessão — o PEP-DEX a mantém apenas em memória e a esquece ao sair.",
-    switchMerchant: "Trocar merchant",
+      "A seed deste perfil está criptografada. Digite a senha dela para desbloqueá-la nesta sessão — o PEP-DEX a mantém apenas em memória e a esquece ao sair.",
+    switchMerchant: "Trocar perfil",
     unlock: "Desbloquear",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "Minha taxa ({sym})",
     cashrateTip:
       "Quanto vale 1 {sym} no seu próprio dinheiro — EUR, USD, RMB, o que você usa para pensar. Todo valor em ~Cash deriva das suas cotações, lembradas por moeda. Apenas exibição — o PEP-DEX nunca busca preços.",
     cashrateNoContext:
-      "Acinzentado aqui — a cotação se vincula ao par que você está vendo. Abra o Corkboard ou um formulário de oferta para definir a cotação da moeda de quote dele.",
+      "Acinzentado aqui — a cotação se vincula ao par que você está vendo. Abra o Mercado ou um formulário de oferta para definir a cotação da moeda de quote dele.",
     cashUnit: "~Cash",
     refTip:
-      "Pela sua própria Cashrate — sua referência, não um preço de mercado. As duas pernas de uma oferta valem o mesmo ao preço dela. Defina as cotações pelo chip no cabeçalho.",
+      "Pela sua própria taxa — sua referência, não um preço de mercado. As duas pernas de uma oferta valem o mesmo ao preço dela. Defina as cotações pelo chip no cabeçalho.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Moedas insuficientes para isso (taxas incluídas).",
+    network: "Sem conexão com o servidor. Verifique sua internet e tente de novo em instantes.",
+    engine: "O PEP-DEX ainda está iniciando. Aguarde um momento e tente de novo.",
+    passphrase: "A senha não está correta.",
+    address: "Este endereço não é válido para esta moeda.",
+    tooSmall: "O valor é pequeno demais.",
   },
   common: {
     cancel: "Cancelar",

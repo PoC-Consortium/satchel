@@ -74,3 +74,13 @@ Stand 18.12.2026: Alle Rust-Lockfiles und die UI ohne bekannte Schwachstellen (`
 - Fix: Die Oberfläche verlangte für HTLC noch SegWit – PEP/DOGE-Paare fehlten. Jetzt wie die Engine (nur CLTV), Test `pep-pairs.spec.ts`.
 - MIT-Lizenz (PoC Consortium) bleibt im Repo und wird als `LICENSE` mit ausgeliefert – das verlangt die Lizenz.
 - Intern heißen Ordner/Crates weiter `satchel`, `pact` usw. (für Upstream-Merges); für Nutzer unsichtbar.
+
+## 18.12.2026 – Vereinfachungen für Einsteiger (Davids Punkte 1, 2, 4–7)
+- Alltagswörter: Profil (statt Merchant), Marktplatz (statt Corkboard), privates Angebot / Angebots-Code (statt Slip), Mein Kurs (statt Cashrate) – Englisch und Deutsch sorgfältig, die übrigen 24 Sprachen per Ersetzung (Muttersprachler sollten gegenlesen). Technik-Schildchen (CLTV/SegWit/Taproot, Server-URL) auf der Coin-Karte ausgeblendet.
+- Coins automatisch: Neuinstallation verbindet PEP, LTC, BTC, DOGE einmalig mit den Community-Servern (nicht auf regtest; ein entfernter Coin bleibt entfernt). Erst-Einrichtungsdialog nur noch, wenn weniger als zwei Coins verbunden sind.
+- Wallet: große Knöpfe Empfangen/Senden, QR-Code beim Empfangen (Paket qrcode, MIT), „Adresse kopieren“.
+- Tausch: „Schritt n von 4“ in Klartext mit Restzeit, Hinweis „Du musst nichts tun“, Erklärung „Computer aus?“ im Tooltip.
+- Angebot: Gesamtbetrag statt Preis pro Coin (umschaltbar), Swap-Art/Zeitsperre/Gültigkeit unter „Erweiterte Einstellungen“.
+- Kleinigkeiten: Sprache folgt beim ersten Start dem System, Aktivitätsprotokoll zugeklappt, Gebühren als eine Summe (Details aufklappbar), häufige Fehler in einfachen Worten (Technik in Klammern).
+- Fix: AuxPoW-Blockköpfe (PEP/DOGE, Merge-Mining) – vorher erkannte die Wallet keine Zahlungen von echten Servern. Diagnose: `electrum_probe pep --history <Adresse>` bzw. Workflow „PEP Electrum Probe“ mit Adresse.
+- Tests: `pep-simple.spec.ts` (QR, Gesamtbetrag, Schritte), `fresh_install_connects_shipped_coins_once`, `auxpow_headers_hash_their_80_byte_base`.

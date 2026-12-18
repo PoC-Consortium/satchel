@@ -144,6 +144,13 @@ export default function OfferForm({
   const [side, setSide] = useState<Side>("sell");
   const [baseAmt, setBaseAmt] = useState("");
   const [price, setPrice] = useState(""); // quote-per-base, in the chosen denom
+  // pep-dex: by default you type the TOTAL you want (or pay) in the other
+  // coin — "1000 PEP for 0.02 LTC" — instead of a price per coin. The price
+  // field stays one click away.
+  const [priceMode, setPriceMode] = useState<"total" | "unit">("total");
+  const [total, setTotal] = useState(""); // whole quote coin
+  // pep-dex: swap type, safety timelock and validity sit behind "Advanced".
+  const [advanced, setAdvanced] = useState(false);
   // Price unit is the SAME shared preference the Corkboard uses (useDenom) — the
   // form always mirrors it, so the two can never drift. We only SEED it (below)
   // when it was never chosen, from our per-base default.
@@ -209,13 +216,28 @@ export default function OfferForm({
   const wantCoin = side === "sell" ? quote : base;
 
   const baseNum = parseAmount(baseAmt);
-  const priceNum = parseAmount(price);
+  const totalNum = parseAmount(total);
+  const unitPriceNum = parseAmount(price);
   // quote sats = baseCoin × (quote-sats per base-coin); price is in `denom` units.
+  // In total mode the quote side is typed directly (whole quote coin).
   const quoteSats =
-    baseNum > 0 && priceNum > 0 ? Math.round(baseNum * priceNum * denomUnitSats(denom)) : 0;
+    priceMode === "total"
+      ? baseNum > 0 && totalNum > 0
+        ? Math.round(totalNum * 1e8)
+        : 0
+      : baseNum > 0 && unitPriceNum > 0
+        ? Math.round(baseNum * unitPriceNum * denomUnitSats(denom))
+        : 0;
   const baseSats = baseNum > 0 ? Math.round(baseNum * 1e8) : 0;
   // The raw quote-per-base in whole quote coin, for the "= 0.0000043 BTC/BTCX" hint.
-  const rawPriceCoin = priceNum > 0 ? (priceNum * denomUnitSats(denom)) / 1e8 : 0;
+  const rawPriceCoin =
+    priceMode === "total"
+      ? baseNum > 0 && totalNum > 0
+        ? totalNum / baseNum
+        : 0
+      : unitPriceNum > 0
+        ? (unitPriceNum * denomUnitSats(denom)) / 1e8
+        : 0;
 
   const giveStr = side === "sell" ? canonicalAmount(baseAmt) : fmtBare(quoteSats);
   const wantStr = side === "sell" ? fmtBare(quoteSats) : canonicalAmount(baseAmt);
@@ -307,7 +329,9 @@ export default function OfferForm({
             <Box sx={{ ...val, color: "primary.main" }}>{wantStr} {symOf(wantCoin)}</Box>
             <Typography sx={lbl}>{t("makeOffer.price")}</Typography>
             <Box sx={val}>
-              {price} {unitLabel} / {symOf(base)}
+              {priceMode === "total"
+                ? `${fmtPrice(rawPriceCoin)} ${symOf(quote)} / ${symOf(base)}`
+                : `${price} ${unitLabel} / ${symOf(base)}`}
             </Box>
             <Box sx={{ gridColumn: "1 / -1", my: 0.25 }}>
               <Divider />
@@ -398,6 +422,34 @@ export default function OfferForm({
         }
       />
 
+      {/* pep-dex: total mode (default) — the whole amount of the other coin. */}
+      {priceMode === "total" ? (
+        <Box>
+          <TextField
+            label={side === "sell" ? t("makeOffer.totalSell", { sym: symOf(quote) }) : t("makeOffer.totalBuy", { sym: symOf(quote) })}
+            size="small"
+            fullWidth
+            placeholder={`0${decimalSeparator()}0`}
+            value={total}
+            onChange={(e) => setTotal(sanitizeAmountInput(e.target.value))}
+            inputMode="decimal"
+            autoComplete="off"
+            slotProps={{ input: { endAdornment: <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{symOf(quote)}</Typography> } }}
+          />
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5, flexWrap: "wrap" }}>
+            <Typography sx={{ fontSize: 11.5, color: "text.secondary" }}>
+              {base && quote && rawPriceCoin > 0
+                ? `${t("makeOffer.price")}: ${fmtPrice(rawPriceCoin)} ${symOf(quote)} / ${symOf(base)}` +
+                  (unitCash != null ? `  ·  ${fmtCash(unitCash)} / ${symOf(base)}` : "")
+                : " "}
+            </Typography>
+            <Button size="small" variant="text" onClick={() => setPriceMode("unit")} sx={{ ml: "auto", px: 0.5, minWidth: 0 }}>
+              {t("makeOffer.unitMode")}
+            </Button>
+          </Box>
+        </Box>
+      ) : (
+      <>
       {/* Price — quote per base, invariant; unit is the user's denom choice. */}
       <Box>
         <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
@@ -427,6 +479,13 @@ export default function OfferForm({
             : " "}
         </Typography>
       </Box>
+      <Box>
+        <Button size="small" variant="text" onClick={() => setPriceMode("total")} sx={{ px: 0.5, minWidth: 0 }}>
+          {t("makeOffer.totalMode")}
+        </Button>
+      </Box>
+      </>
+      )}
 
       {/* Derived give/get summary. */}
       {valid && (
@@ -456,6 +515,14 @@ export default function OfferForm({
         <Typography sx={{ color: "error.main", fontSize: 12 }}>{t("makeOffer.legDown")}</Typography>
       )}
 
+      {/* pep-dex: the expert settings, collapsed by default (sane defaults). */}
+      <Box>
+        <Button size="small" variant="text" color="inherit" onClick={() => setAdvanced((v) => !v)} sx={{ px: 0.5, minWidth: 0, color: "text.secondary" }}>
+          {advanced ? t("makeOffer.advancedHide") : t("makeOffer.advanced")}
+        </Button>
+      </Box>
+      {advanced && (
+        <>
       {/* Swap type — dropdown when the pair allows more than one, else a line. */}
       {base && quote && effProto && (
         protoOptions.length > 1 ? (
@@ -531,6 +598,9 @@ export default function OfferForm({
           </Typography>
         )}
       </Box>
+
+        </>
+      )}
 
       {error && (
         <Typography sx={{ color: "error.main", fontSize: 13, whiteSpace: "pre-wrap" }}>{error}</Typography>

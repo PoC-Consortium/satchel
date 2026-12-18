@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box } from "@mui/material";
 import { useApp } from "./AppContext";
 import { usePrefs } from "./prefs";
@@ -61,7 +61,9 @@ export default function App() {
   // UI-4: the docked log's collapsed state is local UI state (persisting it
   // would need an out-of-scope prefs field). Defaults to expanded so the
   // narration log — load-bearing for following swap progress — is visible.
-  const [logCollapsed, setLogCollapsed] = useState(false);
+  // pep-dex: collapsed by default — the plain-language swap progress card
+  // carries what a newcomer needs; the raw log is one click away.
+  const [logCollapsed, setLogCollapsed] = useState(true);
   const toggleLog = useCallback(() => setLogCollapsed((c) => !c), []);
   const closeModal = () => setModal(null);
 
@@ -86,8 +88,21 @@ export default function App() {
   // again. It is a nudge, not a wall — "Later" proceeds with zero coins and
   // trading is gated per-action. Gated on prefsLoaded so it doesn't flash before
   // the persisted flag is read.
+  // pep-dex: coins are connected automatically on a fresh install, so the
+  // dialog only shows when fewer than two came up configured.
+  const configuredCoins = app.coins.filter((c) => c.configured).length;
+  const autoOnboarded =
+    app.phase === "ready" && prefsLoaded && !prefs.onboarded && app.coinsLoaded && configuredCoins >= 2;
+  useEffect(() => {
+    if (autoOnboarded) void update({ onboarded: true });
+  }, [autoOnboarded, update]);
   const showCoinSetup =
-    app.phase === "ready" && prefsLoaded && !prefs.onboarded && modal === null;
+    app.phase === "ready" &&
+    prefsLoaded &&
+    !prefs.onboarded &&
+    app.coinsLoaded &&
+    configuredCoins < 2 &&
+    modal === null;
 
   function screen() {
     if (app.phase === "no-tauri") return <NoTauri />;

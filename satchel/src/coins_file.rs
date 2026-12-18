@@ -295,6 +295,24 @@ pub fn default_electrum(config_dir: &Path, coin_id: &str, network: &str) -> Vec<
         .unwrap_or_default()
 }
 
+/// pep-dex: every enabled coin that ships default Electrum servers on
+/// `network`, in file order, with that server list — what a fresh install
+/// connects automatically (no setup step for the user).
+pub fn coins_with_default_electrum(config_dir: &Path, network: &str) -> Vec<(String, Vec<String>)> {
+    load_doc(config_dir)
+        .coins
+        .iter()
+        .filter_map(|c| {
+            let servers = c
+                .net(network)
+                .and_then(|n| n.connection.as_ref())
+                .map(|conn| conn.electrum.clone())
+                .unwrap_or_default();
+            (!servers.is_empty()).then(|| (c.coin_id.clone(), servers))
+        })
+        .collect()
+}
+
 /// The icon for a coin as a `data:` URL (read from the file next to
 /// `coins.toml`), or `None` if the coin has no icon or it can't be read.
 pub fn icon_data_url(config_dir: &Path, coin_id: &str) -> Option<String> {

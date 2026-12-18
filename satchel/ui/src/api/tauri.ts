@@ -5,6 +5,7 @@
 // No other backend surface, and no swap logic, ever lives in the UI.
 
 import { invoke } from "@tauri-apps/api/core";
+import { tr } from "../i18n";
 import type {
   CoinConfig,
   CoinConnInput,
@@ -180,9 +181,25 @@ export const openExternal = (url: string) => invoke("open_external", { url }) as
 
 /** Normalize a thrown value (string from Tauri, Error, anything) to a message. */
 export function errMsg(e: unknown): string {
-  if (typeof e === "string") return e;
-  if (e instanceof Error) return e.message;
-  return String(e);
+  const raw = typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
+  return friendly(raw);
+}
+
+/** pep-dex: the common failures in plain words first, the technical detail
+ *  kept in brackets for support. Unknown errors pass through unchanged. */
+const FRIENDLY: [RegExp, string][] = [
+  [/insufficient (funds|balance)|not enough (funds|balance)|cannot cover/i, "errors.funds"],
+  [/connection refused|timed? ?out|unreachable|network is|dns|failed to lookup|no route to host|connection reset/i, "errors.network"],
+  [/pactd is not running|engine (is )?not running/i, "errors.engine"],
+  [/(wrong|bad|invalid) passphrase|decrypt/i, "errors.passphrase"],
+  [/invalid address|unknown address|address .*(invalid|malformed)|base58|bech32/i, "errors.address"],
+  [/dust|below the minimum|too small/i, "errors.tooSmall"],
+];
+function friendly(raw: string): string {
+  for (const [re, key] of FRIENDLY) {
+    if (re.test(raw)) return `${tr(key)} (${raw})`;
+  }
+  return raw;
 }
 
 /** The leg the user will LOCK and whether the core wallet covers it. */

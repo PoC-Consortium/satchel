@@ -25,12 +25,12 @@ export const pl: Bundle = {
   },
   nav: {
     public: "Publiczne",
-    corkboard: "Corkboard",
+    corkboard: "Rynek",
     postOffer: "Wystaw ofertę",
     private: "Prywatne",
-    privateCreate: "Utwórz slip",
-    privateReceive: "Przyjmij slip",
-    privateSlips: "Moje slipy",
+    privateCreate: "Utwórz kod oferty",
+    privateReceive: "Przyjmij kod oferty",
+    privateSlips: "Moje kody oferty",
     swaps: "Swapy",
     relays: "Sieć",
     wallets: "Portfele",
@@ -39,9 +39,16 @@ export const pl: Bundle = {
     coins: "Monety",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Chcesz łącznie ({sym})",
+    totalBuy: "Płacisz łącznie ({sym})",
+    unitMode: "Wpisz zamiast tego cenę za monetę",
+    totalMode: "Wpisz zamiast tego sumę",
+    advanced: "Ustawienia zaawansowane",
+    advancedHide: "Ukryj ustawienia zaawansowane",
     title: "Wystaw ofertę",
     intro:
-      "Wystaw podpisaną ofertę na Corkboard. Nic nie zostaje zablokowane — to tylko ogłoszenie; możesz je wycofać w każdej chwili, a swap rozpoczyna się dopiero, gdy ktoś go przyjmie i obie strony wniosą środki.",
+      "Wystaw podpisaną ofertę na Rynek. Nic nie zostaje zablokowane — to tylko ogłoszenie; możesz je wycofać w każdej chwili, a swap rozpoczyna się dopiero, gdy ktoś go przyjmie i obie strony wniosą środki.",
     give: "Oddajesz",
     want: "Otrzymujesz",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -66,7 +73,7 @@ export const pl: Bundle = {
     protoStandard: "Standardowy (HTLC)",
     // Titles for the review/confirm dialog shown before posting (see OfferForm).
     reviewOfferTitle: "Sprawdź swoją ofertę",
-    reviewSlipTitle: "Sprawdź swój slip",
+    reviewSlipTitle: "Sprawdź swój kod oferty",
     term: "Timelock bezpieczeństwa",
     termShort: "Krótki",
     termMedium: "Średni",
@@ -87,10 +94,10 @@ export const pl: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Jak długo oferta pozostaje na liście. Gdy jesteś online, jest automatycznie odświeżana; po tym czasie wygasa. Zamknięcie aplikacji ją wycofuje.",
-    note: "Oferta o stałym rozmiarze — nic nie jest blokowane, dopóki ktoś jej nie przyjmie. Kwoty są on-chain; opłaty sieciowe płacisz dodatkowo, a Corkboard nie pobiera żadnych. Timelock to okno automatycznego zwrotu, gdy swap utknie.",
+    note: "Oferta o stałym rozmiarze — nic nie jest blokowane, dopóki ktoś jej nie przyjmie. Kwoty są on-chain; opłaty sieciowe płacisz dodatkowo, a Rynek nie pobiera żadnych. Timelock to okno automatycznego zwrotu, gdy swap utknie.",
     post: "Wystaw ofertę",
-    makeSlip: "Utwórz slip",
-    slipTitle: "Twój prywatny slip ofertowy",
+    makeSlip: "Utwórz kod oferty",
+    slipTitle: "Twój prywatny kod oferty ofertowy",
     slipExplainer:
       "Wyślij to znajomemu. Wkleja go do PEP-DEX, aby przyjąć. Nic nie jest blokowane; wygasa za {ttl}.",
     copy: "Kopiuj",
@@ -101,25 +108,25 @@ export const pl: Bundle = {
     privateExpires: "wygasa {when}",
     privateExpired: "wygasła",
     cancel: "Anuluj",
-    cancelTip: "Przestań honorować ten slip — znajomy, który nadal go ma, nie będzie mógł go już przyjąć.",
+    cancelTip: "Przestań honorować ten kod oferty — znajomy, który nadal go ma, nie będzie mógł go już przyjąć.",
   },
   takeSlip: {
     intro:
-      "Znajomy wysłał Ci prywatny slip ofertowy (zaczyna się od pactoffer1:). Wklej go tutaj, aby sprawdzić i przyjąć — dokładnie tak jak ofertę z tablicy.",
+      "Znajomy wysłał Ci prywatny kod oferty ofertowy (zaczyna się od pactoffer1:). Wklej go tutaj, aby sprawdzić i przyjąć — dokładnie tak jak ofertę z tablicy.",
     placeholder: "pactoffer1:…",
     take: "Sprawdź i przyjmij",
-    invalid: "To nie wygląda na slip — powinien zaczynać się od pactoffer1:.",
-    previewLabel: "Ten slip oferuje",
+    invalid: "To nie wygląda na kod oferty — powinien zaczynać się od pactoffer1:.",
+    previewLabel: "Ten kod oferty oferuje",
   },
   // PRIVATE nav group (off-market slips) — screen titles + intros. The form,
   // slip output, my-slips list and take flow reuse makeOffer.*/takeSlip.* copy.
   private: {
     createTitle: "Utwórz prywatną ofertę",
     createIntro:
-      "Zbuduj podpisaną ofertę i przekaż ją znajomemu jako slip przez swój własny czat. Nic nie jest nigdzie wystawiane — i nic nie jest blokowane, dopóki oboje nie wniesiecie środków.",
+      "Zbuduj podpisaną ofertę i przekaż ją znajomemu jako kod oferty przez swój własny czat. Nic nie jest nigdzie wystawiane — i nic nie jest blokowane, dopóki oboje nie wniesiecie środków.",
     slipsIntro:
-      "Slipy, które utworzyłeś. Każdy posiadacz slipa może go przyjąć, dopóki nie wygaśnie; anuluj go, aby przestać go honorować wcześniej.",
-    slipsEmptyBody: "Utwórz prywatną ofertę, aby otrzymać slip, który możesz wysłać znajomemu.",
+      "Kody oferty, które utworzyłeś. Każdy posiadacz kodu oferty może go przyjąć, dopóki nie wygaśnie; anuluj go, aby przestać go honorować wcześniej.",
+    slipsEmptyBody: "Utwórz prywatną ofertę, aby otrzymać kod oferty, który możesz wysłać znajomemu.",
     receiveTitle: "Przyjmij prywatną ofertę",
     received: "Przyjęto — śledź w zakładce Swapy.",
   },
@@ -172,7 +179,7 @@ export const pl: Bundle = {
       "Wystawianie, przyjmowanie i finansowanie swapu wymagają dwóch połączonych monet. Dodaj je w Ustawienia → Monety.",
     tradeCta: "Skonfiguruj monety",
     takeNeedsCoins:
-      "Możesz sprawdzić ten slip, ale jego przyjęcie wymaga obu monet połączonych i aktywnych.",
+      "Możesz sprawdzić ten kod oferty, ale jego przyjęcie wymaga obu monet połączonych i aktywnych.",
   },
   merchants: {
     title: "Twoi sprzedawcy",
@@ -326,7 +333,7 @@ export const pl: Bundle = {
     language: "Język",
     languageHint: "Kolejne języki pojawiają się w miarę dodawania tłumaczeń.",
     network: "Sieć",
-    boards: "Corkboardy",
+    boards: "Rynki",
     boardsDesc:
       "Opcjonalne samodzielnie hostowane tablice HTTP. Dodaj te, którym ufasz; pozostaw puste, aby polegać na Nostr.",
     boardsNone: "Nie skonfigurowano",
@@ -375,7 +382,7 @@ export const pl: Bundle = {
   },
   coins: {
     intro:
-      "Połącz każdą monetę z własnym węzłem. Pierwszy adres URL to portfel Twojego węzła — finansuje on Twoje strony swapa i odbiera zyski. Przed zapisaniem czegokolwiek PEP-DEX sprawdza blok genesis węzła, aby środki nigdy nie trafiły do niewłaściwego łańcucha. Połączenia są wspólne dla wszystkich Twoich sprzedawców.",
+      "Twoje monety łączą się automatycznie przez publiczne serwery społeczności — nic nie trzeba ustawiać. Każdy serwer jest najpierw sprawdzany, więc monety nigdy nie trafią do złej sieci. Tutaj możesz zmienić serwer lub użyć własnego węzła.",
     networkBadge: "Konfiguracja dla sieci {network}",
     needMerchant:
       "Najpierw połącz sprzedawcę — konfiguracja monet wymaga działającego silnika. Użyj selektora sprzedawcy w prawym górnym rogu.",
@@ -448,7 +455,7 @@ export const pl: Bundle = {
     connRpcLocal: "RPC (lokalny)",
     connRpcRemote: "RPC (zdalny)",
     connElectrumLocal: "Electrum (lokalny)",
-    connElectrumRemote: "Electrum (zdalny)",
+    connElectrumRemote: "Serwery społeczności",
     connRpcTip:
       "Ta moneta komunikuje się przez RPC z węzłem w stylu Bitcoin Core; swapy finansuje portfel węzła.",
     connElectrumTip:
@@ -472,13 +479,16 @@ export const pl: Bundle = {
     nodeDown: "Węzeł niedostępny",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Kod QR adresu",
+    copyAddress: "Kopiuj adres",
     degraded: "ograniczony",
     degradedWalletTip: "Serwer portfela jest nieosiągalny — saldo może być nieaktualne, a wysyłki przechodzą na serwery zapasowe.",
     degradedViewsTip: "{down} z {total} serwerów Electrum nie działa — serwery zapasowe przejmują ruch.",
     intro:
-      "To są portfele Twoich własnych węzłów (tych, których silnik używa do finansowania swapów i odbierania zysków) — Twoje klucze, Twoja maszyna. PEP-DEX nigdy nie przechowuje Twoich monet.",
+      "Twoje monety do wymiany. Tylko ty masz klucze — PEP-DEX nigdy nie przechowuje twoich monet.",
     hotSeedNudge:
-      "To portfel wydatkowy na gorącym seedzie, nie skarbiec — przelej znaczące salda do własnego zimnego/core portfela.",
+      "Trzymaj tu tylko to, co chcesz wymienić. Na oszczędności używaj własnego portfela.",
     notConnected: "Brak połączenia",
     notConnectedBody: "Najpierw połącz sprzedawcę — widok portfela wymaga działającego silnika.",
     noCoins: "Nie skonfigurowano jeszcze monet",
@@ -560,11 +570,11 @@ export const pl: Bundle = {
     bumpConfirm: "Podbij opłatę",
   },
   corkboard: {
-    noBoardTitle: "Brak połączonego Corkboardu",
+    noBoardTitle: "Brak połączonego Rynku",
     noBoardBody:
-      "Corkboard to wspólna tablica ogłoszeń, na której makerzy przypinają oferty. Nigdy nie kojarzy transakcji ani nie przechowuje monet — wskaż PEP-DEX taki, któremu ufasz, aby przeglądać i wystawiać.",
+      "Rynek to wspólna tablica ogłoszeń, na której makerzy przypinają oferty. Nigdy nie kojarzy transakcji ani nie przechowuje monet — wskaż PEP-DEX taki, któremu ufasz, aby przeglądać i wystawiać.",
     noPairs: "Brak dostępnych par",
-    board: "Corkboard",
+    board: "Rynek",
     boardSettings: "Skonfiguruj w Ustawieniach",
     filterAll: "Wszystkie",
     filterMine: "Moje",
@@ -651,10 +661,10 @@ export const pl: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Swapy",
-    hint: "Twoja pełna księga — swapy w toku na górze, zakończone transakcje poniżej. Na aktywnych swapach możesz też działać z poziomu Corkboardu.",
+    hint: "Twoja pełna księga — swapy w toku na górze, zakończone transakcje poniżej. Na aktywnych swapach możesz też działać z poziomu Rynku.",
     activeTitle: "W toku",
     historyTitle: "Historia",
-    none: "Brak swapów — przyjmij ofertę na Corkboardzie.",
+    none: "Brak swapów — przyjmij ofertę na Rynku.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "anuluj",
     dump: "zrzuć logi",
@@ -706,6 +716,10 @@ export const pl: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Opłaty łącznie: ok. {give} + {get}",
+    details: "Pokaż szczegóły",
+    hideDetails: "Ukryj szczegóły",
     title: "Podgląd kosztu sieci",
     estimated: "szacowany",
     provisionalNote: "Ta wersja pactd nie udostępnia jeszcze szacowania opłat.",
@@ -772,7 +786,7 @@ export const pl: Bundle = {
     offerDismissed: "oferta {id} odrzucona — pozostaje wycofana",
     offerDismissedDeadPair: "oferta {id} odrzucona — jej para nie jest już skonfigurowana",
     dismissError: "odrzucanie oferty {id}: {err}",
-    createdSlip: "utworzono prywatny slip ofertowy — wyślij go znajomemu",
+    createdSlip: "utworzono prywatny kod oferty ofertowy — wyślij go znajomemu",
     tookPrivateOffer: "przyjęto prywatną ofertę {id} — pojawia się teraz w Twoich aktywnych swapach",
     cancelledPrivateOffer: "anulowano prywatną ofertę {id}",
     cancelError: "anulowanie: {err}",
@@ -823,6 +837,19 @@ export const pl: Bundle = {
     aborted: "Anulowano, zanim jakiekolwiek pieniądze się przemieściły.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Krok {n} z 4",
+    step1: "Znaleziono partnera — przygotowanie wymiany",
+    step2: "Twoje monety są bezpiecznie blokowane",
+    step3: "Obie strony zablokowane — finalizacja",
+    step4: "Prawie gotowe — twoje monety docierają",
+    eta: "jeszcze ok. {min} min",
+    calm: "Nic nie musisz robić — po prostu zostaw PEP-DEX otwarty. Jeśli wymiana się nie uda, monety wrócą automatycznie.",
+    offTip: "Jeśli komputer się wyłączy, twoje monety są bezpieczne. Włącz go i ponownie otwórz PEP-DEX — wymiana będzie kontynuowana. Jeśli nie da się jej dokończyć, monety wrócą automatycznie po upływie czasu bezpieczeństwa.",
+    state: {
+      refunded: "Zwrócono",
+      aborted: "Anulowano",
+    },
     awaitingLock: "Oczekiwanie na ich blokadę",
     awaitingOurLock: "Oczekiwanie na twoją blokadę",
     awaitingClaim: "Oczekiwanie na ich roszczenie",
@@ -892,9 +919,9 @@ export const pl: Bundle = {
     forceQuit: "Wymuś zamknięcie",
     offersTitle: "Masz wystawione oferty",
     offersBodyOne:
-      "1 Twoja oferta jest nadal na Corkboardzie. Oferty nic nie blokują, ale pozostawienie jej oznacza, że kontrahenci mogą ją przyjąć, gdy PEP-DEX jest zamknięty — silnik obsłuży przyjęcie.",
+      "1 Twoja oferta jest nadal na Rynku. Oferty nic nie blokują, ale pozostawienie jej oznacza, że kontrahenci mogą ją przyjąć, gdy PEP-DEX jest zamknięty — silnik obsłuży przyjęcie.",
     offersBodyMany:
-      "{count} Twoich ofert jest nadal na Corkboardzie. Oferty nic nie blokują, ale pozostawienie ich oznacza, że kontrahenci mogą je przyjąć, gdy PEP-DEX jest zamknięty — silnik obsłuży przyjęcia.",
+      "{count} Twoich ofert jest nadal na Rynku. Oferty nic nie blokują, ale pozostawienie ich oznacza, że kontrahenci mogą je przyjąć, gdy PEP-DEX jest zamknięty — silnik obsłuży przyjęcia.",
     withdrawExit: "Wycofaj wszystkie i wyjdź",
     handoffFailed:
       "Nie udało się przekazać silnika do dalszej pracy w tle: {err}. PEP-DEX pozostaje otwarty, a silnik nadal pilnuje Twoich swapów — usuń problem i spróbuj ponownie.",
@@ -907,14 +934,23 @@ export const pl: Bundle = {
     unlock: "Odblokuj",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "Mój kurs ({sym})",
     cashrateTip:
       "Ile według Ciebie warte jest 1 {sym} w Twoich własnych pieniądzach — EUR, USD, RMB, w czymkolwiek myślisz. Każda wartość ~Cash wynika z Twoich kursów, zapamiętywanych osobno dla każdej monety. Tylko do wyświetlania — PEP-DEX nigdy nie pobiera cen.",
     cashrateNoContext:
-      "Tutaj wyszarzone — kurs wiąże się z parą, na którą patrzysz. Otwórz Corkboard albo formularz oferty, aby ustawić kurs dla jej monety kwotowanej.",
+      "Tutaj wyszarzone — kurs wiąże się z parą, na którą patrzysz. Otwórz Rynek albo formularz oferty, aby ustawić kurs dla jej monety kwotowanej.",
     cashUnit: "~Cash",
     refTip:
-      "Według Twojego własnego Cashrate — Twój punkt odniesienia, nie cena rynkowa. Obie strony oferty są warte tyle samo po jej własnej cenie. Kursy ustawisz przez plakietkę w nagłówku.",
+      "Według Twojego własnego kursu — Twój punkt odniesienia, nie cena rynkowa. Obie strony oferty są warte tyle samo po jej własnej cenie. Kursy ustawisz przez plakietkę w nagłówku.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Za mało monet (wliczając opłaty).",
+    network: "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie za chwilę.",
+    engine: "PEP-DEX jeszcze się uruchamia. Poczekaj chwilę i spróbuj ponownie.",
+    passphrase: "Hasło jest nieprawidłowe.",
+    address: "Ten adres jest nieprawidłowy dla tej monety.",
+    tooSmall: "Kwota jest za mała.",
   },
   common: {
     cancel: "Anuluj",

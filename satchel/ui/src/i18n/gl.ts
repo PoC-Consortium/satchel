@@ -25,7 +25,7 @@ export const gl: Bundle = {
   },
   nav: {
     public: "Público",
-    corkboard: "Corkboard",
+    corkboard: "Mercado",
     postOffer: "Publicar unha oferta",
     private: "Privado",
     privateCreate: "Crear vale",
@@ -39,9 +39,16 @@ export const gl: Bundle = {
     coins: "Moedas",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Queres en total ({sym})",
+    totalBuy: "Pagas en total ({sym})",
+    unitMode: "Introducir un prezo por moeda",
+    totalMode: "Introducir o total",
+    advanced: "Axustes avanzados",
+    advancedHide: "Ocultar axustes avanzados",
     title: "Publicar unha oferta",
     intro:
-      "Publica unha oferta asinada no Corkboard. Non se bloquea nada — é só un anuncio; retírao cando queiras, e un intercambio só comeza cando alguén o toma e ambas as partes financian.",
+      "Publica unha oferta asinada no Mercado. Non se bloquea nada — é só un anuncio; retírao cando queiras, e un intercambio só comeza cando alguén o toma e ambas as partes financian.",
     give: "Ti dás",
     want: "Ti recibes",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,7 +94,7 @@ export const gl: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Canto tempo permanece listada a oferta. Mentres estás en liña mantense actualizada automaticamente; despois disto caduca. Pechar a aplicación retírao.",
-    note: "Oferta de tamaño fixo — non se bloquea nada ata que alguén a tome. As cantidades son en cadea; pagas as comisións de rede á parte e o Corkboard non cobra nada. O bloqueo temporal é a xanela de reembolso automático se un intercambio se atasca.",
+    note: "Oferta de tamaño fixo — non se bloquea nada ata que alguén a tome. As cantidades son en cadea; pagas as comisións de rede á parte e o Mercado non cobra nada. O bloqueo temporal é a xanela de reembolso automático se un intercambio se atasca.",
     post: "Publicar oferta",
     makeSlip: "Crear vale",
     slipTitle: "O teu vale de oferta privada",
@@ -326,7 +333,7 @@ export const gl: Bundle = {
     language: "Idioma",
     languageHint: "Engádense máis idiomas a medida que se contribúen traducións.",
     network: "Rede",
-    boards: "Corkboards",
+    boards: "Mercados",
     boardsDesc:
       "Taboleiros HTTP autoaloxados opcionais. Engade os que confíes; déixao baleiro para depender de Nostr.",
     boardsNone: "Ningún configurado",
@@ -375,7 +382,7 @@ export const gl: Bundle = {
   },
   coins: {
     intro:
-      "Conecta cada moeda ao teu propio nodo. O primeiro URL é a carteira do teu propio nodo — financia as patas dos teus intercambios e recibe os beneficios. Antes de gardar nada, PEP-DEX comproba o bloque xénese do nodo para que os fondos nunca poidan enviarse á cadea equivocada. As conexións compártense entre todos os teus comerciantes.",
+      "As túas moedas conéctanse automaticamente a través de servidores públicos da comunidade: non hai nada que configurar. Cada servidor compróbase antes, así que as túas moedas nunca acaban na rede equivocada. Aquí podes cambiar de servidor ou usar o teu propio nodo.",
     networkBadge: "Configurando para a rede {network}",
     needMerchant:
       "Conecta primeiro un comerciante — a configuración de moedas precisa o motor en execución. Usa o selector de comerciante na parte superior dereita.",
@@ -447,7 +454,7 @@ export const gl: Bundle = {
     connRpcLocal: "RPC (local)",
     connRpcRemote: "RPC (remoto)",
     connElectrumLocal: "Electrum (local)",
-    connElectrumRemote: "Electrum (remoto)",
+    connElectrumRemote: "Servidores da comunidade",
     connRpcTip:
       "Esta moeda fala cun nodo tipo Bitcoin Core por RPC; a carteira do nodo financia os intercambios.",
     connElectrumTip:
@@ -471,13 +478,16 @@ export const gl: Bundle = {
     nodeDown: "Nodo caído",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Código QR do enderezo",
+    copyAddress: "Copiar enderezo",
     degraded: "degradado",
     degradedWalletTip: "O servidor da carteira está inaccesible — o saldo pode estar desactualizado e os envíos pasan aos servidores de reserva.",
     degradedViewsTip: "{down} de {total} servidores Electrum caídos — os servidores de reserva cobren.",
     intro:
-      "Estas son as carteiras dos teus propios nodos (as que o motor usa para financiar intercambios e recibir beneficios) — as túas claves, a túa máquina. PEP-DEX nunca garda as túas moedas.",
+      "As túas moedas para intercambiar. Só ti tes as claves: PEP-DEX nunca garda as túas moedas.",
     hotSeedNudge:
-      "Esta é unha carteira de gasto sobre unha semente en quente, non unha caixa forte — barre os saldos cuantiosos á túa propia carteira fría/core.",
+      "Garda aquí só o que queiras intercambiar. Para aforros, usa a túa propia carteira.",
     notConnected: "Sen conexión",
     notConnectedBody: "Conecta primeiro un comerciante — a vista da carteira precisa o motor en execución.",
     noCoins: "Aínda non hai moedas configuradas",
@@ -558,11 +568,11 @@ export const gl: Bundle = {
     bumpConfirm: "Subir a comisión",
   },
   corkboard: {
-    noBoardTitle: "Non hai ningún Corkboard conectado",
+    noBoardTitle: "Non hai ningún Mercado conectado",
     noBoardBody:
-      "Un Corkboard é un taboleiro de anuncios compartido onde os makers fixan ofertas. Nunca empareolla operacións nin garda moedas — apunta PEP-DEX a un no que confíes para navegar e publicar.",
+      "Un Mercado é un taboleiro de anuncios compartido onde os makers fixan ofertas. Nunca empareolla operacións nin garda moedas — apunta PEP-DEX a un no que confíes para navegar e publicar.",
     noPairs: "Non hai pares dispoñibles",
-    board: "Corkboard",
+    board: "Mercado",
     boardSettings: "Configurar en Axustes",
     filterAll: "Todas",
     filterMine: "Miñas",
@@ -649,10 +659,10 @@ export const gl: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Intercambios",
-    hint: "O teu rexistro completo — intercambios en curso arriba, operacións rematadas embaixo. Tamén podes actuar sobre intercambios activos desde o Corkboard.",
+    hint: "O teu rexistro completo — intercambios en curso arriba, operacións rematadas embaixo. Tamén podes actuar sobre intercambios activos desde o Mercado.",
     activeTitle: "En curso",
     historyTitle: "Historial",
-    none: "Aínda non hai intercambios — toma unha oferta no Corkboard.",
+    none: "Aínda non hai intercambios — toma unha oferta no Mercado.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "cancelar",
     dump: "exportar rexistros",
@@ -704,6 +714,10 @@ export const gl: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Comisións en total: uns {give} + {get}",
+    details: "Amosar detalles",
+    hideDetails: "Ocultar detalles",
     title: "Vista previa do custo de rede",
     estimated: "estimado",
     provisionalNote: "Esta build de pactd aínda non expón a estimación de comisións.",
@@ -821,6 +835,19 @@ export const gl: Bundle = {
     aborted: "Cancelado antes de que se movese diñeiro.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Paso {n} de 4",
+    step1: "Socio atopado: preparando o intercambio",
+    step2: "As túas moedas estanse bloqueando con seguridade",
+    step3: "Ambas partes bloqueadas: rematando",
+    step4: "Case listo: as túas moedas están chegando",
+    eta: "quedan uns {min} min",
+    calm: "Non tes que facer nada: deixa PEP-DEX aberto. Se un intercambio non se pode completar, as moedas volven automaticamente.",
+    offTip: "Se o ordenador se apaga, as túas moedas seguen seguras. Acéndeo e abre PEP-DEX de novo: o intercambio continúa. Se non se pode completar, recuperas as moedas automaticamente cando pase o tempo de seguridade.",
+    state: {
+      refunded: "Reembolsado",
+      aborted: "Cancelado",
+    },
     awaitingLock: "Agardando o seu bloqueo",
     awaitingOurLock: "Agardando o teu bloqueo",
     awaitingClaim: "Agardando a súa reclamación",
@@ -891,9 +918,9 @@ export const gl: Bundle = {
     forceQuit: "Forzar saída",
     offersTitle: "Tes ofertas publicadas",
     offersBodyOne:
-      "1 oferta túa segue no Corkboard. As ofertas non bloquean nada, pero deixala activa significa que as contrapartes aínda poden tomala mentres PEP-DEX está pechado — o motor xestionará a toma.",
+      "1 oferta túa segue no Mercado. As ofertas non bloquean nada, pero deixala activa significa que as contrapartes aínda poden tomala mentres PEP-DEX está pechado — o motor xestionará a toma.",
     offersBodyMany:
-      "{count} ofertas túas seguen no Corkboard. As ofertas non bloquean nada, pero deixalas activas significa que as contrapartes aínda poden tomalas mentres PEP-DEX está pechado — o motor xestionará as tomas.",
+      "{count} ofertas túas seguen no Mercado. As ofertas non bloquean nada, pero deixalas activas significa que as contrapartes aínda poden tomalas mentres PEP-DEX está pechado — o motor xestionará as tomas.",
     withdrawExit: "Retirar todas e saír",
     handoffFailed:
       "Non se puido deixar o motor en execución en segundo plano: {err}. PEP-DEX segue aberto e o motor segue vixiando os teus intercambios — corrixe o problema e téntao de novo.",
@@ -906,14 +933,23 @@ export const gl: Bundle = {
     unlock: "Desbloquear",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "O meu tipo ({sym})",
     cashrateTip:
       "O que para ti vale 1 {sym} no teu propio diñeiro — EUR, USD, RMB, o que uses para pensar. Cada cifra ~Cash derívase das túas taxas, lembradas por moeda. Só informativo — PEP-DEX nunca consulta prezos.",
     cashrateNoContext:
-      "Atenuado aquí — a taxa vincúlase ao par que estás mirando. Abre o Corkboard ou un formulario de oferta para fixar a taxa da súa moeda de cotización.",
+      "Atenuado aquí — a taxa vincúlase ao par que estás mirando. Abre o Mercado ou un formulario de oferta para fixar a taxa da súa moeda de cotización.",
     cashUnit: "~Cash",
     refTip:
-      "Ao teu propio Cashrate — a túa referencia, non un prezo de mercado. Ambas as patas dunha oferta valen o mesmo ao seu propio prezo. Fixa as taxas desde o chip da cabeceira.",
+      "Ao teu propio tipo — a túa referencia, non un prezo de mercado. Ambas as patas dunha oferta valen o mesmo ao seu propio prezo. Fixa as taxas desde o chip da cabeceira.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Non hai moedas abondo (comisións incluídas).",
+    network: "Non hai conexión co servidor. Revisa a internet e téntao de novo nun momento.",
+    engine: "PEP-DEX aínda se está iniciando. Agarda un momento e téntao de novo.",
+    passphrase: "O contrasinal non é correcto.",
+    address: "Este enderezo non é válido para esta moeda.",
+    tooSmall: "A cantidade é demasiado pequena.",
   },
   common: {
     cancel: "Cancelar",

@@ -25,7 +25,7 @@ export const ja: Bundle = {
   },
   nav: {
     public: "公開",
-    corkboard: "Corkboard",
+    corkboard: "マーケット",
     postOffer: "オファーを投稿",
     private: "プライベート",
     privateCreate: "スリップを作成",
@@ -39,9 +39,16 @@ export const ja: Bundle = {
     coins: "コイン",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "受け取りたい合計（{sym}）",
+    totalBuy: "支払う合計（{sym}）",
+    unitMode: "1コインあたりの価格で入力",
+    totalMode: "合計で入力",
+    advanced: "詳細設定",
+    advancedHide: "詳細設定を隠す",
     title: "オファーを投稿",
     intro:
-      "署名済みのオファーを Corkboard に投稿します。何もロックされません — これは単なる広告です。いつでも取り下げられ、誰かが応じて双方が資金を入れたときに初めてスワップが始まります。",
+      "署名済みのオファーを マーケット に投稿します。何もロックされません — これは単なる広告です。いつでも取り下げられ、誰かが応じて双方が資金を入れたときに初めてスワップが始まります。",
     give: "渡す",
     want: "受け取る",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,7 +94,7 @@ export const ja: Bundle = {
     validForMins: "{mins} 分",
     validForHint:
       "オファーが掲載され続ける時間です。オンラインの間は自動的に更新され、これを過ぎると期限切れになります。アプリを閉じると取り下げられます。",
-    note: "固定サイズのオファー — 誰かが応じるまで何もロックされません。数量はオンチェーンで、ネットワーク手数料は別途自己負担、Corkboard は一切課金しません。タイムロックはスワップが滞った場合の自動返金期間です。",
+    note: "固定サイズのオファー — 誰かが応じるまで何もロックされません。数量はオンチェーンで、ネットワーク手数料は別途自己負担、マーケット は一切課金しません。タイムロックはスワップが滞った場合の自動返金期間です。",
     post: "オファーを投稿",
     makeSlip: "スリップを作成",
     slipTitle: "あなたのプライベートオファースリップ",
@@ -326,7 +333,7 @@ export const ja: Bundle = {
     language: "言語",
     languageHint: "翻訳が寄せられるにつれて、対応言語が増えていきます。",
     network: "ネットワーク",
-    boards: "Corkboard",
+    boards: "マーケット",
     boardsDesc:
       "任意でセルフホストの HTTP ボードを使えます。信頼できるものを追加してください。空のままにすると Nostr に依存します。",
     boardsNone: "未設定",
@@ -375,7 +382,7 @@ export const ja: Bundle = {
   },
   coins: {
     intro:
-      "各コインをご自身のノードに接続します。最初の URL はあなたのノード自身のウォレットです — スワップの脚に資金を入れ、収益を受け取ります。保存前に、PEP-DEX はノードのジェネシスブロックを確認するので、資金が誤ったチェーンに送られることは決してありません。接続はすべてのマーチャント間で共有されます。",
+      "コインはコミュニティの公開サーバー経由で自動的に接続されます。設定は不要です。各サーバーは事前に確認されるので、コインが間違ったネットワークに送られることはありません。ここでサーバーの変更や自分のノードの利用ができます。",
     networkBadge: "{network} ネットワーク向けに設定中",
     needMerchant:
       "まずマーチャントを接続してください — コインの設定にはエンジンの稼働が必要です。右上のマーチャントセレクターを使ってください。",
@@ -448,7 +455,7 @@ export const ja: Bundle = {
     connRpcLocal: "RPC（ローカル）",
     connRpcRemote: "RPC（リモート）",
     connElectrumLocal: "Electrum（ローカル）",
-    connElectrumRemote: "Electrum（リモート）",
+    connElectrumRemote: "コミュニティサーバー",
     connRpcTip:
       "このコインは Bitcoin Core 系のノードと RPC で通信します。スワップにはノードのウォレットが資金を入れます。",
     connElectrumTip:
@@ -472,13 +479,16 @@ export const ja: Bundle = {
     nodeDown: "ノード停止",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "アドレスのQRコード",
+    copyAddress: "アドレスをコピー",
     degraded: "劣化",
     degradedWalletTip: "ウォレットサーバーに到達できません — 残高が古い可能性があり、送金はバックアップサーバーへフォールバックします。",
     degradedViewsTip: "{total} 台中 {down} 台の Electrum サーバーが停止中 — バックアップサーバーがカバーしています。",
     intro:
-      "これらはあなた自身のノードのウォレットです（エンジンがスワップに資金を入れ、収益を受け取るために使うもの）— あなたの鍵、あなたのマシンです。PEP-DEX があなたのコインを保持することは決してありません。",
+      "交換用のコイン。鍵を持つのはあなただけです。PEP-DEX がコインを預かることはありません。",
     hotSeedNudge:
-      "これはホットなシード上の使用ウォレットであり、金庫ではありません — まとまった残高はご自身のコールド/Core ウォレットへスイープしてください。",
+      "ここには交換したい分だけを置いてください。貯蓄には自分のウォレットを使いましょう。",
     notConnected: "未接続",
     notConnectedBody: "まずマーチャントを接続してください — ウォレット表示にはエンジンの稼働が必要です。",
     noCoins: "コインがまだ設定されていません",
@@ -560,11 +570,11 @@ export const ja: Bundle = {
     bumpConfirm: "手数料を引き上げる",
   },
   corkboard: {
-    noBoardTitle: "Corkboard が接続されていません",
+    noBoardTitle: "マーケット が接続されていません",
     noBoardBody:
-      "Corkboard は、メーカーがオファーを掲示する共有の掲示板です。取引のマッチングもコインの保持も決して行いません — 信頼できるものに PEP-DEX を向けて、閲覧と投稿を行ってください。",
+      "マーケット は、メーカーがオファーを掲示する共有の掲示板です。取引のマッチングもコインの保持も決して行いません — 信頼できるものに PEP-DEX を向けて、閲覧と投稿を行ってください。",
     noPairs: "利用可能なペアがありません",
-    board: "Corkboard",
+    board: "マーケット",
     boardSettings: "設定で構成",
     filterAll: "すべて",
     filterMine: "自分",
@@ -651,10 +661,10 @@ export const ja: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "スワップ",
-    hint: "あなたの全台帳です — 進行中のスワップが上、完了した取引が下に表示されます。Corkboard からもライブのスワップを操作できます。",
+    hint: "あなたの全台帳です — 進行中のスワップが上、完了した取引が下に表示されます。マーケット からもライブのスワップを操作できます。",
     activeTitle: "進行中",
     historyTitle: "履歴",
-    none: "スワップはまだありません — Corkboard でオファーを取ってください。",
+    none: "スワップはまだありません — マーケット でオファーを取ってください。",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "キャンセル",
     dump: "ログを出力",
@@ -706,6 +716,10 @@ export const ja: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "手数料合計：約 {give} + {get}",
+    details: "詳細を表示",
+    hideDetails: "詳細を隠す",
     title: "ネットワークコストのプレビュー",
     estimated: "見積もり",
     provisionalNote: "この pactd ビルドはまだ手数料の見積もりを公開していません。",
@@ -823,6 +837,19 @@ export const ja: Bundle = {
     aborted: "資金が動く前にキャンセルされました。",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "ステップ {n}/4",
+    step1: "相手が見つかりました — 交換を準備中",
+    step2: "あなたのコインを安全にロック中",
+    step3: "双方ロック完了 — 仕上げ中",
+    step4: "もうすぐ完了 — コインが届きます",
+    eta: "残り約 {min} 分",
+    calm: "何もする必要はありません。PEP-DEX を開いたままにしてください。交換が完了できない場合、コインは自動で戻ります。",
+    offTip: "パソコンの電源が切れてもコインは安全です。電源を入れて PEP-DEX を再び開けば交換は続きます。完了できない場合は、安全期間の経過後にコインが自動で戻ります。",
+    state: {
+      refunded: "返金済み",
+      aborted: "キャンセル済み",
+    },
     awaitingLock: "相手のロックを待機中",
     awaitingOurLock: "自分のロックを待機中",
     awaitingClaim: "相手の請求を待機中",
@@ -890,9 +917,9 @@ export const ja: Bundle = {
     forceQuit: "強制終了",
     offersTitle: "オファーを投稿しています",
     offersBodyOne:
-      "あなたのオファー 1 件がまだ Corkboard にあります。オファーは何もロックしませんが、残しておくと PEP-DEX を閉じている間も取引相手が取れます — エンジンがその取得を処理します。",
+      "あなたのオファー 1 件がまだ マーケット にあります。オファーは何もロックしませんが、残しておくと PEP-DEX を閉じている間も取引相手が取れます — エンジンがその取得を処理します。",
     offersBodyMany:
-      "あなたのオファー {count} 件がまだ Corkboard にあります。オファーは何もロックしませんが、残しておくと PEP-DEX を閉じている間も取引相手が取れます — エンジンがそれらの取得を処理します。",
+      "あなたのオファー {count} 件がまだ マーケット にあります。オファーは何もロックしませんが、残しておくと PEP-DEX を閉じている間も取引相手が取れます — エンジンがそれらの取得を処理します。",
     withdrawExit: "すべて取り下げて終了",
     handoffFailed:
       "エンジンをバックグラウンドで動かし続けるための引き継ぎに失敗しました: {err}。PEP-DEX は開いたままで、エンジンはスワップの監視を続けます。問題を解決してからもう一度お試しください。",
@@ -905,14 +932,23 @@ export const ja: Bundle = {
     unlock: "解除",
   },
   fx: {
-    cashrate: "Cashrate（{sym}）",
+    cashrate: "マイレート（{sym}）",
     cashrateTip:
       "1 {sym} をあなた自身のお金でいくらと見なすか — EUR、USD、RMB など、あなたが普段考える通貨で。すべての ~Cash の数値はあなたのレートから導かれ、コインごとに記憶されます。表示専用 — PEP-DEX が価格を取得することは決してありません。",
     cashrateNoContext:
-      "ここではグレー表示です — レートは今見ているペアに紐づきます。Corkboard かオファーフォームを開いて、そのクオートコインのレートを設定してください。",
+      "ここではグレー表示です — レートは今見ているペアに紐づきます。マーケット かオファーフォームを開いて、そのクオートコインのレートを設定してください。",
     cashUnit: "~Cash",
     refTip:
-      "あなた自身の Cashrate による値 — あなたの基準であって、市場価格ではありません。オファーの両脚は、そのオファー自身の価格では同じ価値です。レートはヘッダーのチップから設定します。",
+      "あなた自身のレート による値 — あなたの基準であって、市場価格ではありません。オファーの両脚は、そのオファー自身の価格では同じ価値です。レートはヘッダーのチップから設定します。",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "コインが足りません（手数料込み）。",
+    network: "サーバーに接続できません。インターネットを確認して、少ししてから再試行してください。",
+    engine: "PEP-DEX はまだ起動中です。少し待ってから再試行してください。",
+    passphrase: "パスワードが正しくありません。",
+    address: "このアドレスはこのコインでは無効です。",
+    tooSmall: "金額が小さすぎます。",
   },
   common: {
     cancel: "キャンセル",

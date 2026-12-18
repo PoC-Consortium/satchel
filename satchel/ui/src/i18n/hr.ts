@@ -25,12 +25,12 @@ export const hr: Bundle = {
   },
   nav: {
     public: "Javno",
-    corkboard: "Corkboard",
+    corkboard: "Market",
     postOffer: "Objavi ponudu",
     private: "Privatno",
-    privateCreate: "Stvori slip",
-    privateReceive: "Preuzmi slip",
-    privateSlips: "Moji slipovi",
+    privateCreate: "Stvori kod ponude",
+    privateReceive: "Preuzmi kod ponude",
+    privateSlips: "Moji kodovi ponude",
     swaps: "Swapovi",
     relays: "Mreža",
     wallets: "Novčanici",
@@ -39,9 +39,16 @@ export const hr: Bundle = {
     coins: "Kovanice",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Želiš ukupno ({sym})",
+    totalBuy: "Plaćaš ukupno ({sym})",
+    unitMode: "Radije unesi cijenu po kovanici",
+    totalMode: "Radije unesi ukupni iznos",
+    advanced: "Napredne postavke",
+    advancedHide: "Sakrij napredne postavke",
     title: "Objavi ponudu",
     intro:
-      "Objavite potpisanu ponudu na Corkboard. Ništa nije zaključano — to je samo oglas; povucite ga bilo kada, a swap počinje tek kad ga netko preuzme i obje strane financiraju.",
+      "Objavite potpisanu ponudu na Market. Ništa nije zaključano — to je samo oglas; povucite ga bilo kada, a swap počinje tek kad ga netko preuzme i obje strane financiraju.",
     give: "Dajete",
     want: "Primate",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -66,7 +73,7 @@ export const hr: Bundle = {
     protoStandard: "Standardni (HTLC)",
     // Titles for the review/confirm dialog shown before posting (see OfferForm).
     reviewOfferTitle: "Pregledajte svoju ponudu",
-    reviewSlipTitle: "Pregledajte svoj slip",
+    reviewSlipTitle: "Pregledajte svoj kod ponude",
     term: "Sigurnosni timelock",
     termShort: "Kratak",
     termMedium: "Srednji",
@@ -87,10 +94,10 @@ export const hr: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Koliko dugo ponuda ostaje na popisu. Dok ste online, automatski se osvježava; nakon toga istječe. Zatvaranjem aplikacije povlači se.",
-    note: "Ponuda fiksne veličine — ništa nije zaključano dok je netko ne preuzme. Iznosi su on-chain; mrežne naknade plaćate dodatno, a Corkboard ne naplaćuje ništa. Timelock je prozor za automatski povrat ako swap zapne.",
+    note: "Ponuda fiksne veličine — ništa nije zaključano dok je netko ne preuzme. Iznosi su on-chain; mrežne naknade plaćate dodatno, a Market ne naplaćuje ništa. Timelock je prozor za automatski povrat ako swap zapne.",
     post: "Objavi ponudu",
-    makeSlip: "Stvori slip",
-    slipTitle: "Vaš privatni slip ponude",
+    makeSlip: "Stvori kod ponude",
+    slipTitle: "Vaš privatni kod ponude ponude",
     slipExplainer:
       "Pošaljite ovo svom prijatelju. On ga zalijepi u PEP-DEX kako bi ga preuzeo. Ništa nije zaključano; istječe za {ttl}.",
     copy: "Kopiraj",
@@ -101,25 +108,25 @@ export const hr: Bundle = {
     privateExpires: "istječe {when}",
     privateExpired: "isteklo",
     cancel: "Odustani",
-    cancelTip: "Prestani priznavati ovaj slip — prijatelj koji ga još drži više ga ne može preuzeti.",
+    cancelTip: "Prestani priznavati ovaj kod ponude — prijatelj koji ga još drži više ga ne može preuzeti.",
   },
   takeSlip: {
     intro:
-      "Prijatelj vam je poslao privatni slip ponude (počinje s pactoffer1:). Zalijepite ga ovdje za pregled i preuzimanje — baš kao ponudu s ploče.",
+      "Prijatelj vam je poslao privatni kod ponude ponude (počinje s pactoffer1:). Zalijepite ga ovdje za pregled i preuzimanje — baš kao ponudu s ploče.",
     placeholder: "pactoffer1:…",
     take: "Pregledaj i preuzmi",
-    invalid: "Ovo ne izgleda kao slip — trebao bi početi s pactoffer1:.",
-    previewLabel: "Ovaj slip nudi",
+    invalid: "Ovo ne izgleda kao kod ponude — trebao bi početi s pactoffer1:.",
+    previewLabel: "Ovaj kod ponude nudi",
   },
   // PRIVATE nav group (off-market slips) — screen titles + intros. The form,
   // slip output, my-slips list and take flow reuse makeOffer.*/takeSlip.* copy.
   private: {
     createTitle: "Stvori privatnu ponudu",
     createIntro:
-      "Sastavite potpisanu ponudu i predajte je prijatelju kao slip putem vlastitog chata. Nigdje nije izlistano — i ništa nije zaključano dok oboje ne financirate.",
+      "Sastavite potpisanu ponudu i predajte je prijatelju kao kod ponude putem vlastitog chata. Nigdje nije izlistano — i ništa nije zaključano dok oboje ne financirate.",
     slipsIntro:
-      "Slipovi koje ste stvorili. Tko god drži slip može ga preuzeti dok ne istekne; otkažite ga da prestanete priznavati prije toga.",
-    slipsEmptyBody: "Stvorite privatnu ponudu da dobijete slip koji možete poslati prijatelju.",
+      "Kodovi ponude koje ste stvorili. Tko god drži kod ponude može ga preuzeti dok ne istekne; otkažite ga da prestanete priznavati prije toga.",
+    slipsEmptyBody: "Stvorite privatnu ponudu da dobijete kod ponude koji možete poslati prijatelju.",
     receiveTitle: "Preuzmi privatnu ponudu",
     received: "Preuzeto — pratite u Swapovima.",
   },
@@ -172,7 +179,7 @@ export const hr: Bundle = {
       "Objavljivanje, preuzimanje i financiranje swapa zahtijevaju dvije povezane kovanice. Dodajte ih u Postavke → Kovanice.",
     tradeCta: "Postavi kovanice",
     takeNeedsCoins:
-      "Možete pregledati ovaj slip, ali za preuzimanje su potrebne obje njegove kovanice povezane i aktivne.",
+      "Možete pregledati ovaj kod ponude, ali za preuzimanje su potrebne obje njegove kovanice povezane i aktivne.",
   },
   merchants: {
     title: "Vaši trgovci",
@@ -326,7 +333,7 @@ export const hr: Bundle = {
     language: "Jezik",
     languageHint: "Više jezika stiže kako se doprinose prijevodi.",
     network: "Mreža",
-    boards: "Corkboardovi",
+    boards: "Marketi",
     boardsDesc:
       "Neobavezne samostalno hostane HTTP ploče. Dodajte one kojima vjerujete; ostavite prazno da se oslonite na Nostr.",
     boardsNone: "Nijedan nije konfiguriran",
@@ -375,7 +382,7 @@ export const hr: Bundle = {
   },
   coins: {
     intro:
-      "Povežite svaku kovanicu s vlastitim čvorom. Prvi URL je vlastiti novčanik vašeg čvora — on financira vaše swap dijelove i prima dobit. Prije nego što se išta spremi, PEP-DEX provjerava genesis blok čvora kako sredstva nikad ne bi mogla biti poslana na pogrešan lanac. Veze se dijele među svim vašim trgovcima.",
+      "Tvoji kovanice spajaju se automatski preko javnih poslužitelja zajednice — ništa ne treba postavljati. Svaki poslužitelj prvo se provjerava pa kovanice nikad ne završe na pogrešnoj mreži. Ovdje možeš promijeniti poslužitelj ili koristiti vlastiti čvor.",
     networkBadge: "Konfiguriranje za {network} mrežu",
     needMerchant:
       "Prvo povežite trgovca — postavljanje kovanica treba pokrenuti engine. Koristite birač trgovca u gornjem desnom kutu.",
@@ -448,7 +455,7 @@ export const hr: Bundle = {
     connRpcLocal: "RPC (lokalni)",
     connRpcRemote: "RPC (udaljeni)",
     connElectrumLocal: "Electrum (lokalni)",
-    connElectrumRemote: "Electrum (udaljeni)",
+    connElectrumRemote: "Poslužitelji zajednice",
     connRpcTip:
       "Ova kovanica komunicira s čvorom tipa Bitcoin Core putem RPC-a; swapove financira novčanik čvora.",
     connElectrumTip:
@@ -472,13 +479,16 @@ export const hr: Bundle = {
     nodeDown: "Čvor nedostupan",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "QR kod adrese",
+    copyAddress: "Kopiraj adresu",
     degraded: "degradirano",
     degradedWalletTip: "Poslužitelj novčanika je nedostupan — stanje može biti zastarjelo, a slanja prelaze na pričuvne poslužitelje.",
     degradedViewsTip: "{down} od {total} Electrum poslužitelja je nedostupno — pričuvni poslužitelji pokrivaju.",
     intro:
-      "Ovo su novčanici vaših vlastitih čvorova (oni koje engine koristi za financiranje swapova i primanje dobiti) — vaši ključevi, vaš stroj. PEP-DEX nikad ne drži vaše kovanice.",
+      "Tvoje kovanice za razmjenu. Ključeve imaš samo ti — PEP-DEX nikad ne čuva tvoje kovanice.",
     hotSeedNudge:
-      "Ovo je potrošni novčanik na vrućem seedu, ne trezor — prebacite veća stanja u vlastiti hladni/core novčanik.",
+      "Ovdje drži samo ono što želiš razmijeniti. Za ušteđevinu koristi vlastiti novčanik.",
     notConnected: "Nije povezano",
     notConnectedBody: "Prvo povežite trgovca — prikaz novčanika treba pokrenuti engine.",
     noCoins: "Još nema postavljenih kovanica",
@@ -560,11 +570,11 @@ export const hr: Bundle = {
     bumpConfirm: "Povisi naknadu",
   },
   corkboard: {
-    noBoardTitle: "Nijedan Corkboard nije povezan",
+    noBoardTitle: "Nijedan Market nije povezan",
     noBoardBody:
-      "Corkboard je dijeljena oglasna ploča na koju makeri zakvače ponude. Nikad ne uparuje trgovine ni ne drži kovanice — usmjerite PEP-DEX na onu kojoj vjerujete za pregled i objavu.",
+      "Market je dijeljena oglasna ploča na koju makeri zakvače ponude. Nikad ne uparuje trgovine ni ne drži kovanice — usmjerite PEP-DEX na onu kojoj vjerujete za pregled i objavu.",
     noPairs: "Nema dostupnih parova",
-    board: "Corkboard",
+    board: "Market",
     boardSettings: "Konfiguriraj u Postavkama",
     filterAll: "Sve",
     filterMine: "Moje",
@@ -651,10 +661,10 @@ export const hr: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Swapovi",
-    hint: "Vaša cjelovita knjiga — swapovi u tijeku na vrhu, dovršene trgovine ispod. Na aktivne swapove možete djelovati i s Corkboarda.",
+    hint: "Vaša cjelovita knjiga — swapovi u tijeku na vrhu, dovršene trgovine ispod. Na aktivne swapove možete djelovati i s Marketa.",
     activeTitle: "U tijeku",
     historyTitle: "Povijest",
-    none: "Još nema swapova — preuzmite ponudu na Corkboardu.",
+    none: "Još nema swapova — preuzmite ponudu na Marketu.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "otkaži",
     dump: "ispiši logove",
@@ -706,6 +716,10 @@ export const hr: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Ukupne naknade: oko {give} + {get}",
+    details: "Prikaži detalje",
+    hideDetails: "Sakrij detalje",
     title: "Pregled mrežnog troška",
     estimated: "procijenjeno",
     provisionalNote: "Ovaj pactd build još ne izlaže procjenu naknade.",
@@ -772,7 +786,7 @@ export const hr: Bundle = {
     offerDismissed: "ponuda {id} odbačena — ostaje povučena",
     offerDismissedDeadPair: "ponuda {id} odbačena — njezin par više nije postavljen",
     dismissError: "odbacivanje ponude {id}: {err}",
-    createdSlip: "stvoren privatni slip ponude — pošaljite ga svom prijatelju",
+    createdSlip: "stvoren privatni kod ponude ponude — pošaljite ga svom prijatelju",
     tookPrivateOffer: "preuzeta privatna ponuda {id} — sada se pojavljuje u vašim aktivnim swapovima",
     cancelledPrivateOffer: "otkazana privatna ponuda {id}",
     cancelError: "otkazivanje: {err}",
@@ -823,6 +837,19 @@ export const hr: Bundle = {
     aborted: "Otkazano prije nego što je išta novca pokrenuto.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Korak {n} od 4",
+    step1: "Partner pronađen — razmjena se priprema",
+    step2: "Tvoje kovanice sigurno se zaključavaju",
+    step3: "Obje strane zaključane — završava se",
+    step4: "Skoro gotovo — tvoje kovanice stižu",
+    eta: "još oko {min} min",
+    calm: "Ne moraš ništa raditi — samo ostavi PEP-DEX otvoren. Ako razmjena ne uspije, kovanice ti se vraćaju automatski.",
+    offTip: "Ako se računalo ugasi, tvoje kovanice ostaju sigurne. Uključi ga i ponovno otvori PEP-DEX — razmjena se nastavlja. Ako se ne može dovršiti, kovanice ti se automatski vraćaju nakon sigurnosnog vremena.",
+    state: {
+      refunded: "Vraćeno",
+      aborted: "Otkazano",
+    },
     awaitingLock: "Čekanje na njihovo zaključavanje",
     awaitingOurLock: "Čekanje na vaše zaključavanje",
     awaitingClaim: "Čekanje na njihovo preuzimanje",
@@ -892,9 +919,9 @@ export const hr: Bundle = {
     forceQuit: "Prisilni izlaz",
     offersTitle: "Imate objavljene ponude",
     offersBodyOne:
-      "1 vaša ponuda je još na Corkboardu. Ponude ništa ne zaključavaju, ali ako je ostavite, druge strane je i dalje mogu preuzeti dok je PEP-DEX zatvoren — engine će obraditi preuzimanje.",
+      "1 vaša ponuda je još na Marketu. Ponude ništa ne zaključavaju, ali ako je ostavite, druge strane je i dalje mogu preuzeti dok je PEP-DEX zatvoren — engine će obraditi preuzimanje.",
     offersBodyMany:
-      "{count} vaših ponuda je još na Corkboardu. Ponude ništa ne zaključavaju, ali ako ih ostavite, druge strane ih i dalje mogu preuzeti dok je PEP-DEX zatvoren — engine će obraditi preuzimanja.",
+      "{count} vaših ponuda je još na Marketu. Ponude ništa ne zaključavaju, ali ako ih ostavite, druge strane ih i dalje mogu preuzeti dok je PEP-DEX zatvoren — engine će obraditi preuzimanja.",
     withdrawExit: "Povuci sve i izađi",
     handoffFailed:
       "Motor se nije mogao predati za rad u pozadini: {err}. PEP-DEX ostaje otvoren i motor i dalje prati vaše zamjene — otklonite problem i pokušajte ponovno.",
@@ -907,14 +934,23 @@ export const hr: Bundle = {
     unlock: "Otključaj",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "Moj tečaj ({sym})",
     cashrateTip:
       "Koliko za vas vrijedi 1 {sym} u vašem vlastitom novcu — EUR, USD, RMB, u čemu god razmišljate. Svaka ~Cash brojka izvodi se iz vaših tečajeva, zapamćenih po kovanici. Samo za prikaz — PEP-DEX nikad ne dohvaća cijene.",
     cashrateNoContext:
-      "Ovdje je zasivljeno — tečaj se veže uz par koji gledate. Otvorite Corkboard ili obrazac ponude da postavite tečaj za njegovu kotiranu kovanicu.",
+      "Ovdje je zasivljeno — tečaj se veže uz par koji gledate. Otvorite Market ili obrazac ponude da postavite tečaj za njegovu kotiranu kovanicu.",
     cashUnit: "~Cash",
     refTip:
-      "Po vašem vlastitom Cashrateu — vaša referenca, ne tržišna cijena. Obje strane ponude vrijede isto po njezinoj vlastitoj cijeni. Tečajeve postavljate putem čipa u zaglavlju.",
+      "Po vašem vlastitom tečaju — vaša referenca, ne tržišna cijena. Obje strane ponude vrijede isto po njezinoj vlastitoj cijeni. Tečajeve postavljate putem čipa u zaglavlju.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Nemaš dovoljno kovanica (uključujući naknade).",
+    network: "Nema veze s poslužiteljem. Provjeri internet i pokušaj ponovno za trenutak.",
+    engine: "PEP-DEX se još pokreće. Pričekaj trenutak i pokušaj ponovno.",
+    passphrase: "Lozinka nije točna.",
+    address: "Ova adresa nije valjana za ovu kovanicu.",
+    tooSmall: "Iznos je premalen.",
   },
   common: {
     cancel: "Odustani",

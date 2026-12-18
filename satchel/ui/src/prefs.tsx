@@ -20,7 +20,7 @@ import type { UiPrefs } from "./api/types";
 
 const DEFAULTS: UiPrefs = {
   theme: "system",
-  language: "en",
+  language: "",
   nav_open: true,
   onboarded: false,
   offer_ttl_min: 60,

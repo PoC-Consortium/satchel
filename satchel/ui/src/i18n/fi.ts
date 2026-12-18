@@ -25,7 +25,7 @@ export const fi: Bundle = {
   },
   nav: {
     public: "Julkinen",
-    corkboard: "Corkboard",
+    corkboard: "Tori",
     postOffer: "Julkaise tarjous",
     private: "Yksityinen",
     privateCreate: "Luo lipuke",
@@ -39,9 +39,16 @@ export const fi: Bundle = {
     coins: "Kolikot",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Haluat yhteensä ({sym})",
+    totalBuy: "Maksat yhteensä ({sym})",
+    unitMode: "Syötä mieluummin hinta per kolikko",
+    totalMode: "Syötä mieluummin kokonaissumma",
+    advanced: "Lisäasetukset",
+    advancedHide: "Piilota lisäasetukset",
     title: "Julkaise tarjous",
     intro:
-      "Julkaise allekirjoitettu tarjous Corkboardille. Mitään ei lukita — se on vain ilmoitus; vedä pois milloin tahansa, ja swap alkaa vasta kun joku ottaa sen ja molemmat osapuolet rahoittavat sen.",
+      "Julkaise allekirjoitettu tarjous Torille. Mitään ei lukita — se on vain ilmoitus; vedä pois milloin tahansa, ja swap alkaa vasta kun joku ottaa sen ja molemmat osapuolet rahoittavat sen.",
     give: "Annat",
     want: "Saat",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,7 +94,7 @@ export const fi: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Kuinka kauan tarjous pysyy listattuna. Kun olet linjoilla, se pidetään automaattisesti tuoreena; tämän jälkeen se vanhenee. Sovelluksen sulkeminen vetää sen pois.",
-    note: "Kiinteäkokoinen tarjous — mitään ei lukita ennen kuin joku ottaa sen. Määrät ovat ketjussa; maksat verkkomaksut päälle ja Corkboard ei veloita mitään. Timelock on automaattinen palautusikkuna, jos swap jumiutuu.",
+    note: "Kiinteäkokoinen tarjous — mitään ei lukita ennen kuin joku ottaa sen. Määrät ovat ketjussa; maksat verkkomaksut päälle ja Tori ei veloita mitään. Timelock on automaattinen palautusikkuna, jos swap jumiutuu.",
     post: "Julkaise tarjous",
     makeSlip: "Luo lipuke",
     slipTitle: "Yksityinen tarjouslipukkeesi",
@@ -326,7 +333,7 @@ export const fi: Bundle = {
     language: "Kieli",
     languageHint: "Lisää kieliä saapuu, kun käännöksiä lahjoitetaan.",
     network: "Verkko",
-    boards: "Corkboardit",
+    boards: "Torit",
     boardsDesc:
       "Valinnaiset itse isännöidyt HTTP-taulut. Lisää mitä tahansa, joihin luotat; jätä tyhjäksi luottaaksesi Nostriin.",
     boardsNone: "Ei määritettyjä",
@@ -375,7 +382,7 @@ export const fi: Bundle = {
   },
   coins: {
     intro:
-      "Yhdistä jokainen kolikko omaan solmuusi. Ensimmäinen URL on solmusi oma lompakko — se rahoittaa swap-osasi ja vastaanottaa tuotot. Ennen kuin mitään tallennetaan, PEP-DEX tarkistaa solmun genesis-lohkon, jotta varoja ei voida koskaan lähettää väärään ketjuun. Yhteydet jaetaan kaikkien kauppiaidesi kesken.",
+      "Kolikkosi yhdistyvät automaattisesti yhteisön julkisten palvelimien kautta — mitään ei tarvitse asettaa. Jokainen palvelin tarkistetaan ensin, joten kolikot eivät koskaan päädy väärään verkkoon. Täällä voit vaihtaa palvelinta tai käyttää omaa solmua.",
     networkBadge: "Määritetään {network}-verkolle",
     needMerchant:
       "Yhdistä ensin kauppias — kolikoiden määritys vaatii moottorin käynnissä. Käytä kauppiasvalitsinta oikeassa yläkulmassa.",
@@ -448,7 +455,7 @@ export const fi: Bundle = {
     connRpcLocal: "RPC (paikallinen)",
     connRpcRemote: "RPC (etä)",
     connElectrumLocal: "Electrum (paikallinen)",
-    connElectrumRemote: "Electrum (etä)",
+    connElectrumRemote: "Yhteisön palvelimet",
     connRpcTip:
       "Tämä kolikko keskustelee Bitcoin-Core-tyylisen solmun kanssa RPC:n yli; solmun lompakko rahoittaa swapit.",
     connElectrumTip:
@@ -472,13 +479,16 @@ export const fi: Bundle = {
     nodeDown: "Solmu alhaalla",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Osoitteen QR-koodi",
+    copyAddress: "Kopioi osoite",
     degraded: "heikentynyt",
     degradedWalletTip: "Lompakon palvelin ei vastaa — saldo voi olla vanhentunut ja lähetykset siirtyvät varapalvelimille.",
     degradedViewsTip: "{down} / {total} Electrum-palvelinta ei tavoitettavissa — varapalvelimet paikkaavat.",
     intro:
-      "Nämä ovat omien solmujesi lompakoita (ne joita moottori käyttää swapien rahoittamiseen ja tuottojen vastaanottamiseen) — sinun avaimesi, sinun koneesi. PEP-DEX ei koskaan pidä hallussaan kolikoitasi.",
+      "Kolikkosi vaihtoa varten. Avaimet ovat vain sinulla — PEP-DEX ei koskaan säilytä kolikoitasi.",
     hotSeedNudge:
-      "Tämä on käyttölompakko kuumalla seedillä, ei holvi — pyyhkäise huomattavat saldot omaan kylmä-/core-lompakkoosi.",
+      "Pidä täällä vain se, mitä haluat vaihtaa. Säästöille käytä omaa lompakkoa.",
     notConnected: "Ei yhdistetty",
     notConnectedBody: "Yhdistä ensin kauppias — lompakkonäkymä vaatii moottorin käynnissä.",
     noCoins: "Ei vielä määritettyjä kolikoita",
@@ -563,11 +573,11 @@ export const fi: Bundle = {
     bumpConfirm: "Korota maksua",
   },
   corkboard: {
-    noBoardTitle: "Ei yhdistettyä Corkboardia",
+    noBoardTitle: "Ei yhdistettyä Toria",
     noBoardBody:
-      "Corkboard on jaettu ilmoitustaulu, jolle tekijät kiinnittävät tarjouksia. Se ei koskaan sovita kauppoja tai pidä hallussaan kolikoita — osoita PEP-DEX sellaiseen, johon luotat, selataksesi ja julkaistaksesi.",
+      "Tori on jaettu ilmoitustaulu, jolle tekijät kiinnittävät tarjouksia. Se ei koskaan sovita kauppoja tai pidä hallussaan kolikoita — osoita PEP-DEX sellaiseen, johon luotat, selataksesi ja julkaistaksesi.",
     noPairs: "Ei pareja saatavilla",
-    board: "Corkboard",
+    board: "Tori",
     boardSettings: "Määritä Asetuksissa",
     filterAll: "Kaikki",
     filterMine: "Omat",
@@ -654,10 +664,10 @@ export const fi: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Swapit",
-    hint: "Koko kirjanpitosi — käynnissä olevat swapit ylhäällä, valmiit kaupat alla. Voit myös toimia aktiivisten swapien suhteen Corkboardilta.",
+    hint: "Koko kirjanpitosi — käynnissä olevat swapit ylhäällä, valmiit kaupat alla. Voit myös toimia aktiivisten swapien suhteen Torilta.",
     activeTitle: "Käynnissä",
     historyTitle: "Historia",
-    none: "Ei vielä swapeja — ota tarjous Corkboardilta.",
+    none: "Ei vielä swapeja — ota tarjous Torilta.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "peruuta",
     dump: "vedosta lokit",
@@ -709,6 +719,10 @@ export const fi: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Kulut yhteensä: noin {give} + {get}",
+    details: "Näytä tiedot",
+    hideDetails: "Piilota tiedot",
     title: "Verkkokustannuksen esikatselu",
     estimated: "arvioitu",
     provisionalNote: "Tämä pactd-koontiversio ei vielä paljasta maksuarviointia.",
@@ -826,6 +840,19 @@ export const fi: Bundle = {
     aborted: "Peruutettu ennen kuin mitään rahaa liikkui.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Vaihe {n}/4",
+    step1: "Kumppani löytyi — vaihtoa valmistellaan",
+    step2: "Kolikkosi lukitaan turvallisesti",
+    step3: "Molemmat puolet lukittu — viimeistellään",
+    step4: "Melkein valmista — kolikkosi ovat tulossa",
+    eta: "noin {min} min jäljellä",
+    calm: "Sinun ei tarvitse tehdä mitään — pidä PEP-DEX vain auki. Jos vaihto ei onnistu, kolikot palautuvat automaattisesti.",
+    offTip: "Jos tietokone sammuu, kolikkosi ovat turvassa. Käynnistä se ja avaa PEP-DEX uudelleen — vaihto jatkuu. Jos sitä ei voida viedä loppuun, saat kolikot takaisin automaattisesti turva-ajan jälkeen.",
+    state: {
+      refunded: "Palautettu",
+      aborted: "Peruttu",
+    },
     awaitingLock: "Odotetaan heidän lukitustaan",
     awaitingOurLock: "Odotetaan sinun lukitustasi",
     awaitingClaim: "Odotetaan heidän lunastustaan",
@@ -893,9 +920,9 @@ export const fi: Bundle = {
     forceQuit: "Pakkolopeta",
     offersTitle: "Sinulla on julkaistuja tarjouksia",
     offersBodyOne:
-      "1 tarjouksesi on yhä Corkboardilla. Tarjoukset eivät lukitse mitään, mutta sen esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa sen, kun PEP-DEX on suljettu — moottori palvelee oton.",
+      "1 tarjouksesi on yhä Torilla. Tarjoukset eivät lukitse mitään, mutta sen esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa sen, kun PEP-DEX on suljettu — moottori palvelee oton.",
     offersBodyMany:
-      "{count} tarjoustasi on yhä Corkboardilla. Tarjoukset eivät lukitse mitään, mutta niiden esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa ne, kun PEP-DEX on suljettu — moottori palvelee otot.",
+      "{count} tarjoustasi on yhä Torilla. Tarjoukset eivät lukitse mitään, mutta niiden esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa ne, kun PEP-DEX on suljettu — moottori palvelee otot.",
     withdrawExit: "Vedä kaikki pois ja poistu",
     handoffFailed:
       "Moottoria ei voitu jättää käyntiin taustalle: {err}. PEP-DEX pysyy auki ja moottori valvoo swappejasi edelleen — korjaa ongelma ja yritä uudelleen.",
@@ -908,14 +935,23 @@ export const fi: Bundle = {
     unlock: "Avaa",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "Oma kurssi ({sym})",
     cashrateTip:
       "Mitä 1 {sym} on omassa rahassasi — EUR, USD, RMB, missä ikinä ajatteletkin. Jokainen ~Cash-luku johdetaan kursseistasi, jotka muistetaan kolikkokohtaisesti. Vain näyttöä varten — PEP-DEX ei koskaan hae hintoja.",
     cashrateNoContext:
-      "Harmaana tässä — kurssi sitoutuu pariin, jota katsot. Avaa Corkboard tai tarjouslomake asettaaksesi kurssin sen noteerauskolikolle.",
+      "Harmaana tässä — kurssi sitoutuu pariin, jota katsot. Avaa Tori tai tarjouslomake asettaaksesi kurssin sen noteerauskolikolle.",
     cashUnit: "~Cash",
     refTip:
-      "Omalla Cashratellasi — oma viitteesi, ei markkinahinta. Tarjouksen molemmat osat ovat samanarvoisia sen omalla hinnalla. Aseta kurssit yläpalkin chipistä.",
+      "Omalla kurssillasi — oma viitteesi, ei markkinahinta. Tarjouksen molemmat osat ovat samanarvoisia sen omalla hinnalla. Aseta kurssit yläpalkin chipistä.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Kolikot eivät riitä (kulut mukaan lukien).",
+    network: "Ei yhteyttä palvelimeen. Tarkista internet ja yritä hetken päästä uudelleen.",
+    engine: "PEP-DEX käynnistyy vielä. Odota hetki ja yritä uudelleen.",
+    passphrase: "Salasana on väärä.",
+    address: "Tämä osoite ei kelpaa tälle kolikolle.",
+    tooSmall: "Summa on liian pieni.",
   },
   common: {
     cancel: "Peruuta",

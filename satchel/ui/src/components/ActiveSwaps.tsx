@@ -3,7 +3,7 @@ import { useApp } from "../AppContext";
 import { useConfirm } from "../ui/ConfirmProvider";
 import { useT } from "../i18n";
 import { dumpSwap, errMsg, rpc } from "../api/tauri";
-import { asset, fmtAmt, isActive, isFinalizing, swapParties } from "../format";
+import { asset, etaMinutes, fmtAmt, isActive, swapParties, swapStep } from "../format";
 import { narrate } from "../screens/narrate";
 import SwapProgressLine from "./SwapProgressLine";
 import CounterpartyTag from "./CounterpartyTag";
@@ -166,6 +166,14 @@ export default function ActiveSwaps() {
         <Typography sx={{ fontSize: 11, color: "text.disabled" }}>{active.length}</Typography>
       </Box>
 
+      {/* pep-dex: reassurance for newcomers — nothing to do, and what happens
+          if the computer goes off (in the tooltip). */}
+      <Tooltip title={t("progress.offTip")}>
+        <Typography sx={{ px: 2, py: 0.75, fontSize: 12.5, color: "text.primary", bgcolor: C.goodTintBg, cursor: "help" }}>
+          {t("progress.calm")}
+        </Typography>
+      </Tooltip>
+
       <Box>
         {local.map((s, i) => (
           <ActiveSwapRow
@@ -238,8 +246,11 @@ function ActiveSwapRow({
   const { identity } = useApp();
   const { maker, taker } = swapParties(s, identity);
   const refundAt = s.role === "initiator" ? s.t1 : s.t2;
-  // While finalizing the state is `completed` but it isn't done — show "finalizing".
-  const stateLabel = isFinalizing(s) ? "finalizing" : s.state;
+  // pep-dex: "Step n of 4" in plain words instead of the engine state name
+  // (the state name stays in the tooltip for support).
+  const step = swapStep(s);
+  const eta = etaMinutes(s);
+  const stepLabel = step > 0 ? t("progress.step", { n: step }) : t(`progress.state.${s.state}`);
   return (
     <Box sx={{ borderTop: first ? "none" : `1px solid ${C.line}` }}>
       <Box
@@ -253,7 +264,20 @@ function ActiveSwapRow({
           flexWrap: "wrap",
         }}
       >
-      <Chip label={stateLabel} size="small" sx={{ height: 20, bgcolor: "action.selected", fontSize: 11 }} />
+      <Tooltip title={s.state}>
+        <Chip label={stepLabel} size="small" color={step > 0 ? "primary" : "default"} sx={{ height: 22, fontSize: 11.5, fontWeight: 600 }} />
+      </Tooltip>
+      {step > 0 && (
+        <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+          {t(`progress.step${step}`)}
+          {eta != null && (
+            <Box component="span" sx={{ fontWeight: 400, color: "text.secondary" }}>
+              {" · "}
+              {t("progress.eta", { min: eta })}
+            </Box>
+          )}
+        </Typography>
+      )}
       {/* Swap type — Standard (HTLC) or Private (Taproot) — same badge the
           Swaps ledger and Corkboard show, so the dock labels both. */}
       <ProtocolChip protocol={s.protocol} />

@@ -25,7 +25,7 @@ export const ca: Bundle = {
   },
   nav: {
     public: "Públic",
-    corkboard: "Corkboard",
+    corkboard: "Mercat",
     postOffer: "Publica una oferta",
     private: "Privat",
     privateCreate: "Crea un val",
@@ -39,9 +39,16 @@ export const ca: Bundle = {
     coins: "Monedes",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Vols en total ({sym})",
+    totalBuy: "Pagues en total ({sym})",
+    unitMode: "Introdueix un preu per moneda",
+    totalMode: "Introdueix el total",
+    advanced: "Configuració avançada",
+    advancedHide: "Amaga la configuració avançada",
     title: "Publica una oferta",
     intro:
-      "Publica una oferta signada al Corkboard. No es bloqueja res — només és un anunci; retira-la quan vulguis, i un intercanvi només comença quan algú l'accepta i les dues parts financen.",
+      "Publica una oferta signada al Mercat. No es bloqueja res — només és un anunci; retira-la quan vulguis, i un intercanvi només comença quan algú l'accepta i les dues parts financen.",
     give: "Tu dones",
     want: "Tu reps",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,7 +94,7 @@ export const ca: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Quant de temps roman publicada l'oferta. Mentre estiguis en línia es manté actualitzada automàticament; després caduca. Tancar l'aplicació la retira.",
-    note: "Oferta de mida fixa — no es bloqueja res fins que algú l'accepta. Les quantitats són on-chain; pagues les comissions de xarxa a part i el Corkboard no cobra res. El timelock és la finestra de reemborsament automàtic si un intercanvi s'encalla.",
+    note: "Oferta de mida fixa — no es bloqueja res fins que algú l'accepta. Les quantitats són on-chain; pagues les comissions de xarxa a part i el Mercat no cobra res. El timelock és la finestra de reemborsament automàtic si un intercanvi s'encalla.",
     post: "Publica l'oferta",
     makeSlip: "Crea un val",
     slipTitle: "El teu val d'oferta privada",
@@ -326,7 +333,7 @@ export const ca: Bundle = {
     language: "Idioma",
     languageHint: "S'afegeixen més idiomes a mesura que es contribueixen traduccions.",
     network: "Xarxa",
-    boards: "Corkboards",
+    boards: "Mercats",
     boardsDesc:
       "Taulers HTTP autoallotjats opcionals. Afegeix els que confiïs; deixa-ho buit per dependre de Nostr.",
     boardsNone: "Cap configurat",
@@ -375,7 +382,7 @@ export const ca: Bundle = {
   },
   coins: {
     intro:
-      "Connecta cada moneda al teu propi node. La primera URL és la cartera del teu propi node — finança les teves potes d'intercanvi i rep els guanys. Abans de desar res, PEP-DEX comprova el bloc gènesi del node perquè els fons no es puguin enviar mai a la cadena equivocada. Les connexions es comparteixen entre tots els teus comerciants.",
+      "Les teves monedes es connecten automàticament a través de servidors públics de la comunitat: no cal configurar res. Cada servidor es comprova abans, perquè les monedes no acabin mai a la xarxa equivocada. Aquí pots canviar de servidor o fer servir el teu propi node.",
     networkBadge: "Configurant per a la xarxa {network}",
     needMerchant:
       "Connecta primer un comerciant — la configuració de monedes necessita el motor en marxa. Fes servir el selector de comerciant de dalt a la dreta.",
@@ -447,7 +454,7 @@ export const ca: Bundle = {
     connRpcLocal: "RPC (local)",
     connRpcRemote: "RPC (remot)",
     connElectrumLocal: "Electrum (local)",
-    connElectrumRemote: "Electrum (remot)",
+    connElectrumRemote: "Servidors de la comunitat",
     connRpcTip:
       "Aquesta moneda parla amb un node tipus Bitcoin Core per RPC; la cartera del node finança els intercanvis.",
     connElectrumTip:
@@ -471,13 +478,16 @@ export const ca: Bundle = {
     nodeDown: "Node caigut",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Codi QR de l'adreça",
+    copyAddress: "Copia l'adreça",
     degraded: "degradat",
     degradedWalletTip: "El servidor del moneder és inaccessible — el saldo pot ser antic i els enviaments passen als servidors de reserva.",
     degradedViewsTip: "{down} de {total} servidors Electrum caiguts — els servidors de reserva cobreixen.",
     intro:
-      "Aquestes són les carteres dels teus propis nodes (les que el motor fa servir per finançar intercanvis i rebre guanys) — les teves claus, la teva màquina. PEP-DEX mai conté les teves monedes.",
+      "Les teves monedes per intercanviar. Només tu tens les claus: PEP-DEX mai no guarda les teves monedes.",
     hotSeedNudge:
-      "Aquesta és una cartera de despesa sobre una llavor calenta, no una caixa forta — escombra els saldos considerables a la teva pròpia cartera freda/core.",
+      "Guarda aquí només el que vulguis intercanviar. Per als estalvis, fes servir la teva pròpia cartera.",
     notConnected: "No connectat",
     notConnectedBody: "Connecta primer un comerciant — la vista de cartera necessita el motor en marxa.",
     noCoins: "Encara no hi ha monedes configurades",
@@ -562,11 +572,11 @@ export const ca: Bundle = {
     bumpConfirm: "Apuja la comissió",
   },
   corkboard: {
-    noBoardTitle: "Cap Corkboard connectat",
+    noBoardTitle: "Cap Mercat connectat",
     noBoardBody:
-      "Un Corkboard és un tauler d'anuncis compartit on els makers fixen ofertes. Mai emparella tractes ni conté monedes — apunta PEP-DEX a un en què confiïs per navegar i publicar.",
+      "Un Mercat és un tauler d'anuncis compartit on els makers fixen ofertes. Mai emparella tractes ni conté monedes — apunta PEP-DEX a un en què confiïs per navegar i publicar.",
     noPairs: "No hi ha cap parell disponible",
-    board: "Corkboard",
+    board: "Mercat",
     boardSettings: "Configura a Configuració",
     filterAll: "Totes",
     filterMine: "Meves",
@@ -653,10 +663,10 @@ export const ca: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Intercanvis",
-    hint: "El teu llibre complet — intercanvis en curs a dalt, tractes finalitzats a sota. També pots actuar sobre intercanvis actius des del Corkboard.",
+    hint: "El teu llibre complet — intercanvis en curs a dalt, tractes finalitzats a sota. També pots actuar sobre intercanvis actius des del Mercat.",
     activeTitle: "En curs",
     historyTitle: "Historial",
-    none: "Encara no hi ha intercanvis — accepta una oferta al Corkboard.",
+    none: "Encara no hi ha intercanvis — accepta una oferta al Mercat.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "cancel·la",
     dump: "bolca registres",
@@ -708,6 +718,10 @@ export const ca: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Comissions en total: uns {give} + {get}",
+    details: "Mostra els detalls",
+    hideDetails: "Amaga els detalls",
     title: "Previsualització del cost de xarxa",
     estimated: "estimat",
     provisionalNote: "Aquesta versió de pactd encara no exposa l'estimació de comissions.",
@@ -825,6 +839,19 @@ export const ca: Bundle = {
     aborted: "Cancel·lat abans que es mogués cap diner.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Pas {n} de 4",
+    step1: "Soci trobat: preparant l'intercanvi",
+    step2: "Les teves monedes s'estan bloquejant de manera segura",
+    step3: "Totes dues parts bloquejades: acabant",
+    step4: "Gairebé llest: les teves monedes arriben",
+    eta: "queden uns {min} min",
+    calm: "No has de fer res: deixa PEP-DEX obert. Si un intercanvi no es pot completar, les monedes tornen automàticament.",
+    offTip: "Si l'ordinador s'apaga, les teves monedes continuen segures. Torna'l a engegar i obre PEP-DEX: l'intercanvi continua. Si no es pot completar, recuperes les monedes automàticament quan passi el temps de seguretat.",
+    state: {
+      refunded: "Reemborsat",
+      aborted: "Cancel·lat",
+    },
     awaitingLock: "A l'espera del seu bloqueig",
     awaitingOurLock: "A l'espera del teu bloqueig",
     awaitingClaim: "A l'espera de la seva reclamació",
@@ -895,9 +922,9 @@ export const ca: Bundle = {
     forceQuit: "Força la sortida",
     offersTitle: "Tens ofertes publicades",
     offersBodyOne:
-      "1 oferta teva encara és al Corkboard. Les ofertes no bloquegen res, però deixar-la publicada vol dir que les contraparts encara poden acceptar-la mentre PEP-DEX està tancat — el motor atendrà l'acceptació.",
+      "1 oferta teva encara és al Mercat. Les ofertes no bloquegen res, però deixar-la publicada vol dir que les contraparts encara poden acceptar-la mentre PEP-DEX està tancat — el motor atendrà l'acceptació.",
     offersBodyMany:
-      "{count} ofertes teves encara són al Corkboard. Les ofertes no bloquegen res, però deixar-les publicades vol dir que les contraparts encara poden acceptar-les mentre PEP-DEX està tancat — el motor atendrà les acceptacions.",
+      "{count} ofertes teves encara són al Mercat. Les ofertes no bloquegen res, però deixar-les publicades vol dir que les contraparts encara poden acceptar-les mentre PEP-DEX està tancat — el motor atendrà les acceptacions.",
     withdrawExit: "Retira-ho tot i surt",
     handoffFailed:
       "No s'ha pogut deixar el motor en execució en segon pla: {err}. PEP-DEX continua obert i el motor segueix vigilant els teus intercanvis — soluciona el problema i torna-ho a provar.",
@@ -910,14 +937,23 @@ export const ca: Bundle = {
     unlock: "Desbloqueja",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "El meu tipus ({sym})",
     cashrateTip:
       "El que per a tu val 1 {sym} en els teus propis diners — EUR, USD, RMB, la moneda en què pensis. Cada xifra en ~Cash deriva de les teves tarifes, recordades per moneda. Només visualització — PEP-DEX mai consulta preus.",
     cashrateNoContext:
-      "Aquí està en gris — la tarifa es vincula al parell que estàs mirant. Obre el Corkboard o un formulari d'oferta per establir la tarifa de la seva moneda de cotització.",
+      "Aquí està en gris — la tarifa es vincula al parell que estàs mirant. Obre el Mercat o un formulari d'oferta per establir la tarifa de la seva moneda de cotització.",
     cashUnit: "~Cash",
     refTip:
-      "Al teu propi Cashrate — la teva referència, no un preu de mercat. Les dues potes d'una oferta valen el mateix al seu propi preu. Estableix les tarifes amb el xip de la capçalera.",
+      "Al teu propi tipus — la teva referència, no un preu de mercat. Les dues potes d'una oferta valen el mateix al seu propi preu. Estableix les tarifes amb el xip de la capçalera.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "No hi ha prou monedes (comissions incloses).",
+    network: "No hi ha connexió amb el servidor. Revisa internet i torna-ho a provar d'aquí a un moment.",
+    engine: "PEP-DEX encara s'està iniciant. Espera un moment i torna-ho a provar.",
+    passphrase: "La contrasenya no és correcta.",
+    address: "Aquesta adreça no és vàlida per a aquesta moneda.",
+    tooSmall: "L'import és massa petit.",
   },
   common: {
     cancel: "Cancel·la",
