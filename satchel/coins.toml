@@ -145,9 +145,11 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = true }
 # deadlines. 1-minute blocks on small/merged-mined chains: default_confirmations
 # PEP 60 (~1 h), DOGE 40 (~40 min) instead of the generic 10.
 #
-# Electrum: no defaults yet. The operator's ElectrumX servers go into
-# `electrum = [...]` once they exist (check them first with
-# `cargo run -p libswap --example electrum_probe -- pep --all`).
+# Electrum (mainnet): community servers from the KomodoPlatform/coins
+# electrums list (operators: pepeblocks.com, emgi2/pepelum.site, pepe.tips,
+# cipig/Komodo; DOGE: cipig/Komodo). Vetted with
+# `cargo run -p libswap --example electrum_probe -- pep --all` (GitHub
+# workflow "PEP Electrum Probe"). The operator's own servers get added here.
 
 [[coin]]
 coin_id = "pep"
@@ -165,7 +167,7 @@ capabilities = { cltv = true, segwit_v0 = false, taproot = false }
   locktime_skew_secs = 7200
   default_confirmations = 60
   consensus  = { header_format = "bitcoin", magic = "c0a0f0e0", default_p2p_port = 33874, p2pkh_prefix = 56, p2sh_prefix = 22, wif_prefix = 158, bech32_hrp = "", genesis_hash = "37981c0c48b8d48965376c8a42ece9a0838daadb93ff975cb091f57f8c2a5faa" }
-  connection = { rpc_host = "127.0.0.1", rpc_port = 33873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = ".cookie", wallet = "" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 33873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum.pepeblocks.com:50002", "ssl://electrum.pepelum.site:50002", "ssl://electrum.pepe.tips:50002", "ssl://pep.electrum3.cipig.net:20076"] }
 
   [coin.testnet]
   min_feerate_sat_vb = 1000
@@ -199,7 +201,7 @@ capabilities = { cltv = true, segwit_v0 = false, taproot = false }
   locktime_skew_secs = 7200
   default_confirmations = 40
   consensus  = { header_format = "bitcoin", magic = "c0c0c0c0", default_p2p_port = 22556, p2pkh_prefix = 30, p2sh_prefix = 22, wif_prefix = 158, bech32_hrp = "", genesis_hash = "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691" }
-  connection = { rpc_host = "127.0.0.1", rpc_port = 22555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = ".cookie", wallet = "" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 22555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://doge.electrum1.cipig.net:20060", "ssl://doge.electrum2.cipig.net:20060", "ssl://doge.electrum3.cipig.net:20060"] }
 
   [coin.testnet]
   min_feerate_sat_vb = 1000
