@@ -1326,7 +1326,10 @@ impl Engine {
 
     fn funding_fee(&self, backend: &MultiBackend, amount: u64) -> Result<SendFee> {
         let market = backend.fee_rate_for_kvb(backend.funding_conf_target(), false)?;
-        let ceiling = self.fee_bump.max_feerate_sat_vb.saturating_mul(1000);
+        // pep-dex: per-chain ceiling (never below 10x the chain's minimum).
+        let ceiling = backend
+            .params()
+            .fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb);
         let rate = market.min(ceiling);
         ensure!(
             rate >= backend.params().min_feerate_sat_kvb,
@@ -1340,12 +1343,24 @@ impl Engine {
         Ok(SendFee::RatePerKvb(rate))
     }
 
+    #[cfg(test)]
     fn check_funding_economics(amount: u64, market_kvb: u64) -> Result<()> {
+        Self::check_funding_economics_on(amount, market_kvb, 330, REDEEM_TX_VSIZE)
+    }
+
+    /// pep-dex: [`Self::check_funding_economics`] with the leg's own dust base
+    /// (`max(330, chain dust floor)`) and redeem size (P2WSH or P2SH).
+    fn check_funding_economics_on(
+        amount: u64,
+        market_kvb: u64,
+        dust_base: u64,
+        redeem_vsize: u64,
+    ) -> Result<()> {
         let reserve_rate = market_kvb
             .div_ceil(1000)
             .saturating_mul(3)
             .max(crate::swap::OFFER_PLANNING_FEERATE);
-        let minimum = 330u64.saturating_add(reserve_rate.saturating_mul(REDEEM_TX_VSIZE));
+        let minimum = dust_base.saturating_add(reserve_rate.saturating_mul(redeem_vsize));
         ensure!(
             amount >= minimum,
             "leg too small for current settlement fee reserve (need {minimum} sat)"
@@ -1360,10 +1375,21 @@ impl Engine {
             return Ok(());
         }
         let backend = self.backend(chain)?;
+        let params = backend.params();
         let rate = backend
             .fee_rate_for_kvb(backend.funding_conf_target(), false)?
-            .min(self.fee_bump.max_feerate_sat_vb.saturating_mul(1000));
-        Self::check_funding_economics(amount, rate)
+            .min(params.fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb));
+        // pep-dex: the leg's own dust base and redeem size.
+        let redeem_vsize = match crate::registry::htlc_wrap_for(&chain.coin_id)? {
+            crate::htlc::HtlcWrap::P2wsh => REDEEM_TX_VSIZE,
+            crate::htlc::HtlcWrap::P2sh => crate::swap::REDEEM_TX_VSIZE_P2SH,
+        };
+        Self::check_funding_economics_on(
+            amount,
+            rate,
+            330u64.max(params.dust_floor_sat),
+            redeem_vsize,
+        )
     }
 
     /// The cooperative-redeem feerate (sat/vB) the initiator fixes at init for
@@ -1605,10 +1631,20 @@ impl Engine {
         // The clamp is written panic-safe: `u64::clamp` panics if `min > max`,
         // and a low `max_feerate_sat_vb` (< FUNDING_FEERATE_FALLBACK) would
         // otherwise crash here, so the floor drops with the ceiling.
-        let max_feerate = self.fee_bump.max_feerate_sat_vb;
+        // pep-dex: per-chain ceiling and floor — Pepecoin/Dogecoin funding pays
+        // >= 1000 sat/vB, so the Bitcoin-scaled 500 cap would under-reserve.
+        let (max_feerate, min_feerate) = match chain_params(chain) {
+            Ok(p) => (
+                p.fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb) / 1000,
+                p.min_feerate_sat_kvb.div_ceil(1000),
+            ),
+            Err(_) => (self.fee_bump.max_feerate_sat_vb, 0),
+        };
+        let floor = FUNDING_FEERATE_FALLBACK.max(min_feerate).min(max_feerate);
         let ceiling = live
+            .max(min_feerate)
             .saturating_mul(self.fee_bump.funding.reservation_mult)
-            .clamp(FUNDING_FEERATE_FALLBACK.min(max_feerate), max_feerate);
+            .clamp(floor, max_feerate);
         ceiling.saturating_mul(FUNDING_VSIZE_EST)
     }
 
@@ -5185,9 +5221,12 @@ impl Engine {
         // the value at risk + ceiling), not raw market floored at 1000 — so the
         // first broadcast is competitive and the nurse is a rare safety net.
         let fee = spend_fee_sat(
-            self.fee_bump
-                .claim_feerate(backend.fee_rate_sat_per_vb()?, amount, REFUND_TX_VSIZE),
-            REFUND_TX_VSIZE,
+            self.fee_bump.claim_feerate(
+                backend.fee_rate_sat_per_vb()?,
+                amount,
+                htlc.refund_vsize(),
+            ),
+            htlc.refund_vsize(),
         );
         let refund_tx = build_refund_tx(&htlc, outpoint, amount, destination, fee, &key)?;
         rec.refund_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&refund_tx));
@@ -5271,9 +5310,9 @@ impl Engine {
                     self.fee_bump.claim_feerate(
                         backend.fee_rate_for(backend.funding_conf_target(), false)?,
                         rec.amount_b,
-                        REDEEM_TX_VSIZE,
+                        htlc.redeem_vsize(),
                     ),
-                    REDEEM_TX_VSIZE,
+                    htlc.redeem_vsize(),
                 );
                 let tx = build_redeem_tx(
                     &htlc,
@@ -5358,9 +5397,9 @@ impl Engine {
                     self.fee_bump.claim_feerate(
                         backend_a.fee_rate_for(backend_a.funding_conf_target(), false)?,
                         rec.amount_a,
-                        REDEEM_TX_VSIZE,
+                        htlc.redeem_vsize(),
                     ),
-                    REDEEM_TX_VSIZE,
+                    htlc.redeem_vsize(),
                 );
                 let tx = build_redeem_tx(
                     &htlc,
@@ -5479,9 +5518,9 @@ impl Engine {
                     self.fee_bump.claim_feerate(
                         backend.fee_rate_sat_per_vb()?,
                         amount,
-                        REFUND_TX_VSIZE,
+                        htlc.refund_vsize(),
                     ),
-                    REFUND_TX_VSIZE,
+                    htlc.refund_vsize(),
                 );
                 build_refund_tx(&htlc, outpoint, amount, destination, fee, &key)?
             }
@@ -9670,9 +9709,9 @@ impl Engine {
             .script_pubkey
             .clone();
         let vsize = if is_redeem {
-            REDEEM_TX_VSIZE
+            htlc.redeem_vsize()
         } else {
-            REFUND_TX_VSIZE
+            htlc.refund_vsize()
         };
         let old_fee = amount.saturating_sub(
             old_tx
@@ -9720,6 +9759,7 @@ impl Engine {
         // Core-accurate dust for the real sweep output type (P2WPKH → 294), not
         // the conservative 546 — else a small-value claim bump is refused when
         // the network would still relay it.
+        // pep-dex: raised to the chain's dust floor (Pepecoin/Dogecoin 0.01).
         let dustless = amount
             > new_fee
                 + crate::swap::dust_threshold(
@@ -9728,7 +9768,8 @@ impl Engine {
                         .first()
                         .context("settlement has no output")?
                         .script_pubkey,
-                );
+                )
+                .max(htlc.min_output_sat);
         if target_kvb <= old_feerate_kvb || !dustless {
             return self.reanchor_if_evicted(rec, backend, &old_tx, &old_txid);
         }
@@ -9995,7 +10036,9 @@ impl Engine {
             old_feerate_kvb,
             market_kvb,
             incr_kvb,
-            self.fee_bump.max_feerate_sat_vb.saturating_mul(1000),
+            backend
+                .params()
+                .fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb),
             self.fee_bump.funding.reservation_mult,
         ) else {
             return Ok(None);
@@ -10096,10 +10139,19 @@ impl Engine {
         let destination = backend
             .params()
             .parse_address(&backend.wallet_new_address()?)?;
+        // pep-dex: per-chain ceiling instead of the Bitcoin-scaled operator one.
+        let ceiling_vb = backend
+            .params()
+            .fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb)
+            / 1000;
         let fee = spend_fee_sat(
-            self.fee_bump
-                .target_feerate(backend.fee_rate_sat_per_vb()?, amount, REFUND_TX_VSIZE),
-            REFUND_TX_VSIZE,
+            self.fee_bump.target_feerate_capped(
+                backend.fee_rate_sat_per_vb()?,
+                amount,
+                htlc.refund_vsize(),
+                ceiling_vb,
+            ),
+            htlc.refund_vsize(),
         );
         let refund_tx = build_refund_tx(&htlc, outpoint, amount, destination, fee, &key)?;
         let mut updated = rec.clone();
@@ -10817,7 +10869,23 @@ impl Engine {
         validate_offer_offsets(network, t1_secs, t2_secs)?;
         // Reject a swap that could fund but then strand, unspendable above dust
         // once fees are paid near its deadline — BEFORE it ever reaches a board.
-        crate::swap::ensure_leg_values_viable(give.1, get.1)?;
+        // pep-dex: each leg against its own chain's minimum.
+        crate::swap::ensure_leg_values_viable_on(
+            (
+                chain_params(&ChainRef {
+                    coin_id: give.0.clone(),
+                    network,
+                })?,
+                give.1,
+            ),
+            (
+                chain_params(&ChainRef {
+                    coin_id: get.0.clone(),
+                    network,
+                })?,
+                get.1,
+            ),
+        )?;
         let proto = resolve_offer_protocol(&give.0, &get.0, network, protocol)?;
         // Don't advertise a swap we can't service: both legs' nodes must be live.
         let chain_a = ChainRef {
@@ -11114,6 +11182,12 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // pep-dex: each leg against its own chain's minimum (Pepecoin/Dogecoin
+        // dust 0.01 coin), on top of the chain-agnostic gate.
+        crate::swap::ensure_leg_values_viable_on(
+            (chain_params(&chain_a)?, body.give_amount),
+            (chain_params(&chain_b)?, body.get_amount),
+        )?;
         self.ensure_chains_live(&[&chain_a, &chain_b])?;
         // Taking means WE fund the maker's `get` leg — refuse if we can't.
         self.ensure_can_fund(network, &body.get_asset, body.get_amount)?;
@@ -11276,6 +11350,12 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // pep-dex: each leg against its own chain's minimum (Pepecoin/Dogecoin
+        // dust 0.01 coin), on top of the chain-agnostic gate.
+        crate::swap::ensure_leg_values_viable_on(
+            (chain_params(&chain_a)?, body.give_amount),
+            (chain_params(&chain_b)?, body.get_amount),
+        )?;
         self.ensure_chains_live(&[&chain_a, &chain_b])?;
         // Taking means WE fund the maker's `get` leg — refuse if we can't.
         self.ensure_can_fund(network, &body.get_asset, body.get_amount)?;
@@ -12392,9 +12472,15 @@ impl Engine {
             coin_id: coin_id.to_string(),
             network,
         };
+        // pep-dex: the fallback never undercuts the coin's own minimum
+        // (Pepecoin/Dogecoin: 1000 sat/vB = 0.01 coin/kB).
+        let floor = chain_params(&chain)
+            .map(|p| p.min_feerate_sat_kvb.div_ceil(1000))
+            .unwrap_or(0)
+            .max(FALLBACK_SAT_PER_VB);
         match self.backend(&chain).and_then(|b| b.fee_rate_sat_per_vb()) {
-            Ok(rate) => (rate, false),
-            Err(_) => (FALLBACK_SAT_PER_VB, true),
+            Ok(rate) => (rate.max(floor), false),
+            Err(_) => (floor, true),
         }
     }
 
@@ -12436,6 +12522,26 @@ impl Engine {
         let (get_rate, get_fallback) = self.fee_rate_or_fallback(network, get_coin);
 
         let leg = |name: &str, vbytes: u64, rate: u64| serde_json::json!({ "name": name, "vbytes": vbytes, "fee_sat": spend_fee_sat(rate, vbytes) });
+        // pep-dex: sizes follow each coin's HTLC wrap (P2SH spends are larger).
+        let p2sh = |coin: &str| {
+            matches!(
+                crate::registry::htlc_wrap_for(coin),
+                Ok(crate::htlc::HtlcWrap::P2sh)
+            )
+        };
+        let (fund_vb, refund_vb) = if p2sh(give_coin) {
+            (
+                crate::swap::FUND_TX_VSIZE_LEGACY,
+                crate::swap::REFUND_TX_VSIZE_P2SH,
+            )
+        } else {
+            (FUND_TX_VSIZE, REFUND_TX_VSIZE)
+        };
+        let redeem_vb = if p2sh(get_coin) {
+            crate::swap::REDEEM_TX_VSIZE_P2SH
+        } else {
+            REDEEM_TX_VSIZE
+        };
 
         Ok(serde_json::json!({
             // ALWAYS 0 — the Corkboard is a noticeboard, not an exchange: no
@@ -12446,9 +12552,9 @@ impl Engine {
                 "fee_rate_sat_per_vb": give_rate,
                 "fee_rate_is_fallback": give_fallback,
                 "legs": [
-                    leg("fund", FUND_TX_VSIZE, give_rate),
+                    leg("fund", fund_vb, give_rate),
                     // Unhappy-path alternative to redeem-on-the-other-chain.
-                    leg("refund", REFUND_TX_VSIZE, give_rate),
+                    leg("refund", refund_vb, give_rate),
                 ],
             },
             "get": {
@@ -12456,7 +12562,7 @@ impl Engine {
                 "fee_rate_sat_per_vb": get_rate,
                 "fee_rate_is_fallback": get_fallback,
                 "legs": [
-                    leg("redeem", REDEEM_TX_VSIZE, get_rate),
+                    leg("redeem", redeem_vb, get_rate),
                 ],
             },
         }))

@@ -79,6 +79,12 @@ pub struct ChainParams {
     /// built-ins. Integer sat/kvB is the internal feerate unit everywhere —
     /// f64 only exists at human-facing edges.
     pub min_feerate_sat_kvb: u64,
+    /// pep-dex: smallest output value (sat) this chain relays without
+    /// penalty, on top of Bitcoin Core's per-script dust rule. 0 = Core rule
+    /// only (BTC, LTC, BTCX). Pepecoin/Dogecoin: 0.01 coin (1_000_000) —
+    /// their nodes charge an extra 0.01 fee per output below it and reject
+    /// outputs below 0.001 outright. From coins.toml (`dust_floor_sat`).
+    pub dust_floor_sat: u64,
 }
 
 pub const BTCX_MAINNET: ChainParams = ChainParams {
@@ -94,6 +100,7 @@ pub const BTCX_MAINNET: ChainParams = ChainParams {
     genesis_hash: "6ab422073e327d42a0e5dfaaa26564324ddb225e53c64da89283cd4e3dfb7ac6",
     target_spacing_secs: 120,
     min_feerate_sat_kvb: 100,
+    dust_floor_sat: 0,
 };
 
 pub const BTCX_TESTNET: ChainParams = ChainParams {
@@ -109,6 +116,7 @@ pub const BTCX_TESTNET: ChainParams = ChainParams {
     genesis_hash: "181c51a172fe20c203e463f6f203b7d9be388fa0f1282e507192f94d24a57e81",
     target_spacing_secs: 120,
     min_feerate_sat_kvb: 100,
+    dust_floor_sat: 0,
 };
 
 pub const BTCX_REGTEST: ChainParams = ChainParams {
@@ -124,6 +132,7 @@ pub const BTCX_REGTEST: ChainParams = ChainParams {
     genesis_hash: "2a98a52253aeff06093948b00568d380b7634621bc606403127973c9acbbfde0",
     target_spacing_secs: 120,
     min_feerate_sat_kvb: 100,
+    dust_floor_sat: 0,
 };
 
 pub const BTC_MAINNET: ChainParams = ChainParams {
@@ -139,6 +148,7 @@ pub const BTC_MAINNET: ChainParams = ChainParams {
     genesis_hash: "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
+    dust_floor_sat: 0,
 };
 
 pub const BTC_TESTNET: ChainParams = ChainParams {
@@ -154,6 +164,7 @@ pub const BTC_TESTNET: ChainParams = ChainParams {
     genesis_hash: "000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943",
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
+    dust_floor_sat: 0,
 };
 
 pub const BTC_REGTEST: ChainParams = ChainParams {
@@ -169,6 +180,7 @@ pub const BTC_REGTEST: ChainParams = ChainParams {
     genesis_hash: "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
+    dust_floor_sat: 0,
 };
 
 impl ChainParams {
@@ -180,6 +192,23 @@ impl ChainParams {
         let program = witness_script.wscript_hash();
         let hrp = Hrp::parse(self.bech32_hrp)?;
         Ok(bech32::segwit::encode_v0(hrp, program.as_ref())?)
+    }
+
+    /// pep-dex: the dust threshold for an output paying `script` on this
+    /// chain — Bitcoin Core's per-script rule, raised to the chain's
+    /// [`Self::dust_floor_sat`].
+    pub fn dust_for(&self, script: &bitcoin::Script) -> u64 {
+        script.minimal_non_dust().to_sat().max(self.dust_floor_sat)
+    }
+
+    /// pep-dex: effective fee ceiling (sat/kvB) for this chain. The operator
+    /// ceiling (`policy_max_sat_vb`, Bitcoin-scaled, default 500 sat/vB) is
+    /// kept, but never below 10x the chain's own minimum feerate — Pepecoin
+    /// and Dogecoin need >= 1000 sat/vB (0.01 coin/kB) just to be mined.
+    pub fn fee_ceiling_sat_kvb(&self, policy_max_sat_vb: u64) -> u64 {
+        policy_max_sat_vb
+            .saturating_mul(1000)
+            .max(self.min_feerate_sat_kvb.saturating_mul(10))
     }
 
     /// Base58check legacy P2SH address (`p2sh_prefix || hash160(script)`)

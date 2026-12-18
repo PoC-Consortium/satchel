@@ -57,6 +57,9 @@ pub struct Htlc {
     pub locktime: u32,
     /// Output wrap of this leg (pep-dex). [`Htlc::new`] defaults to P2WSH.
     pub wrap: HtlcWrap,
+    /// Chain dust floor for this leg's spends (pep-dex, sat; 0 = Bitcoin
+    /// Core's per-script rule only). See `ChainParams::dust_floor_sat`.
+    pub min_output_sat: u64,
 }
 
 impl Htlc {
@@ -77,6 +80,7 @@ impl Htlc {
             refund_pubkey,
             locktime,
             wrap: HtlcWrap::P2wsh,
+            min_output_sat: 0,
         })
     }
 
@@ -84,6 +88,29 @@ impl Htlc {
     pub fn with_wrap(mut self, wrap: HtlcWrap) -> Self {
         self.wrap = wrap;
         self
+    }
+
+    /// The same HTLC with the chain's dust floor for its spends (pep-dex).
+    pub fn with_min_output(mut self, min_output_sat: u64) -> Self {
+        self.min_output_sat = min_output_sat;
+        self
+    }
+
+    /// Worst-case vsize of this leg's 1-in/1-out redeem (pep-dex): the
+    /// upstream P2WSH figure, or the legacy P2SH size.
+    pub fn redeem_vsize(&self) -> u64 {
+        match self.wrap {
+            HtlcWrap::P2wsh => crate::swap::REDEEM_TX_VSIZE,
+            HtlcWrap::P2sh => crate::swap::REDEEM_TX_VSIZE_P2SH,
+        }
+    }
+
+    /// Worst-case vsize of this leg's 1-in/1-out refund (pep-dex).
+    pub fn refund_vsize(&self) -> u64 {
+        match self.wrap {
+            HtlcWrap::P2wsh => crate::swap::REFUND_TX_VSIZE,
+            HtlcWrap::P2sh => crate::swap::REFUND_TX_VSIZE_P2SH,
+        }
     }
 
     /// The exact v1 witness script (spec §5).

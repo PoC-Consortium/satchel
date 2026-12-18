@@ -29,7 +29,10 @@ Satchel:
    Tests: 6 neue Unit-Tests (194 gesamt). Gegen echte Nodes: `tools/pep-regtest/rust_htlc_check.py` schickt mit `htlc-spend` (pact/libswap/examples) gebaute Einlösungen/Rückerstattungen an pepecoind (P2SH) und litecoind (P2WSH) – 8/8 bestanden, auch auf GitHub (`pep.yml`).
    **Noch offen aus diesem Bereich:** Größen-/Gebührenkonstanten (`REDEEM_TX_VSIZE` 155 / `REFUND_TX_VSIZE` 146 gelten für P2WSH; ein P2SH-Spend ist ca. 325 / 292 vB groß) und Dust-Regeln → Paket 5. Mit einer echten PEP-Coin im Engine-Ablauf erst testbar nach Paket 6/7.
 4. **Malleability:** Alle Stellen prüfen, die TxIDs als Identität verwenden. PEP/DOGE nur über Outpoints verfolgen.
-5. **Gebühren:** Doge-Stil (pro kB, Mindestgebühr, Dust 0,01). In `fee_policy.rs` pro Coin einstellbar.
+5. ~~**Gebühren, Größen, Dust**~~ erledigt 18.12.2026. Pepecoin-Regeln (aus dem Quellcode von Pepecoin Core 1.1.0): mindestens 0,01 PEP/kB, um gemint zu werden (`blockmintxfee`), Relay ab 0,001 PEP/kB, Ausgaben < 0,01 PEP kosten 0,01 PEP extra, < 0,001 PEP werden abgelehnt.
+   - `ChainParams::dust_floor_sat` (coins.toml `dust_floor_sat`, pro Netz), `dust_for`, `fee_ceiling_sat_kvb` (Operator-Obergrenze, aber nie unter 10x Coin-Minimum).
+   - P2SH-Größen `REDEEM_TX_VSIZE_P2SH` 327 / `REFUND_TX_VSIZE_P2SH` 294 (gemessen: 324–325 / 291–292), `Htlc::redeem_vsize/refund_vsize` an allen v1-Stellen der Engine; Dust-Boden in Spends und RBF; `min_leg_value_sat` / `ensure_leg_values_viable_on` pro Chain beim Anbieten und bei beiden Annahme-Wegen; Funding-Gebühr, Funding-Bump, Reserve und Gebührenvorschau pro Chain.
+   - Für PEP in coins.toml einzutragen: `min_feerate_sat_vb = 1000`, `dust_floor_sat = 1000000` (Paket 7).
 6. **Wallet:** BIP-44 `pkh` als dritte Art im Wallet; Adressen mit PEP-/DOGE-Präfixen.
 7. **Coins eintragen:** `pep` und `doge` in `coins.toml` (mainnet/testnet/regtest), Icons.
 8. **Electrum:** AuxPoW-Header prüfen (ElectrumX liefert für AuxPoW-Coins meist 80-Byte-Header); Davids Electrum-Server eintragen.

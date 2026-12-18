@@ -73,6 +73,10 @@ pub struct NetEntry {
     /// 0.1); defaults to 0.1 (Core v30's relay floor).
     #[serde(default)]
     pub min_feerate_sat_vb: Option<f64>,
+    /// pep-dex: per-network dust floor in base units (see
+    /// `ChainParams::dust_floor_sat`). Optional; 0 = Bitcoin Core rule only.
+    #[serde(default)]
+    pub dust_floor_sat: Option<u64>,
     pub consensus: ConsensusEntry,
 }
 
@@ -138,6 +142,7 @@ pub struct BuiltParams {
     pub genesis_hash: String,
     pub target_spacing_secs: u32,
     pub min_feerate_sat_kvb: u64,
+    pub dust_floor_sat: u64,
 }
 
 /// Parse + validate a `coins.toml` document into owned [`BuiltCoin`]s.
@@ -259,6 +264,7 @@ fn build_params(
         genesis_hash,
         target_spacing_secs,
         min_feerate_sat_kvb,
+        dust_floor_sat: entry.dust_floor_sat.unwrap_or(0),
     }))
 }
 
