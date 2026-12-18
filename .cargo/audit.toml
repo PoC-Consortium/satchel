@@ -1,0 +1,23 @@
+# cargo-audit configuration — read by the CI "Audit Rust dependencies" merge
+# gate (.github/workflows/ci.yml), which runs `cargo audit --file <lock>` for
+# every Cargo.lock in the tree from the repo root.
+#
+# Keep this list EMPTY whenever possible. Every entry is a vulnerability we are
+# knowingly shipping, so each needs a dated rationale and a concrete exit plan.
+
+[advisories]
+ignore = [
+    # RUSTSEC-2026-0459 — libsqlite3-sys via C SQLite CVE-2026-119375 (medium, 6.8).
+    # Fixed in libsqlite3-sys >= 0.39.0, reachable only through rusqlite >= 0.32,
+    # which in turn needs bdk_wallet 4 (currently 4.0.0-alpha — pre-release). The
+    # pact tree is pinned to bdk_wallet 3.2.1 (latest STABLE) via the btcx crates,
+    # so libsqlite3-sys is locked at 0.28.0 with no stable upgrade path.
+    # Exposure is limited: SQLite backs BDK's local wallet DB only; the daemon
+    # never runs untrusted SQL and the DB is not network-reachable.
+    # (corkboard, the other SQLite user, is already on rusqlite 0.44 /
+    # libsqlite3-sys 0.41 and is NOT affected — this ignore only covers the
+    # bdk-locked pact tree.)
+    # EXIT PLAN: drop this entry when the btcx crates move to bdk_wallet 4
+    # (tracked for the "revisit bdk at the end" decision). Added 2026-12-18.
+    "RUSTSEC-2026-0459",
+]
