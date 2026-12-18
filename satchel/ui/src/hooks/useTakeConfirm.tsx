@@ -179,7 +179,7 @@ function TakeDetails({ children }: { children: ReactNode }) {
   return (
     <Box>
       <Button size="small" variant="text" color="inherit" onClick={() => setOpen((v) => !v)} sx={{ px: 0, color: "text.secondary" }}>
-        {open ? t("fees.hideDetails") : t("fees.details")}
+        {open ? t("fees.hideDetails") : t("simple.aboutOffer")}
       </Button>
       {open && <Box sx={{ display: "flex", flexDirection: "column", gap: 1, mt: 0.5 }}>{children}</Box>}
     </Box>

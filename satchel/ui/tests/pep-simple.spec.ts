@@ -47,7 +47,7 @@ test("Receive shows the address as a QR code with a copy button", async ({ page 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await boot(page);
-  await page.getByText("Wallets", { exact: true }).first().click();
+  await page.getByText("My coins", { exact: true }).first().click();
   await page.getByRole("button", { name: "Receive" }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(ADDR);

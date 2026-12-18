@@ -31,9 +31,9 @@ export const de: Bundle = {
     privateCreate: "Privates Angebot erstellen",
     privateReceive: "Privates Angebot annehmen",
     privateSlips: "Meine privaten Angebote",
-    swaps: "Swaps",
+    swaps: "Meine Tausche",
     relays: "Netzwerk",
-    wallets: "Wallets",
+    wallets: "Meine Coins",
     contacts: "Contacts",
     settings: "Einstellungen",
     coins: "Coins",
@@ -954,6 +954,7 @@ export const de: Bundle = {
   },
   // pep-dex (simplified version): start page, help, menu labels.
   simple: {
+    aboutOffer: "Mehr zum Angebot",
     navSwap: "Tauschen",
     navPrivate: "Private Angebote",
     navAdvanced: "Erweitert",

@@ -39,9 +39,9 @@ export const en = {
     privateCreate: "Create private offer",
     privateReceive: "Take a private offer",
     privateSlips: "My private offers",
-    swaps: "Swaps",
+    swaps: "My swaps",
     relays: "Network",
-    wallets: "Wallets",
+    wallets: "My coins",
     contacts: "Contacts",
     settings: "Settings",
     coins: "Coins",
@@ -991,6 +991,7 @@ export const en = {
   },
   // pep-dex (simplified version): start page, help, menu labels.
   simple: {
+    aboutOffer: "About this offer",
     navSwap: "Swap",
     navPrivate: "Private offers",
     navAdvanced: "Advanced",
