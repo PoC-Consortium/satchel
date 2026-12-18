@@ -119,7 +119,7 @@ fn init_logging(data_dir: &Path) -> Option<tracing_appender::non_blocking::Worke
 struct Args {
     /// Data directory (seed, SQLite state, .cookie, pact.conf). Defaults to
     /// the platform data dir — %APPDATA%\Pact on Windows, ~/Library/
-    /// Application Support/Pact on macOS, ~/.pact elsewhere — nested per
+    /// Application Support/PEP-DEX on macOS, ~/.pep-dex elsewhere — nested per
     /// network (mainnet at the root, testnet/regtest beneath), bitcoind-style.
     #[arg(long)]
     data_dir: Option<PathBuf>,
@@ -151,7 +151,7 @@ struct Args {
     #[arg(long = "coin-confs")]
     coin_confs: Vec<String>,
     /// Listen address for the JSON-RPC endpoint. Loopback only.
-    #[arg(long, default_value = "127.0.0.1:9737")]
+    #[arg(long, default_value = "127.0.0.1:9767")]
     listen: std::net::SocketAddr,
     /// Network: regtest | testnet | mainnet.
     #[arg(long, default_value = "regtest")]
@@ -2173,11 +2173,13 @@ fn write_cookie(data_dir: &Path) -> Result<String> {
 /// pact-cli mirrors this in its cookie autodiscovery — keep the two in sync.
 fn default_data_dir(network: &str) -> Result<PathBuf> {
     let base = if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Pact"))
+        // pep-dex: own default dir, never shared with an upstream pactd.
+        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("PEP-DEX"))
     } else if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/Pact"))
+        std::env::var_os("HOME")
+            .map(|h| PathBuf::from(h).join("Library/Application Support/PEP-DEX"))
     } else {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pact"))
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pep-dex"))
     }
     .context("no --data-dir and no platform default (HOME/APPDATA unset)")?;
     Ok(match network {
@@ -2756,7 +2758,7 @@ mod tests {
             coin_config_file: None,
             delete_coin_config_file: false,
             coin_confs: vec![],
-            listen: "127.0.0.1:9737".parse().unwrap(),
+            listen: "127.0.0.1:9767".parse().unwrap(),
             network: "regtest".into(),
             board_url: None,
             nostr_relay: None,

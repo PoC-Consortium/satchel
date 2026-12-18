@@ -130,7 +130,7 @@ class Market:
                 self._last = time.time()
 
 
-def managed_cookie_path(base="org.pocx.satchel", network="regtest"):
+def managed_cookie_path(base="io.github.avivv7.pepdex", network="regtest"):
     """The managed Satchel pactd's cookie file for a config-dir base name.
     Windows: %LOCALAPPDATA%; macOS: ~/Library/Application Support;
     Linux: ~/.config (the Tauri app-config convention)."""
@@ -144,7 +144,7 @@ def managed_cookie_path(base="org.pocx.satchel", network="regtest"):
     return os.path.join(root, network, "pactd", ".cookie")
 
 
-def managed_rpc(port, method, *params, base="org.pocx.satchel",
+def managed_rpc(port, method, *params, base="io.github.avivv7.pepdex",
                 network="regtest", timeout=10):
     """Best-effort RPC to a managed Satchel pactd (None until it is up)."""
     return pactd_rpc_or_none(f"http://127.0.0.1:{port}/", method, *params,
@@ -158,7 +158,7 @@ class Faucet:
     pre-funded like node wallets. Poll until her pactd serves a wallet, then
     send once per coin. targets: [(coin_id, node, funding_wallet, amount)]."""
 
-    def __init__(self, targets, port=9739, base="org.pocx.satchel", tag="pg"):
+    def __init__(self, targets, port=9769, base="io.github.avivv7.pepdex", tag="pg"):
         self.targets = list(targets)
         self.port = port
         self.base = base
@@ -195,7 +195,7 @@ class AutoTaker:
     """Observer playground: a bot takes each of Alice's own offers exactly
     once, so the MAKE path works (the bot funds the counterparty leg)."""
 
-    def __init__(self, taker_party, main_port=9739, tag="obs-pg"):
+    def __init__(self, taker_party, main_port=9769, tag="obs-pg"):
         self.taker = taker_party
         self.main_port = main_port
         self.tag = tag

@@ -347,9 +347,9 @@ fn base_data_dir(default: PathBuf) -> PathBuf {
 /// 8332/18332/18443) so the three instances don't fight over one port.
 fn default_listen() -> &'static str {
     match active_network() {
-        "testnet" => "127.0.0.1:9738",
-        "regtest" => "127.0.0.1:9739",
-        _ => "127.0.0.1:9737",
+        "testnet" => "127.0.0.1:9768",
+        "regtest" => "127.0.0.1:9769",
+        _ => "127.0.0.1:9767",
     }
 }
 
@@ -592,7 +592,7 @@ fn probe_adoptable(listen: &str, data_dir: &Path) -> Option<String> {
     // network we expect. Both matter: the auth proves it's our pactd (not a
     // stranger on the port), and the network match stops us adopting a DIFFERENT
     // network's engine when a stale/colliding `listen` points at it (e.g. a
-    // regtest install whose satchel.json still says mainnet's 9737). Adopting the
+    // regtest install whose satchel.json still says mainnet's 9767). Adopting the
     // wrong daemon — or, worse, silently running with no auth — breaks every RPC.
     let info = pactd_call(&format!("http://{listen}"), &cookie, "getinfo", &json!([])).ok()?;
     let net = info.get("network").and_then(|v| v.as_str())?;
@@ -1545,15 +1545,15 @@ fn open_external(url: String) -> Result<(), String> {
 
 /// In-app update checking against GitHub releases — the Phoenix pattern (cloned
 /// from phoenix-pocx `src-tauri/src/update.rs`). `check_app_update` hits the
-/// canonical Satchel repo (`PoC-Consortium/satchel`); the UI polls it on
+/// pep-dex repo (`Avivv7/pep-dex` — NOT upstream Satchel, whose releases lack
+/// Pepecoin support); the UI polls it on
 /// startup and every 6h and shows a left-menu badge when a newer release
 /// exists. The `SemVer`/`is_newer_version` comparison (incl. pre-release rc
 /// ordering) is lifted verbatim so the two wallets behave identically.
 mod update {
     use serde::{Deserialize, Serialize};
 
-    const RELEASES_LATEST: &str =
-        "https://api.github.com/repos/PoC-Consortium/satchel/releases/latest";
+    const RELEASES_LATEST: &str = "https://api.github.com/repos/Avivv7/pep-dex/releases/latest";
 
     /// Update info returned to the UI (camelCase to match the TS interface).
     #[derive(Debug, Clone, Serialize)]
@@ -1880,7 +1880,7 @@ fn main() {
                     "configured listen {listen} is already serving a different engine \
                      (not this {} install) — another network's Satchel/pactd is using \
                      that port. Set a distinct `listen` in satchel.json (regtest uses \
-                     9739, testnet 9738, mainnet 9737), or stop the other instance, \
+                     9769, testnet 9768, mainnet 9767), or stop the other instance, \
                      then relaunch.",
                     active_network()
                 )
@@ -2184,14 +2184,14 @@ mod tests {
         );
 
         let rec = RunningPactd {
-            listen: "127.0.0.1:9737".into(),
+            listen: "127.0.0.1:9767".into(),
             data_dir: dir.join("pactd").to_string_lossy().into_owned(),
             pid: 4242,
         };
         write_running_pactd(&dir, &rec).unwrap();
 
         let back = read_running_pactd(&dir).expect("hand-off file reads back");
-        assert_eq!(back.listen, "127.0.0.1:9737");
+        assert_eq!(back.listen, "127.0.0.1:9767");
         assert_eq!(back.pid, 4242);
         assert_eq!(back.data_dir, rec.data_dir);
 

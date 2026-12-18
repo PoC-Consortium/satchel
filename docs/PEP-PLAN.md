@@ -44,7 +44,11 @@ Satchel:
    - Tests: `locktime_skew_widens_offer_rules_and_conf_default_overrides`, coins.toml-Test erweitert (199 Engine-Tests grün).
 10. ~~**End-to-End**~~ erledigt 18.12.2026. `tools/pep-regtest/e2e_swap.py`: kompletter Swap PEP↔LTC durch `pactd` (Corkboard, Autopilot, PEP ohne Node über ElectrumX) und automatische Rückerstattung – 15/15, auch in CI (`pep.yml`, Job „PEP <-> LTC Swap durch pactd“).
 4. **Malleability** – geprüft 18.12.2026: Eine veränderte Funding-TxID wirkt auf die Engine wie ein RBF-Ersatz; `maybe_resync_funding_v1` übernimmt das Schließfach über Adresse+Betrag neu und unterschreibt die Rückerstattung neu (Upstream-Szenario `FundingRbfPointerResync`). Ausgaben/Einlösungen werden über Outpoint/Script verfolgt (`classify_leg`, `find_spender`), nicht über TxIDs. Kein eigener Malleability-Angriffstest – Punkt für die externe Prüfung.
-11. **Builds:** GitHub Actions für Windows/Mac/Linux, Prüfsummen, Attestation.
+11. ~~**Builds**~~ eingerichtet 18.12.2026.
+   - **Eigene Identität** (sonst Konflikte mit einem installierten Original-Satchel): App-Kennung `io.github.avivv7.pepdex` (eigener Datenordner), Name „PEP-DEX“ (Platzhalter bis zur Namensentscheidung), Version 0.1.0, Update-Prüfung gegen `Avivv7/pep-dex` statt PoC-Consortium/satchel (sonst würde ein Satchel ohne PEP als „Update“ angeboten), Engine-Ports 9767/9768/9769 statt 9737/9738/9739 (sonst hängt sich eine App an die Engine der anderen), eigener Standard-Datenordner der Engine (`~/.pep-dex`, `%APPDATA%\PEP-DEX`). `pep.svg`/`doge.svg` im Installer.
+   - `.github/workflows/pep-build.yml`: Testbauten auf Knopfdruck für Windows, Linux, macOS (Apple Silicon + Intel), Download unter „Artifacts“, mit SHA256SUMS und Build-Provenance-Attestation. Veröffentlicht nichts.
+   - `release.yml` (Upstream) erstellt bei einem Versions-Tag einen Release-Entwurf mit PEP-DEX-Dateinamen – Tag setzen = Entscheidung von David.
+   - Offen: Oberflächentexte sagen noch „Satchel“ (26 Sprachen); Umbenennung nach der Namensentscheidung.
 12. **Vor echtem Geld:** externe Prüfung, rechtliche Prüfung (MiCA).
 
 ## Abhängigkeiten und Sicherheits-Audits

@@ -156,7 +156,7 @@ export const cancelPrivateOffer = (offerId: string) =>
 
 // ---- app update check (GitHub releases, Phoenix pattern) -------------------
 // Thin wrappers over the Satchel-native Rust commands. The check hits
-// PoC-Consortium/satchel; failures (no releases yet / offline) reject and are
+// Avivv7/pep-dex; failures (no releases yet / offline) reject and are
 // treated as "no update" by the caller.
 
 /** Update info from `check_app_update` (mirrors Rust `UpdateInfo`). */

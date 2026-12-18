@@ -14,7 +14,7 @@ skeleton did, once:
 
 HARD INVARIANT (memory `no-kill-nodes-by-name`): every kill here is by
 recorded PID or by REGISTRY PORT. Nothing is ever killed by process name, and
-the registry structurally excludes the live mainnet/testnet pactd (9737/9738).
+the registry structurally excludes the live mainnet/testnet pactd (9767/9768).
 """
 
 import json
@@ -30,8 +30,8 @@ from framework.util import all_teardown_ports
 LOG_DIR = os.path.join(binaries.REPO_DIR, ".playground")
 PID_FILE = os.path.join(LOG_DIR, "pids.txt")
 
-MANAGED_PORT = 9739          # Satchel's regtest pactd offset (mainnet 9737!)
-OBSERVER_PORT = 9740
+MANAGED_PORT = 9769          # Satchel's regtest pactd offset (mainnet 9767!)
+OBSERVER_PORT = 9770
 VIEWER_PORT = 9747
 VITE_PORT = 5173
 
@@ -41,7 +41,7 @@ IS_WINDOWS = sys.platform == "win32"
 # ---------------------------------------------------------------------------
 # Config dirs + satchel.json
 
-def config_base(name="org.pocx.satchel"):
+def config_base(name="io.github.avivv7.pepdex"):
     """Satchel's config root for a given app-dir base name, per OS (the Tauri
     app-config convention)."""
     local = os.environ.get("LOCALAPPDATA")

@@ -72,8 +72,8 @@ def wait_until(predicate, *, timeout=60, poll=0.5, what="condition"):
 # the single source of teardown targets; the import-time check below makes a
 # forbidden port a crash at import, not a dead mainnet node at runtime.
 
-MAINNET_PACTD_PORT = 9737
-TESTNET_PACTD_PORT = 9738
+MAINNET_PACTD_PORT = 9767
+TESTNET_PACTD_PORT = 9768
 FORBIDDEN_TEARDOWN_PORTS = frozenset({MAINNET_PACTD_PORT, TESTNET_PACTD_PORT})
 
 TEARDOWN_PORT_GROUPS = {
@@ -86,7 +86,7 @@ TEARDOWN_PORT_GROUPS = {
     "relay_e2e": (19791,),
     "relay_playground": (19788,),
     "corkboard": (19790,),
-    "satchel_managed": (9739, 9740),              # regtest managed + observer
+    "satchel_managed": (9769, 9770),              # regtest managed + observer
     "viewer": (9747,),                            # mainnet-isolated viewer pactd
     "vite": (5173,),
     "multimachine": (19801, 19802, 19803),
@@ -222,4 +222,4 @@ def handshake_and_fund(h, alice, bob, prefix):
 if __name__ == "__main__":
     _ports = all_teardown_ports()
     print(f"{len(_ports)} teardown ports, mainnet-safe "
-          f"(9737/9738 excluded): {_ports}")
+          f"(9767/9768 excluded): {_ports}")

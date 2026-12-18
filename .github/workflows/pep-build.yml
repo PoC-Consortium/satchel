@@ -1,0 +1,135 @@
+# pep-dex: Testbauten des Programms für Windows, Linux und macOS.
+#
+# Baut PEP-DEX (Tauri-App + pactd + pact-cli) auf Knopfdruck (Actions →
+# "PEP-DEX Build" → "Run workflow"). Die Installer landen als Download beim
+# jeweiligen Lauf unter "Artifacts" — es wird NICHTS veröffentlicht (kein
+# Release, kein Tag). Zu jedem Paket gibt es SHA256SUMS und einen
+# GitHub-Herkunftsnachweis (Build Provenance Attestation), prüfbar mit
+#   gh attestation verify <datei> -R Avivv7/pep-dex
+#
+# Unsigniert: Windows zeigt SmartScreen, macOS verlangt "Dennoch öffnen"
+# (Systemeinstellungen → Datenschutz & Sicherheit). Siehe docs/PEP-PLAN.md.
+
+name: PEP-DEX Build
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write      # Attestation
+  attestations: write  # Attestation
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            triple: x86_64-pc-windows-msvc
+            label: Windows-x64
+          - os: ubuntu-22.04
+            triple: x86_64-unknown-linux-gnu
+            label: Linux-x64
+          - os: macos-latest
+            triple: aarch64-apple-darwin
+            label: macOS-AppleSilicon
+          - os: macos-15-intel
+            triple: x86_64-apple-darwin
+            label: macOS-Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          targets: ${{ matrix.triple }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: |
+            pact
+            satchel
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: satchel/ui/package-lock.json
+
+      - name: Linux build deps
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+            libappindicator3-dev patchelf build-essential
+
+      - name: Install UI deps
+        working-directory: satchel/ui
+        run: npm ci
+
+      - name: Build pactd + pact-cli (release)
+        run: cargo build --locked --release --manifest-path pact/Cargo.toml -p pactd -p pact-cli --target ${{ matrix.triple }}
+
+      - name: Stage Tauri sidecars
+        shell: bash
+        run: |
+          mkdir -p satchel/binaries
+          ext=""
+          [[ "${{ matrix.os }}" == windows-* ]] && ext=".exe"
+          src="pact/target/${{ matrix.triple }}/release"
+          cp "$src/pactd$ext"    "satchel/binaries/pactd-${{ matrix.triple }}$ext"
+          cp "$src/pact-cli$ext" "satchel/binaries/pact-cli-${{ matrix.triple }}$ext"
+
+      # Nur bauen (kein Release): tauri-action ohne tagName/releaseId lädt nichts hoch.
+      - name: Build PEP-DEX
+        id: build
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
+        with:
+          projectPath: satchel
+          args: --target ${{ matrix.triple }}
+
+      - name: Collect installers + SHA256SUMS
+        shell: bash
+        env:
+          ARTIFACTS: ${{ steps.build.outputs.artifactPaths }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          ver="$(jq -r .version satchel/tauri.conf.json)"
+          mkdir -p dist
+          echo "$ARTIFACTS" | jq -r '.[]' | while read -r art; do
+            [ -f "$art" ] || continue   # .app bundles are directories; the .dmg/.tar.gz carry them
+            name="$(basename "$art")"
+            case "$name" in
+              *-setup.exe)  out="PEP-DEX-${ver}-${LABEL}-Setup.exe" ;;
+              *.msi)        out="PEP-DEX-${ver}-${LABEL}.msi" ;;
+              *.AppImage)   out="PEP-DEX-${ver}-${LABEL}.AppImage" ;;
+              *.deb)        out="PEP-DEX-${ver}-${LABEL}.deb" ;;
+              *.rpm)        out="PEP-DEX-${ver}-${LABEL}.rpm" ;;
+              *.dmg)        out="PEP-DEX-${ver}-${LABEL}.dmg" ;;
+              *.app.tar.gz) out="PEP-DEX-${ver}-${LABEL}.app.tar.gz" ;;
+              *) continue ;;
+            esac
+            cp "$art" "dist/$out"
+          done
+          cd dist
+          if command -v sha256sum >/dev/null; then sha256sum * > "SHA256SUMS-${LABEL}.txt"
+          else shasum -a 256 * > "SHA256SUMS-${LABEL}.txt"; fi
+          cat "SHA256SUMS-${LABEL}.txt"
+
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/PEP-DEX-*
+
+      - name: Upload installers
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: PEP-DEX-${{ matrix.label }}
+          path: dist/
+          if-no-files-found: error
