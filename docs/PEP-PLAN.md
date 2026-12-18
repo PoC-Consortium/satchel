@@ -40,7 +40,7 @@ Satchel:
 9. ~~**Zeitpuffer / Bestätigungen**~~ erledigt 18.12.2026.
    - **Sicherheitsfund:** Pepecoin/Dogecoin haben BIP113 nie aktiviert (Pepecoin Core `validation.cpp`: `nLockTimeCutoff = block.GetBlockTime()`), Blockzeit darf bis 2 h in der Zukunft liegen. Eine zeitgesperrte Rückerstattung kann daher mit Miner-Hilfe bis zu 2 h vor Fristende bestätigt werden. Ohne Anpassung könnte ein Betrüger die Einlösung des Partners kurz vor Fristende ausstechen.
    - Lösung: `ChainParams::locktime_skew_secs` (coins.toml, PEP/DOGE 7200). `action_margins_for(chain)` verbreitert alle Fristabstände (Einzahlen, Geheimnis aufdecken, Einlösen A) um den Skew der betroffenen Chain; `validate_offer_offsets_skewed` verlangt T2 ≥ 3 h + Skew(B) und T1 − T2 ≥ 4 h + max(0, Skew(A) − Skew(B)). Satchels Voreinstellung „kurz“ (12 h / 6 h) passt weiter für alle PEP/DOGE-Paare.
-   - `ChainParams::default_confirmations` (coins.toml): PEP 60, DOGE 40 (statt generisch 10 bei 1-Minuten-Blöcken). **Von David zu bestätigen.**
+   - `ChainParams::default_confirmations` (coins.toml): PEP 20, DOGE 20 (statt generisch 10 bei 1-Minuten-Blöcken; David 18.12.2026, Merge-Mining).
    - Tests: `locktime_skew_widens_offer_rules_and_conf_default_overrides`, coins.toml-Test erweitert (199 Engine-Tests grün).
 10. ~~**End-to-End**~~ erledigt 18.12.2026. `tools/pep-regtest/e2e_swap.py`: kompletter Swap PEP↔LTC durch `pactd` (Corkboard, Autopilot, PEP ohne Node über ElectrumX) und automatische Rückerstattung – 15/15, auch in CI (`pep.yml`, Job „PEP <-> LTC Swap durch pactd“).
 4. **Malleability** – geprüft 18.12.2026: Eine veränderte Funding-TxID wirkt auf die Engine wie ein RBF-Ersatz; `maybe_resync_funding_v1` übernimmt das Schließfach über Adresse+Betrag neu und unterschreibt die Rückerstattung neu (Upstream-Szenario `FundingRbfPointerResync`). Ausgaben/Einlösungen werden über Outpoint/Script verfolgt (`classify_leg`, `find_spender`), nicht über TxIDs. Kein eigener Malleability-Angriffstest – Punkt für die externe Prüfung.
@@ -61,7 +61,7 @@ Stand 18.12.2026: Alle Rust-Lockfiles und die UI ohne bekannte Schwachstellen (`
 - Noch offen (nur Warnungen, keine Schwachstellen): heapless 0.8 (unsound), chrono/unic/zvariant (unmaintained), glib 0.18 (unsound, über Tauri).
 
 ## Offen (Entscheidungen von David)
-- Bestätigungs-Voreinstellung PEP 60 / DOGE 40 bestätigen oder ändern.
+- ~~Bestätigungs-Voreinstellung~~ erledigt: PEP 20 / DOGE 20.
 - Endgültiger Programmname (Repo heißt pep-dex).
 - Zeitpunkt der Electrum-Server.
 - Wer die rechtliche Prüfung macht.

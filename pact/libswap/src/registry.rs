@@ -327,13 +327,24 @@ mod tests {
         }
         assert_eq!(
             pep.params(Network::Mainnet).unwrap().default_confirmations,
-            60
+            20
         );
         assert_eq!(
             doge.params(Network::Mainnet).unwrap().default_confirmations,
-            40
+            20
         );
         assert_eq!(ltc.params(Network::Mainnet).unwrap().locktime_skew_secs, 0);
+        // Merge-mined chains: real Electrum servers send AuxPoW headers.
+        for d in [pep, doge] {
+            for net in [Network::Mainnet, Network::Testnet, Network::Regtest] {
+                assert_eq!(
+                    d.params(net).unwrap().header_format,
+                    crate::params::HeaderFormat::AuxPow,
+                    "{} {net:?}",
+                    d.id
+                );
+            }
+        }
         assert_eq!(pep.bip32_coin_type, 3434);
         assert_eq!(doge.bip32_coin_type, 3);
         let pep_main = pep.params(Network::Mainnet).unwrap();
