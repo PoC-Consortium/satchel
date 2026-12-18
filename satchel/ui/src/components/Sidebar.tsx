@@ -37,7 +37,7 @@ import { useDialogs } from "../ui/dialogs";
 import Identicon from "./Identicon";
 import { shortId } from "../identity";
 import { C } from "../theme";
-import logoUrl from "../assets/satchel-logo.svg";
+import logoUrl from "../assets/app-logo.png";
 
 // Primary nav (UI_REQUIREMENTS): two venue groups — PUBLIC (the noticeboard +
 // posting to it) and PRIVATE (bilateral off-market slips) — then Swaps (the
