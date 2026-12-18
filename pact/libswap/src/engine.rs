@@ -1148,12 +1148,13 @@ impl Engine {
                 // The nodeless wallet is the BIP-86 branch of the same
                 // mnemonic (docs/design/NODELESS_WALLET.md D1) — the descriptor
                 // kind is now explicit at open (wallet-btcx).
-                let handle = self.wallet_manager.open(
-                    coin_id,
-                    params,
-                    seed.wallet(),
-                    crate::keys::DescriptorKind::Bip86,
-                )?;
+                // pep-dex: chains without Taproot/SegWit (Pepecoin, Dogecoin)
+                // get a BIP-44 P2PKH wallet; every upstream coin (all
+                // Taproot-capable) keeps BIP-86 unchanged.
+                let kind = wallet_kind_for(coin_id)?;
+                let handle = self
+                    .wallet_manager
+                    .open(coin_id, params, seed.wallet(), kind)?;
                 let worker = self
                     .wallet_manager
                     .ensure_worker(coin_id, params, home, &handle)?;
@@ -12745,6 +12746,23 @@ fn settlement_spend_is_ours(
     }
     let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
     extract_preimage(&witness, hash_h).is_some()
+}
+
+/// The nodeless wallet's descriptor family for a coin (pep-dex): BIP-86 for
+/// Taproot coins (upstream behaviour for BTC/LTC/BTCX), BIP-84 for SegWit
+/// without Taproot, BIP-44 P2PKH for chains with neither (Pepecoin, Dogecoin).
+fn wallet_kind_for(coin_id: &str) -> Result<crate::keys::DescriptorKind> {
+    use crate::keys::DescriptorKind;
+    let caps = registry::get(coin_id)
+        .with_context(|| format!("unknown coin {coin_id:?}"))?
+        .capabilities;
+    Ok(if caps.taproot {
+        DescriptorKind::Bip86
+    } else if caps.segwit_v0 {
+        DescriptorKind::Bip84
+    } else {
+        DescriptorKind::Bip44
+    })
 }
 
 /// Does this input reveal `script` as its last spend item — the witness

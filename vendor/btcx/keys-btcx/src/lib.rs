@@ -32,6 +32,9 @@ pub enum DescriptorKind {
     /// BIP-86 `tr(...)` — taproot key-spend. Existing live Satchel wallets
     /// and taproot swaps.
     Bip86,
+    /// pep-dex: BIP-44 `pkh(...)` — legacy P2PKH, for chains without SegWit
+    /// (Pepecoin, Dogecoin).
+    Bip44,
 }
 
 impl DescriptorKind {
@@ -40,6 +43,7 @@ impl DescriptorKind {
         match self {
             DescriptorKind::Bip84 => 84,
             DescriptorKind::Bip86 => 86,
+            DescriptorKind::Bip44 => 44,
         }
     }
 }
@@ -102,7 +106,8 @@ impl WalletSeed {
 
     /// bdk descriptor pair `(external, internal)` for the wallet:
     /// `wpkh([fingerprint/84'/coin'/0']xprv/{0,1}/*)` for [`DescriptorKind::Bip84`],
-    /// `tr([fingerprint/86'/coin'/0']xprv/{0,1}/*)` for [`DescriptorKind::Bip86`].
+    /// `tr([fingerprint/86'/coin'/0']xprv/{0,1}/*)` for [`DescriptorKind::Bip86`],
+    /// `pkh([fingerprint/44'/coin'/0']xprv/{0,1}/*)` for [`DescriptorKind::Bip44`].
     /// Private descriptors — they carry the account xprv so bdk can sign; they
     /// must never be logged or persisted (bdk stores only the public form).
     pub fn wallet_descriptors(
@@ -122,6 +127,10 @@ impl WalletSeed {
             DescriptorKind::Bip86 => (
                 format!("tr({origin}{account}/0/*)"),
                 format!("tr({origin}{account}/1/*)"),
+            ),
+            DescriptorKind::Bip44 => (
+                format!("pkh({origin}{account}/0/*)"),
+                format!("pkh({origin}{account}/1/*)"),
             ),
         })
     }
@@ -252,5 +261,20 @@ mod tests {
                 .unwrap()
                 .private_key
         );
+    }
+
+    #[test]
+    fn bip44_descriptors_shape_and_disjoint() {
+        let seed = WalletSeed::from_mnemonic(TEST_MNEMONIC, "").unwrap();
+        let (ext, int) = seed
+            .wallet_descriptors(DescriptorKind::Bip44, 3434)
+            .unwrap();
+        assert!(ext.starts_with("pkh(["));
+        assert!(ext.contains("/44'/3434'/0']"));
+        assert!(ext.ends_with("/0/*)") && int.ends_with("/1/*)"));
+        let (ext84, _) = seed
+            .wallet_descriptors(DescriptorKind::Bip84, 3434)
+            .unwrap();
+        assert_ne!(ext, ext84);
     }
 }
