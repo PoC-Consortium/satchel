@@ -68,3 +68,38 @@ jobs:
         env:
           REQUIRE_RUST_CHECK: "1"
         run: sh tools/pep-regtest/run.sh
+
+  pep-e2e:
+    name: PEP <-> LTC Swap durch pactd (ElectrumX, regtest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache Node-Programme
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/pep-regtest/bin
+          key: pep-nodes-${{ runner.os }}-${{ hashFiles('tools/pep-regtest/fetch-nodes.sh') }}
+      - name: Build- und Laufzeit-Abhängigkeiten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libtool autotools-dev automake pkg-config \
+            bsdmainutils libssl-dev libevent-dev libboost-system-dev libboost-filesystem-dev \
+            libboost-chrono-dev libboost-program-options-dev libboost-thread-dev libdb++-dev \
+            libleveldb-dev
+      - name: Node-Programme besorgen
+        run: bash tools/pep-regtest/fetch-nodes.sh
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - name: pactd, pact-cli und Corkboard bauen
+        run: |
+          cargo build --locked --manifest-path pact/Cargo.toml -p pactd -p pact-cli
+          cargo build --locked --manifest-path corkboard/Cargo.toml
+      - name: Python-Pakete (ElectrumX, Signier-Helfer)
+        run: sudo python3 -m pip install --break-system-packages coincurve==21.0.0 base58==2.1.1 e-x==2.0.1 plyvel
+      - name: End-to-End-Swap
+        run: |
+          python3 -I tools/pep-regtest/e2e_swap.py \
+            --pepecoind tools/pep-regtest/bin/pepecoind \
+            --litecoind tools/pep-regtest/bin/litecoind \
+            --pactd pact/target/debug/pactd --pact-cli pact/target/debug/pact-cli \
+            --corkboard corkboard/target/debug/corkboard

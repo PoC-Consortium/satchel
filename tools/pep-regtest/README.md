@@ -21,3 +21,20 @@ Datenordner standardmäßig `/tmp/pep-regtest` (änderbar mit `DATADIR`). Er wir
 - Litecoin-regtest: MWEB wird mit `-vbparams=mweb:4000000000:4000000001` ausgeschaltet, sonst scheitert `generatetoaddress` ohne Wallet.
 - Die Zeit wird mit `setmocktime` vorgespult, um Fristen ablaufen zu lassen.
 - Nicht abgedeckt: echte Netzwerke, Dogecoin, Bitcoin, LTC-Rückerstattung, Malleability-Angriff, RBF.
+
+## End-to-End-Swap durch das Programm (Paket 10)
+`e2e_swap.py` spielt komplette Swaps durch das echte Programm (`pactd`): Pepecoin-regtest mit **ElectrumX** (`electrumx_pep.py`, Alice ohne eigenen Node über die eingebaute BIP-44-Wallet), Litecoin-regtest mit Node-Wallet, Corkboard als Schwarzes Brett, zwei `pactd` mit Autopilot.
+
+- Szenario 1: Angebot 100 PEP gegen 0,5 LTC → Annahme → beide zahlen automatisch ein → beide lösen ein. Geprüft: beide „completed“, PEP-Schließfach P2SH, Salden auf beiden Seiten, P2PKH-Adressen, Gebührenvorschau.
+- Szenario 2: Gegenseite zahlt nicht → nach Fristablauf automatische Rückerstattung der PEP.
+
+Ergebnis 18.12.2026: 15/15.
+
+Voraussetzungen: pepecoind (ohne Wallet reicht), **litecoind mit Wallet**, `cargo build -p pactd -p pact-cli` (in `pact/`) und `cargo build` (in `corkboard/`), Python-Pakete `coincurve base58 e-x plyvel` (plus `libleveldb-dev`).
+
+```
+python3 -I e2e_swap.py --pepecoind bin/pepecoind --litecoind bin/litecoind \
+  --pactd ../../pact/target/debug/pactd --pact-cli ../../pact/target/debug/pact-cli \
+  --corkboard ../../corkboard/target/debug/corkboard
+```
+Als root zusätzlich `ALLOW_ROOT=1` (verlangt ElectrumX). Auf GitHub: Job „PEP <-> LTC Swap durch pactd“ in `pep.yml`.
