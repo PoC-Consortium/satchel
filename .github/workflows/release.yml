@@ -1,4 +1,5 @@
-# Satchel release pipeline.
+# Satchel release pipeline (pep-dex: assets named PEP-DEX-..., releases on Avivv7/pep-dex).
+# Only runs on a pushed version tag — pep-dex releases are the operator's decision.
 #
 # On a version tag (`vX.Y.Z`), builds the Satchel installer for Windows, Linux
 # and macOS (Intel + Apple Silicon) with the pactd swap engine + pact-cli
@@ -51,7 +52,7 @@ jobs:
             prerelease=false
             case "$tag" in *-*) prerelease=true ;; esac
             rid="$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
-                     -f tag_name="$tag" -f name="Satchel $tag" \
+                     -f tag_name="$tag" -f name="PEP-DEX $tag" \
                      -F draft=true -F prerelease=$prerelease --jq '.id')"
             echo "created draft release $rid for $tag"
           else
@@ -183,13 +184,13 @@ jobs:
             sig=""; name="$orig"
             case "$name" in *.sig) sig=".sig"; name="${name%.sig}";; esac
             case "$name" in
-              *-setup.exe)  clean="Satchel-${ver}-${LABEL}-Setup.exe" ;;
-              *.msi)        clean="Satchel-${ver}-${LABEL}.msi" ;;
-              *.AppImage)   clean="Satchel-${ver}-${LABEL}.AppImage" ;;
-              *.deb)        clean="Satchel-${ver}-${LABEL}.deb" ;;
-              *.rpm)        clean="Satchel-${ver}-${LABEL}.rpm" ;;
-              *.dmg)        clean="Satchel-${ver}-${LABEL}.dmg" ;;
-              *.app.tar.gz) clean="Satchel-${ver}-${LABEL}.app.tar.gz" ;;
+              *-setup.exe)  clean="PEP-DEX-${ver}-${LABEL}-Setup.exe" ;;
+              *.msi)        clean="PEP-DEX-${ver}-${LABEL}.msi" ;;
+              *.AppImage)   clean="PEP-DEX-${ver}-${LABEL}.AppImage" ;;
+              *.deb)        clean="PEP-DEX-${ver}-${LABEL}.deb" ;;
+              *.rpm)        clean="PEP-DEX-${ver}-${LABEL}.rpm" ;;
+              *.dmg)        clean="PEP-DEX-${ver}-${LABEL}.dmg" ;;
+              *.app.tar.gz) clean="PEP-DEX-${ver}-${LABEL}.app.tar.gz" ;;
               *) echo "::warning::no rename rule for $orig — left as-is"; continue ;;
             esac
             clean="${clean}${sig}"

@@ -6,8 +6,8 @@
 // scannable — fees belong on the decision screen). The only difference is which
 // RPC actually takes the offer (boardtake vs takeoffer).
 
-import { useCallback, type ReactNode } from "react";
-import { Box, Divider, Typography } from "@mui/material";
+import { useCallback, useState, type ReactNode } from "react";
+import { Box, Button, Typography } from "@mui/material";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import { useConfirm } from "../ui/ConfirmProvider";
 import { useApp } from "../AppContext";
@@ -91,16 +91,6 @@ export function useTakeConfirm(): ConfirmTake {
         confirmDisabled: funds ? !funds.ok : false,
         body: (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-            {/* Who you'd trade with. */}
-            {ctx?.from && (
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 0.5 }}>
-                  {t("takeConfirm.counterparty")}
-                </Typography>
-                <CounterpartyTag id={ctx.from} interactive={false} />
-              </Box>
-            )}
-
             {/* You blocked this counterparty — a personal reminder, not a gate. */}
             {blocked && (
               <Box
@@ -125,35 +115,50 @@ export function useTakeConfirm(): ConfirmTake {
               </Box>
             )}
 
+            {/* pep-dex: the decision in plain words — what you give, what you
+                get, how long it takes and what happens if it fails. */}
             <Box
               sx={{
                 display: "grid",
                 gridTemplateColumns: "auto 1fr",
-                rowGap: 0.6,
+                rowGap: 0.75,
                 columnGap: 1.5,
                 border: `1px solid ${C.line}`,
                 borderRadius: 1.5,
-                p: 1.25,
+                p: 1.5,
                 alignItems: "center",
               }}
             >
               {row(t("takeConfirm.youGive"), withCash(youGive))}
               {row(t("takeConfirm.youReceive"), withCash(youGet), "primary.main")}
-              <Box sx={{ gridColumn: "1 / -1", my: 0.25 }}>
-                <Divider />
-              </Box>
-              {row(
-                t("takeConfirm.safetyRefund"),
-                <>
-                  {hours(b.t2_secs)}h / {hours(b.t1_secs)}h
-                </>,
-              )}
-              {posted && row(t("takeConfirm.offerAge"), <span style={{ color: C.dim }}>{posted}</span>)}
             </Box>
-
-            <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
-              {t("takeConfirm.makerFundsFirst", { sym: symOf(b.give_asset) })}
+            <Typography sx={{ fontSize: 13.5 }}>{t("simple.duration")}</Typography>
+            <Typography sx={{ fontSize: 13.5 }}>
+              {t("simple.safety", { sym: symOf(b.get_asset), h: hours(b.t2_secs) })}
             </Typography>
+
+            <TakeDetails>
+              {ctx?.from && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                  <Typography sx={{ fontSize: 12, color: "text.secondary", mr: 0.5 }}>
+                    {t("takeConfirm.counterparty")}
+                  </Typography>
+                  <CounterpartyTag id={ctx.from} interactive={false} />
+                </Box>
+              )}
+              <Box sx={{ display: "grid", gridTemplateColumns: "auto 1fr", rowGap: 0.6, columnGap: 1.5, alignItems: "center" }}>
+                {row(
+                  t("takeConfirm.safetyRefund"),
+                  <>
+                    {hours(b.t2_secs)}h / {hours(b.t1_secs)}h
+                  </>,
+                )}
+                {posted && row(t("takeConfirm.offerAge"), <span style={{ color: C.dim }}>{posted}</span>)}
+              </Box>
+              <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
+                {t("takeConfirm.makerFundsFirst", { sym: symOf(b.give_asset) })}
+              </Typography>
+            </TakeDetails>
 
             {/* Network-cost summary — taker-perspective legs (you fund the coin
                 you give, redeem the coin you get). Corkboard charges nothing. */}
@@ -164,5 +169,19 @@ export function useTakeConfirm(): ConfirmTake {
       });
     },
     [confirm, symOf, denom, fxOn, rateOf, t, get],
+  );
+}
+
+/** pep-dex: the technical part of the take summary, folded by default. */
+function TakeDetails({ children }: { children: ReactNode }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <Box>
+      <Button size="small" variant="text" color="inherit" onClick={() => setOpen((v) => !v)} sx={{ px: 0, color: "text.secondary" }}>
+        {open ? t("fees.hideDetails") : t("simple.aboutOffer")}
+      </Button>
+      {open && <Box sx={{ display: "flex", flexDirection: "column", gap: 1, mt: 0.5 }}>{children}</Box>}
+    </Box>
   );
 }

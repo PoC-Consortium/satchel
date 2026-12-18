@@ -25,7 +25,7 @@ const MONO = '"Consolas", "SFMono-Regular", "Menlo", monospace';
 // the dark scheme stays visually continuous) plus a calm matching light scheme.
 const dark = {
   background: { default: "#14171a", paper: "#1c2126" },
-  primary: { main: "#d9a743", contrastText: "#14171a" },
+  primary: { main: "#3fae66", contrastText: "#0f1a13" },
   success: { main: "#5fb878" },
   error: { main: "#d9534f" },
   warning: { main: "#d9a743" },
@@ -39,7 +39,7 @@ const dark = {
 
 const light = {
   background: { default: "#f4f6f8", paper: "#ffffff" },
-  primary: { main: "#b9842a", contrastText: "#ffffff" },
+  primary: { main: "#269B4D", contrastText: "#ffffff" },
   success: { main: "#3f9c5b" },
   error: { main: "#c4423d" },
   warning: { main: "#b9842a" },
@@ -94,7 +94,7 @@ export const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: { background: C.bg },
-        "::selection": { background: "rgba(217,167,67,0.28)" },
+        "::selection": { background: "rgba(38,155,77,0.28)" },
       },
     },
     MuiAppBar: {

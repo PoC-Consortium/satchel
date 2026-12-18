@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const fi: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,11 +21,11 @@ export const fi: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Itsehallinta — sinun avaimesi, sinun vastuusi",
-    body: "Satchel suorittaa ei-säilyttäviä atomic swapeja: vain sinä hallitset avaimiasi, ja kauppiaan seed pitää hallussaan kuumia siirtoavaimia swapin ollessa käynnissä. Swap-protokollat (v1 HTLC ja v2 Taproot/MuSig2) on katselmoitu ja ovat käytössä mainnetissä. MIT-lisensoitu ja tarjottu sellaisenaan ilman takuuta — varmuuskopioi palautuslauseesi ja käytä omalla vastuullasi.",
+    body: "PEP-DEX suorittaa ei-säilyttäviä atomic swapeja: vain sinä hallitset avaimiasi, ja kauppiaan seed pitää hallussaan kuumia siirtoavaimia swapin ollessa käynnissä. Swap-protokollat (v1 HTLC ja v2 Taproot/MuSig2) on katselmoitu ja ovat käytössä mainnetissä. MIT-lisensoitu ja tarjottu sellaisenaan ilman takuuta — varmuuskopioi palautuslauseesi ja käytä omalla vastuullasi.",
   },
   nav: {
     public: "Julkinen",
-    corkboard: "Corkboard",
+    corkboard: "Tori",
     postOffer: "Julkaise tarjous",
     private: "Yksityinen",
     privateCreate: "Luo lipuke",
@@ -39,9 +39,16 @@ export const fi: Bundle = {
     coins: "Kolikot",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Haluat yhteensä ({sym})",
+    totalBuy: "Maksat yhteensä ({sym})",
+    unitMode: "Syötä mieluummin hinta per kolikko",
+    totalMode: "Syötä mieluummin kokonaissumma",
+    advanced: "Lisäasetukset",
+    advancedHide: "Piilota lisäasetukset",
     title: "Julkaise tarjous",
     intro:
-      "Julkaise allekirjoitettu tarjous Corkboardille. Mitään ei lukita — se on vain ilmoitus; vedä pois milloin tahansa, ja swap alkaa vasta kun joku ottaa sen ja molemmat osapuolet rahoittavat sen.",
+      "Julkaise allekirjoitettu tarjous Torille. Mitään ei lukita — se on vain ilmoitus; vedä pois milloin tahansa, ja swap alkaa vasta kun joku ottaa sen ja molemmat osapuolet rahoittavat sen.",
     give: "Annat",
     want: "Saat",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,12 +94,12 @@ export const fi: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Kuinka kauan tarjous pysyy listattuna. Kun olet linjoilla, se pidetään automaattisesti tuoreena; tämän jälkeen se vanhenee. Sovelluksen sulkeminen vetää sen pois.",
-    note: "Kiinteäkokoinen tarjous — mitään ei lukita ennen kuin joku ottaa sen. Määrät ovat ketjussa; maksat verkkomaksut päälle ja Corkboard ei veloita mitään. Timelock on automaattinen palautusikkuna, jos swap jumiutuu.",
+    note: "Kiinteäkokoinen tarjous — mitään ei lukita ennen kuin joku ottaa sen. Määrät ovat ketjussa; maksat verkkomaksut päälle ja Tori ei veloita mitään. Timelock on automaattinen palautusikkuna, jos swap jumiutuu.",
     post: "Julkaise tarjous",
     makeSlip: "Luo lipuke",
     slipTitle: "Yksityinen tarjouslipukkeesi",
     slipExplainer:
-      "Lähetä tämä ystävällesi. He liittävät sen Satcheliin ottaakseen sen. Mitään ei lukita; se vanhenee {ttl} kuluttua.",
+      "Lähetä tämä ystävällesi. He liittävät sen PEP-DEXiin ottaakseen sen. Mitään ei lukita; se vanhenee {ttl} kuluttua.",
     copy: "Kopioi",
     copied: "Kopioitu",
     makeAnother: "Tee toinen",
@@ -179,9 +186,9 @@ export const fi: Bundle = {
     intro:
       "Kauppias on yksi kaupankäynti-identiteetti — sen oma seed ja swap-historia. Kaupankäynti eri kauppiaalla pitää kontekstit linkittämättöminä (kertakäyttöinen identiteetti). Pääkolikkosi ovat omassa lompakossasi, eivät täällä.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Tervetuloa Satcheliin",
+    welcomeTitle: "Tervetuloa PEP-DEXiin",
     welcomeIntro:
-      "Satchel käy kauppaa ”kauppiaan” kautta — yksi kaupankäynti-identiteetti omalla seedillään. Sinulla ei ole vielä yhtään: luo uusi tai tuo olemassa oleva palautuslause aloittaaksesi.",
+      "PEP-DEX käy kauppaa ”kauppiaan” kautta — yksi kaupankäynti-identiteetti omalla seedillään. Sinulla ei ole vielä yhtään: luo uusi tai tuo olemassa oleva palautuslause aloittaaksesi.",
     importMerchant: "Tuo kauppias",
     none: "Ei vielä kauppiaita.",
     switch: "vaihda",
@@ -215,7 +222,7 @@ export const fi: Bundle = {
     recoveryLabel: "Palautuslause",
     encrypt: "Salaa",
     encryptDesc:
-      "Salasana suojaa seedin levossa. Syötät sen kerran istuntoa kohden — Satchel ei koskaan tallenna sitä. Huom: valvomaton automaattinen palautus pysähtyy uudelleenkäynnistyksen jälkeen, kunnes syötät sen uudelleen.",
+      "Salasana suojaa seedin levossa. Syötät sen kerran istuntoa kohden — PEP-DEX ei koskaan tallenna sitä. Huom: valvomaton automaattinen palautus pysähtyy uudelleenkäynnistyksen jälkeen, kunnes syötät sen uudelleen.",
     noPassphrase: "Ei salasanaa (suositeltava)",
     noPassphraseDesc:
       "Automaattinen palautus toimii uudelleenkäynnistysten läpi ilman, että mitään tarvitsee syöttää — tämä on vain kuuma siirto-seed. Hinta: tiedosto-/isäntäkoneen käyttö paljastaa tämän kauppiaan siirtoavaimet + identiteetin.",
@@ -223,7 +230,7 @@ export const fi: Bundle = {
     passphrasePlaceholder: "valitse salasana",
     revealTitle: "Kirjoita palautuslauseesi muistiin",
     revealBody:
-      "Kuka tahansa, jolla on nämä sanat, hallitsee tämän kauppiaan kuumia avaimia. Satchel ei säilytä kopiota — tallenna se offline-tilassa. Vahvistat seuraavaksi muutaman sanan.",
+      "Kuka tahansa, jolla on nämä sanat, hallitsee tämän kauppiaan kuumia avaimia. PEP-DEX ei säilytä kopiota — tallenna se offline-tilassa. Vahvistat seuraavaksi muutaman sanan.",
     ackLabel: "Olen kirjoittanut palautuslauseeni muistiin.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Määritä {label}",
@@ -304,10 +311,10 @@ export const fi: Bundle = {
   status: {
     notConnectedTitle: "Ei yhteyttä moottoriin",
     disconnectedBody:
-      "Satchel ei tavoita moottoria. Se voi olla vielä käynnistymässä, tai aktiivisen kauppiaan solmuyhteydet voivat olla alhaalla. Yritä uudelleen tai vaihda kauppiasta yläreunan valitsimesta.",
-    openInSatchel: "Avaa tämä Satchelissa",
+      "PEP-DEX ei tavoita moottoria. Se voi olla vielä käynnistymässä, tai aktiivisen kauppiaan solmuyhteydet voivat olla alhaalla. Yritä uudelleen tai vaihda kauppiasta yläreunan valitsimesta.",
+    openInSatchel: "Avaa tämä PEP-DEXissä",
     noTauriBody:
-      "Tämä on Satchelin käyttöliittymä — se tarvitsee Tauri-sillan tavoittaakseen moottorin. Käynnistä työpöytäsovellus (cargo tauri dev) selaimen sijaan.",
+      "Tämä on PEP-DEXin käyttöliittymä — se tarvitsee Tauri-sillan tavoittaakseen moottorin. Käynnistä työpöytäsovellus (cargo tauri dev) selaimen sijaan.",
   },
   settings: {
     title: "Asetukset",
@@ -322,11 +329,11 @@ export const fi: Bundle = {
     themeDark: "Tumma",
     themeLight: "Vaalea",
     themeSystem: "Järjestelmä",
-    themeHint: "Valitse, miltä Satchel näyttää. Järjestelmä seuraa käyttöjärjestelmäsi asetusta.",
+    themeHint: "Valitse, miltä PEP-DEX näyttää. Järjestelmä seuraa käyttöjärjestelmäsi asetusta.",
     language: "Kieli",
     languageHint: "Lisää kieliä saapuu, kun käännöksiä lahjoitetaan.",
     network: "Verkko",
-    boards: "Corkboardit",
+    boards: "Torit",
     boardsDesc:
       "Valinnaiset itse isännöidyt HTTP-taulut. Lisää mitä tahansa, joihin luotat; jätä tyhjäksi luottaaksesi Nostriin.",
     boardsNone: "Ei määritettyjä",
@@ -371,11 +378,11 @@ export const fi: Bundle = {
       "Tämän asennuksen tunnus. Jos ajat samaa seediä useammalla kuin yhdellä koneella, kukin ohjaa omia swapejaan — muut näkyvät vain luku -tilassa nimellä \"Toinen kone\" swap-dockissa, ja voit ottaa ne haltuun täällä, jos jokin pysähtyy. Monikoneen käyttö on vikasietoisuutta ja palautumista varten, ei kahdelta koneelta yhtä aikaa tapahtuvaa kaupankäyntiä varten (ne jakavat yhden saldon).",
     trustModel: "Missä avaimesi sijaitsevat",
     trustModelBody:
-      "Salaisuudet sijaitsevat moottorissa, ei koskaan Satchelissa. Kauppiaan seed sijaitsee moottorin datakansiossa (salattuna tai selkokielisenä — sinun valintasi); Satchel ei tallenna seediä tai salasanaa. Seed on suunnittelultaan kuuma (vain siirtoavaimet) — pyyhkäise huomattavat tuotot omaan kylmälompakkoosi.",
+      "Salaisuudet sijaitsevat moottorissa, ei koskaan PEP-DEXissä. Kauppiaan seed sijaitsee moottorin datakansiossa (salattuna tai selkokielisenä — sinun valintasi); PEP-DEX ei tallenna seediä tai salasanaa. Seed on suunnittelultaan kuuma (vain siirtoavaimet) — pyyhkäise huomattavat tuotot omaan kylmälompakkoosi.",
   },
   coins: {
     intro:
-      "Yhdistä jokainen kolikko omaan solmuusi. Ensimmäinen URL on solmusi oma lompakko — se rahoittaa swap-osasi ja vastaanottaa tuotot. Ennen kuin mitään tallennetaan, Satchel tarkistaa solmun genesis-lohkon, jotta varoja ei voida koskaan lähettää väärään ketjuun. Yhteydet jaetaan kaikkien kauppiaidesi kesken.",
+      "Kolikkosi yhdistyvät automaattisesti yhteisön julkisten palvelimien kautta — mitään ei tarvitse asettaa. Jokainen palvelin tarkistetaan ensin, joten kolikot eivät koskaan päädy väärään verkkoon. Täällä voit vaihtaa palvelinta tai käyttää omaa solmua.",
     networkBadge: "Määritetään {network}-verkolle",
     needMerchant:
       "Yhdistä ensin kauppias — kolikoiden määritys vaatii moottorin käynnissä. Käytä kauppiasvalitsinta oikeassa yläkulmassa.",
@@ -403,7 +410,7 @@ export const fi: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Yhdistä {coin}",
     setupIntro:
-      "Osoita Satchel omaan {sym}-solmuusi. Mitään ei tallenneta ennen kuin solmu läpäisee genesis-lohkon tarkistuksen — varasi koskettavat vain oikeaa {sym}-ketjua.",
+      "Osoita PEP-DEX omaan {sym}-solmuusi. Mitään ei tallenneta ennen kuin solmu läpäisee genesis-lohkon tarkistuksen — varasi koskettavat vain oikeaa {sym}-ketjua.",
     confirmationsLabel: "Vahvistuksia ennen lopullisuutta",
     confirmationsHint:
       "Kuinka syvällä rahoituksen tai lunastuksen tässä ketjussa on oltava ennen kuin swap toimii sen perusteella — reorg-turvamarginaali. Sallittu väli {min}–{max}; jätä tyhjäksi suositellulle oletukselle ({default}), joka on myös enimmäismäärä.",
@@ -448,7 +455,7 @@ export const fi: Bundle = {
     connRpcLocal: "RPC (paikallinen)",
     connRpcRemote: "RPC (etä)",
     connElectrumLocal: "Electrum (paikallinen)",
-    connElectrumRemote: "Electrum (etä)",
+    connElectrumRemote: "Yhteisön palvelimet",
     connRpcTip:
       "Tämä kolikko keskustelee Bitcoin-Core-tyylisen solmun kanssa RPC:n yli; solmun lompakko rahoittaa swapit.",
     connElectrumTip:
@@ -472,13 +479,16 @@ export const fi: Bundle = {
     nodeDown: "Solmu alhaalla",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Osoitteen QR-koodi",
+    copyAddress: "Kopioi osoite",
     degraded: "heikentynyt",
     degradedWalletTip: "Lompakon palvelin ei vastaa — saldo voi olla vanhentunut ja lähetykset siirtyvät varapalvelimille.",
     degradedViewsTip: "{down} / {total} Electrum-palvelinta ei tavoitettavissa — varapalvelimet paikkaavat.",
     intro:
-      "Nämä ovat omien solmujesi lompakoita (ne joita moottori käyttää swapien rahoittamiseen ja tuottojen vastaanottamiseen) — sinun avaimesi, sinun koneesi. Satchel ei koskaan pidä hallussaan kolikoitasi.",
+      "Kolikkosi vaihtoa varten. Avaimet ovat vain sinulla — PEP-DEX ei koskaan säilytä kolikoitasi.",
     hotSeedNudge:
-      "Tämä on käyttölompakko kuumalla seedillä, ei holvi — pyyhkäise huomattavat saldot omaan kylmä-/core-lompakkoosi.",
+      "Pidä täällä vain se, mitä haluat vaihtaa. Säästöille käytä omaa lompakkoa.",
     notConnected: "Ei yhdistetty",
     notConnectedBody: "Yhdistä ensin kauppias — lompakkonäkymä vaatii moottorin käynnissä.",
     noCoins: "Ei vielä määritettyjä kolikoita",
@@ -563,17 +573,17 @@ export const fi: Bundle = {
     bumpConfirm: "Korota maksua",
   },
   corkboard: {
-    noBoardTitle: "Ei yhdistettyä Corkboardia",
+    noBoardTitle: "Ei yhdistettyä Toria",
     noBoardBody:
-      "Corkboard on jaettu ilmoitustaulu, jolle tekijät kiinnittävät tarjouksia. Se ei koskaan sovita kauppoja tai pidä hallussaan kolikoita — osoita Satchel sellaiseen, johon luotat, selataksesi ja julkaistaksesi.",
+      "Tori on jaettu ilmoitustaulu, jolle tekijät kiinnittävät tarjouksia. Se ei koskaan sovita kauppoja tai pidä hallussaan kolikoita — osoita PEP-DEX sellaiseen, johon luotat, selataksesi ja julkaistaksesi.",
     noPairs: "Ei pareja saatavilla",
-    board: "Corkboard",
+    board: "Tori",
     boardSettings: "Määritä Asetuksissa",
     filterAll: "Kaikki",
     filterMine: "Omat",
     allPairs: "Kaikki parit",
     wireMismatchTip:
-      "Tämän tarjouksen julkaisi yhteensopimaton Satchel-versio — toisen teistä on päivitettävä ennen kuin voitte käydä kauppaa.",
+      "Tämän tarjouksen julkaisi yhteensopimaton PEP-DEX-versio — toisen teistä on päivitettävä ennen kuin voitte käydä kauppaa.",
     allPairsTip:
       "Selaa taulun kaikkia pareja, myös kolikoita joita et ole määrittänyt — ne tarjoukset ovat vain katseltavissa, kunnes yhdistät kolikon.",
     noOffers: "Ei tarjouksia, jotka voisit ottaa juuri nyt",
@@ -654,10 +664,10 @@ export const fi: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Swapit",
-    hint: "Koko kirjanpitosi — käynnissä olevat swapit ylhäällä, valmiit kaupat alla. Voit myös toimia aktiivisten swapien suhteen Corkboardilta.",
+    hint: "Koko kirjanpitosi — käynnissä olevat swapit ylhäällä, valmiit kaupat alla. Voit myös toimia aktiivisten swapien suhteen Torilta.",
     activeTitle: "Käynnissä",
     historyTitle: "Historia",
-    none: "Ei vielä swapeja — ota tarjous Corkboardilta.",
+    none: "Ei vielä swapeja — ota tarjous Torilta.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "peruuta",
     dump: "vedosta lokit",
@@ -669,8 +679,8 @@ export const fi: Bundle = {
     cancelTitle: "Peruutetaanko tämä swap?",
     cancelConfirm: "Peruuta swap",
     cancelKeep: "Pidä se",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "peruutettu Satchelissa",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "peruutettu PEP-DEXissä",
     cancelBody:
       "Tämä hylkää swapin ennen kuin olet rahoittanut. Mitään sinun ei ole vielä lukittu, joten et menetä mitään — tarjous ei vain valmistu.",
     foreignGroup: "Toinen kone · {machine}",
@@ -709,6 +719,10 @@ export const fi: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Kulut yhteensä: noin {give} + {get}",
+    details: "Näytä tiedot",
+    hideDetails: "Piilota tiedot",
     title: "Verkkokustannuksen esikatselu",
     estimated: "arvioitu",
     provisionalNote: "Tämä pactd-koontiversio ei vielä paljasta maksuarviointia.",
@@ -746,7 +760,7 @@ export const fi: Bundle = {
     expand: "Laajenna loki",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "ei käynnissä Satchelin sisällä — tämä käyttöliittymä tarvitsee Tauri-sillan",
+    noTauri: "ei käynnissä PEP-DEXin sisällä — tämä käyttöliittymä tarvitsee Tauri-sillan",
     startupError: "käynnistys: {err}",
     notConnected: "ei yhdistetty: {err}",
     connected: "yhdistetty pactd {version}",
@@ -826,6 +840,19 @@ export const fi: Bundle = {
     aborted: "Peruutettu ennen kuin mitään rahaa liikkui.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Vaihe {n}/4",
+    step1: "Kumppani löytyi — vaihtoa valmistellaan",
+    step2: "Kolikkosi lukitaan turvallisesti",
+    step3: "Molemmat puolet lukittu — viimeistellään",
+    step4: "Melkein valmista — kolikkosi ovat tulossa",
+    eta: "noin {min} min jäljellä",
+    calm: "Sinun ei tarvitse tehdä mitään — pidä PEP-DEX vain auki. Jos vaihto ei onnistu, kolikot palautuvat automaattisesti.",
+    offTip: "Jos tietokone sammuu, kolikkosi ovat turvassa. Käynnistä se ja avaa PEP-DEX uudelleen — vaihto jatkuu. Jos sitä ei voida viedä loppuun, saat kolikot takaisin automaattisesti turva-ajan jälkeen.",
+    state: {
+      refunded: "Palautettu",
+      aborted: "Peruttu",
+    },
     awaitingLock: "Odotetaan heidän lukitustaan",
     awaitingOurLock: "Odotetaan sinun lukitustasi",
     awaitingClaim: "Odotetaan heidän lunastustaan",
@@ -841,7 +868,7 @@ export const fi: Bundle = {
     tab: "Ilmoitukset",
     section: "Työpöytäilmoitukset",
     intro:
-      "Swapit kestävät tovin ja etenevät itsekseen — saat käyttöjärjestelmän ilmoituksen, kun jokin niistä saavuttaa virstanpylvään Satchelin ollessa taustalla. Mitään ei laukea, kun katsot ikkunaa.",
+      "Swapit kestävät tovin ja etenevät itsekseen — saat käyttöjärjestelmän ilmoituksen, kun jokin niistä saavuttaa virstanpylvään PEP-DEXin ollessa taustalla. Mitään ei laukea, kun katsot ikkunaa.",
     master: "Ota ilmoitukset käyttöön",
     masterHint: "Pääkytkin — kytkee kaikki alla olevat ilmoitukset päälle tai pois.",
     evStarted: "Swap alkoi",
@@ -856,21 +883,21 @@ export const fi: Bundle = {
     evReorgHint:
       "Ketjun uudelleenjärjestely osui swapiin, jossa olet mukana — tarkistetaan uudelleen.",
     test: "Lähetä testi-ilmoitus",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "Ilmoitukset toimivat.",
-    denied: "Käyttöjärjestelmä estää ilmoitukset — salli Satchel järjestelmän ilmoitusasetuksissa.",
+    denied: "Käyttöjärjestelmä estää ilmoitukset — salli PEP-DEX järjestelmän ilmoitusasetuksissa.",
     testSent:
-      "Luovutettu käyttöjärjestelmälle. Jos ilmoitusta ei näkynyt: kehitysversiot (paketoimattomat) vaimennetaan usein — Windows näyttää ilmoitukset luotettavasti vain asennetuille sovelluksille. Asennettu Satchel ilmoittaa normaalisti; tarkista myös Älä häiritse -tila / ilmoitusasetukset.",
+      "Luovutettu käyttöjärjestelmälle. Jos ilmoitusta ei näkynyt: kehitysversiot (paketoimattomat) vaimennetaan usein — Windows näyttää ilmoitukset luotettavasti vain asennetuille sovelluksille. Asennettu PEP-DEX ilmoittaa normaalisti; tarkista myös Älä häiritse -tila / ilmoitusasetukset.",
     titleStarted: "Swap alkoi",
     titleLocks: "Swap-päivitys",
     titleCompleted: "Swap valmis",
     titleFailed: "Swap ei valmistunut",
     titleReorg: "Reorg-varoitus",
     reorgBody: "{coin}: ketjun uudelleenjärjestely havaittu — vahvistuksia tarkistetaan uudelleen.",
-    trayNone: "Satchel — ei swapeja käynnissä",
-    trayOne: "Satchel — 1 swap käynnissä",
-    trayMany: "Satchel — {count} swapia käynnissä",
-    trayOpen: "Avaa Satchel",
+    trayNone: "PEP-DEX — ei swapeja käynnissä",
+    trayOne: "PEP-DEX — 1 swap käynnissä",
+    trayMany: "PEP-DEX — {count} swapia käynnissä",
+    trayOpen: "Avaa PEP-DEX",
     trayQuit: "Lopeta",
   },
   exit: {
@@ -882,7 +909,7 @@ export const fi: Bundle = {
     liveBodyMany:
       "{count} swapia on kesken. Niitä hallitsevat ketjun timelockit — moottorin on pysyttävä käynnissä lunastaakseen tai palauttaakseen ennen määräaikaa.",
     keepRunningExplain:
-      "Ikkunan sulkeminen pitää moottorin käynnissä taustalla, joten se viimeistelee swapin ilman käyttöliittymää. Voit avata Satchelin uudelleen milloin tahansa tarkistaaksesi sen.",
+      "Ikkunan sulkeminen pitää moottorin käynnissä taustalla, joten se viimeistelee swapin ilman käyttöliittymää. Voit avata PEP-DEXin uudelleen milloin tahansa tarkistaaksesi sen.",
     forceQuitWarn: "Pakkolopetus nyt pysäyttää moottorin ja voi menettää varoja.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Pakkolopettaaksesi silti, kirjoita {word} alle.",
@@ -893,29 +920,38 @@ export const fi: Bundle = {
     forceQuit: "Pakkolopeta",
     offersTitle: "Sinulla on julkaistuja tarjouksia",
     offersBodyOne:
-      "1 tarjouksesi on yhä Corkboardilla. Tarjoukset eivät lukitse mitään, mutta sen esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa sen, kun Satchel on suljettu — moottori palvelee oton.",
+      "1 tarjouksesi on yhä Torilla. Tarjoukset eivät lukitse mitään, mutta sen esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa sen, kun PEP-DEX on suljettu — moottori palvelee oton.",
     offersBodyMany:
-      "{count} tarjoustasi on yhä Corkboardilla. Tarjoukset eivät lukitse mitään, mutta niiden esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa ne, kun Satchel on suljettu — moottori palvelee otot.",
+      "{count} tarjoustasi on yhä Torilla. Tarjoukset eivät lukitse mitään, mutta niiden esillä jättäminen tarkoittaa, että vastapuolet voivat silti ottaa ne, kun PEP-DEX on suljettu — moottori palvelee otot.",
     withdrawExit: "Vedä kaikki pois ja poistu",
     handoffFailed:
-      "Moottoria ei voitu jättää käyntiin taustalle: {err}. Satchel pysyy auki ja moottori valvoo swappejasi edelleen — korjaa ongelma ja yritä uudelleen.",
+      "Moottoria ei voitu jättää käyntiin taustalle: {err}. PEP-DEX pysyy auki ja moottori valvoo swappejasi edelleen — korjaa ongelma ja yritä uudelleen.",
   },
   unlock: {
     title: "Avaa kauppias",
     body:
-      "Tämän kauppiaan seed on salattu. Syötä sen salasana avataksesi sen tälle istunnolle — Satchel pitää sen vain muistissa ja unohtaa sen poistuttaessa.",
+      "Tämän kauppiaan seed on salattu. Syötä sen salasana avataksesi sen tälle istunnolle — PEP-DEX pitää sen vain muistissa ja unohtaa sen poistuttaessa.",
     switchMerchant: "Vaihda kauppias",
     unlock: "Avaa",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "Oma kurssi ({sym})",
     cashrateTip:
-      "Mitä 1 {sym} on omassa rahassasi — EUR, USD, RMB, missä ikinä ajatteletkin. Jokainen ~Cash-luku johdetaan kursseistasi, jotka muistetaan kolikkokohtaisesti. Vain näyttöä varten — Satchel ei koskaan hae hintoja.",
+      "Mitä 1 {sym} on omassa rahassasi — EUR, USD, RMB, missä ikinä ajatteletkin. Jokainen ~Cash-luku johdetaan kursseistasi, jotka muistetaan kolikkokohtaisesti. Vain näyttöä varten — PEP-DEX ei koskaan hae hintoja.",
     cashrateNoContext:
-      "Harmaana tässä — kurssi sitoutuu pariin, jota katsot. Avaa Corkboard tai tarjouslomake asettaaksesi kurssin sen noteerauskolikolle.",
+      "Harmaana tässä — kurssi sitoutuu pariin, jota katsot. Avaa Tori tai tarjouslomake asettaaksesi kurssin sen noteerauskolikolle.",
     cashUnit: "~Cash",
     refTip:
-      "Omalla Cashratellasi — oma viitteesi, ei markkinahinta. Tarjouksen molemmat osat ovat samanarvoisia sen omalla hinnalla. Aseta kurssit yläpalkin chipistä.",
+      "Omalla kurssillasi — oma viitteesi, ei markkinahinta. Tarjouksen molemmat osat ovat samanarvoisia sen omalla hinnalla. Aseta kurssit yläpalkin chipistä.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Kolikot eivät riitä (kulut mukaan lukien).",
+    network: "Ei yhteyttä palvelimeen. Tarkista internet ja yritä hetken päästä uudelleen.",
+    engine: "PEP-DEX käynnistyy vielä. Odota hetki ja yritä uudelleen.",
+    passphrase: "Salasana on väärä.",
+    address: "Tämä osoite ei kelpaa tälle kolikolle.",
+    tooSmall: "Summa on liian pieni.",
   },
   common: {
     cancel: "Peruuta",

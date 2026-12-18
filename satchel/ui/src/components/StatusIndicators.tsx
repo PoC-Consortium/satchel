@@ -18,10 +18,14 @@ export default function StatusIndicators({ onLiveSwaps }: { onLiveSwaps: () => v
 
   const configured = coins.filter((c) => c.configured);
   const liveCount = swaps.filter(isActive).length;
+  // pep-dex: the engine and relay signals only show when something is wrong —
+  // a newcomer doesn't need a green "all fine" icon for every moving part.
+  const relaysDown = relays.length > 0 && !relays.some((r) => r.connected);
 
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-      {/* pactd connection */}
+      {/* pactd connection — shown only when unreachable */}
+      {!connOk && (
       <Tooltip title={connOk ? t("header.pactConnected") : t("header.pactUnreachable")}>
         <Box sx={{ display: "inline-flex" }}>
           <HubIcon
@@ -29,9 +33,10 @@ export default function StatusIndicators({ onLiveSwaps }: { onLiveSwaps: () => v
           />
         </Box>
       </Tooltip>
+      )}
 
-      {/* Nostr relay connectivity (only when the transport is configured) */}
-      {relays.length > 0 && <RelayHealth relays={relays} />}
+      {/* Nostr relay connectivity — shown only when no relay is reachable */}
+      {relaysDown && <RelayHealth relays={relays} />}
 
       {/* per-coin node health — a glyph per configured coin */}
       {configured.length > 0 && (
@@ -42,7 +47,8 @@ export default function StatusIndicators({ onLiveSwaps }: { onLiveSwaps: () => v
         </Box>
       )}
 
-      {/* live swaps */}
+      {/* live swaps — shown only while one runs */}
+      {liveCount > 0 && (
       <Tooltip
         title={
           liveCount === 0
@@ -72,6 +78,7 @@ export default function StatusIndicators({ onLiveSwaps }: { onLiveSwaps: () => v
           </Badge>
         </Box>
       </Tooltip>
+      )}
     </Box>
   );
 }

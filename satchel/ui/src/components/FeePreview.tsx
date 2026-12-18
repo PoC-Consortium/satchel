@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Box, Chip, Skeleton, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, Skeleton, Tooltip, Typography } from "@mui/material";
 import { rpc } from "../api/tauri";
 import { useApp } from "../AppContext";
 import { useT } from "../i18n";
@@ -23,6 +23,8 @@ export default function FeePreview({
   const t = useT();
   const [fees, setFees] = useState<SwapFees | null>(null);
   const [failed, setFailed] = useState(false);
+  // pep-dex: one plain total first; the per-leg breakdown is one click away.
+  const [details, setDetails] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -56,8 +58,23 @@ export default function FeePreview({
 
       {fees ? (
         <Box sx={{ mt: 1, display: "flex", flexDirection: "column", gap: 0.75 }}>
-          <FeeSideRows side={fees.give} symbol={symOf(fees.give.coin_id)} />
-          <FeeSideRows side={fees.get} symbol={symOf(fees.get.coin_id)} />
+          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+            {t("fees.total", {
+              give: `${fmtFee(paidSat(fees.give))} ${symOf(fees.give.coin_id)}`,
+              get: `${fmtFee(paidSat(fees.get))} ${symOf(fees.get.coin_id)}`,
+            })}
+          </Typography>
+          <Box>
+            <Button size="small" variant="text" onClick={() => setDetails((d) => !d)} sx={{ px: 0, minWidth: 0 }}>
+              {details ? t("fees.hideDetails") : t("fees.details")}
+            </Button>
+          </Box>
+          {details && (
+            <>
+              <FeeSideRows side={fees.give} symbol={symOf(fees.give.coin_id)} />
+              <FeeSideRows side={fees.get} symbol={symOf(fees.get.coin_id)} />
+            </>
+          )}
         </Box>
       ) : failed ? (
         <Typography sx={{ fontSize: 11, color: "text.secondary", mt: 0.75, fontStyle: "italic" }}>
@@ -80,6 +97,11 @@ export default function FeePreview({
     </Box>
   );
 }
+
+/** What a side costs when the swap goes through (the refund leg is only paid
+ *  if it stalls, so it is left out of the total). */
+const paidSat = (side: FeeSide) =>
+  side.legs.filter((l) => l.name !== "refund").reduce((sum, l) => sum + l.fee_sat, 0);
 
 function FeeSideRows({ side, symbol }: { side: FeeSide; symbol: string }) {
   const t = useT();

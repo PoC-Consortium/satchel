@@ -132,11 +132,29 @@ interface I18nCtx {
 
 const Ctx = createContext<I18nCtx | null>(null);
 
+/** pep-dex: the best shipped bundle for the system's language list (e.g.
+ *  "de-AT" → "de-de", "pt-BR" → "pt-br", "zh-CN" → "zh-cn"); English if none
+ *  matches. Used while the user hasn't picked a language ("" = automatic). */
+export function systemLanguage(list: readonly string[] = typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : []): string {
+  const codes = Object.keys(BUNDLES);
+  for (const raw of list) {
+    const tag = (raw || "").toLowerCase();
+    if (!tag) continue;
+    if (codes.includes(tag)) return tag;
+    const base = tag.split("-")[0];
+    if (base === "zh") return "zh-cn";
+    const hit = codes.find((c) => c === base || c.split("-")[0] === base);
+    if (hit) return hit;
+  }
+  return "en";
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { prefs, update } = usePrefs();
   // The active language is the persisted pref, validated against shipped
   // bundles (an unknown/dropped language falls back to English).
-  const lang = prefs.language in BUNDLES ? prefs.language : "en";
+  // pep-dex: no choice yet ("" — a fresh install) follows the system language.
+  const lang = prefs.language in BUNDLES ? prefs.language : systemLanguage();
 
   const setLang = useCallback(
     (code: string) => {

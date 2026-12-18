@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import {
   Alert,
   Box,
@@ -48,12 +49,17 @@ export function ReceiveDialog({ coin, onClose }: { coin: CoinInfo; onClose: () =
   const [address, setAddress] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
+  // pep-dex: a QR code of the address, so a phone wallet can scan it.
+  const [qr, setQr] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
       try {
         const r = await rpc<{ address: string }>("getnewaddress", [coin.id]);
         setAddress(r.address);
+        QRCode.toDataURL(r.address, { margin: 1, width: 220 })
+          .then(setQr)
+          .catch(() => setQr(null));
       } catch (e) {
         setErr(errMsg(e));
       }
@@ -72,6 +78,12 @@ export function ReceiveDialog({ coin, onClose }: { coin: CoinInfo; onClose: () =
             {err}
           </Alert>
         ) : (
+          <>
+          {qr && (
+            <Box sx={{ display: "flex", justifyContent: "center", mb: 2 }}>
+              <Box component="img" src={qr} alt={t("wallets.qrAlt")} sx={{ width: 220, height: 220, borderRadius: 1, border: 1, borderColor: "divider" }} />
+            </Box>
+          )}
           <Box
             sx={{
               display: "flex",
@@ -101,6 +113,22 @@ export function ReceiveDialog({ coin, onClose }: { coin: CoinInfo; onClose: () =
               </IconButton>
             </Tooltip>
           </Box>
+          <Button
+            fullWidth
+            variant="contained"
+            size="large"
+            startIcon={<ContentCopyIcon />}
+            disabled={!address}
+            sx={{ mt: 1.5 }}
+            onClick={() => {
+              if (!address) return;
+              void navigator.clipboard.writeText(address);
+              setCopied(true);
+            }}
+          >
+            {copied ? t("wallets.copied") : t("wallets.copyAddress")}
+          </Button>
+          </>
         )}
         <Typography sx={{ color: "text.secondary", fontSize: 12, mt: 1.5 }}>
           {t("wallets.receiveFreshNote")}

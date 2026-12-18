@@ -17,8 +17,8 @@ use crate::params::Network;
 // The chain registry proper (params-btcx): ChainDef/Capabilities, the
 // BTCX/BTC built-ins, coins.toml loading, and the id/network lookups.
 pub use params_btcx::registry::{
-    all, bip32_coin_type, build_defs_from_str, get, init_from_path, init_from_str, lookup,
-    Capabilities, ChainDef, BTC, BTCX,
+    all, bip32_coin_type, build_defs_from_str, get, init_from_path, init_from_str, is_disabled,
+    lookup, Capabilities, ChainDef, BTC, BTCX,
 };
 
 /// A swap protocol the engine can run for a pair of chains.
@@ -53,17 +53,34 @@ pub fn adaptor_allowed(network: Network) -> bool {
 /// ignores build flags (so taproot-only pairs report `Adaptor` even though
 /// the engine cannot run it yet — see [`select_protocol`]).
 ///
-/// - classic **HTLC** needs `cltv && segwit_v0` on both,
+/// - classic **HTLC** needs `cltv` on both (pep-dex: a leg without
+///   `segwit_v0` is wrapped as P2SH instead of P2WSH, see [`htlc_wrap`]),
 /// - **adaptor / MuSig2** needs `taproot` on both.
 pub fn protocols_for(a: Capabilities, b: Capabilities) -> Vec<Protocol> {
     let mut out = Vec::new();
-    if a.cltv && a.segwit_v0 && b.cltv && b.segwit_v0 {
+    if a.cltv && b.cltv {
         out.push(Protocol::Htlc);
     }
     if a.taproot && b.taproot {
         out.push(Protocol::Adaptor);
     }
     out
+}
+
+/// The v1 HTLC output wrap for a chain (pep-dex): P2WSH where the chain has
+/// SegWit v0, classic P2SH otherwise (Pepecoin, Dogecoin).
+pub fn htlc_wrap(caps: Capabilities) -> crate::htlc::HtlcWrap {
+    if caps.segwit_v0 {
+        crate::htlc::HtlcWrap::P2wsh
+    } else {
+        crate::htlc::HtlcWrap::P2sh
+    }
+}
+
+/// [`htlc_wrap`] for a registered coin id. Errors if the coin is unknown.
+pub fn htlc_wrap_for(coin_id: &str) -> Result<crate::htlc::HtlcWrap> {
+    let def = get(coin_id).with_context(|| format!("unknown coin {coin_id:?}"))?;
+    Ok(htlc_wrap(def.capabilities))
 }
 
 /// Capability-derived protocols between two *shipped* coins. Errors if
@@ -173,8 +190,14 @@ mod tests {
         // No taproot on one leg: HTLC only.
         assert_eq!(protocols_for(full, no_taproot), vec![Protocol::Htlc]);
         assert_eq!(protocols_for(no_taproot, no_taproot), vec![Protocol::Htlc]);
-        // Missing segwit on one leg kills HTLC; taproot may still allow adaptor.
-        assert_eq!(protocols_for(full, no_segwit), vec![Protocol::Adaptor]);
+        // pep-dex: missing segwit no longer kills HTLC — that leg is wrapped
+        // as P2SH instead (see `htlc_wrap`); taproot still allows adaptor.
+        assert_eq!(
+            protocols_for(full, no_segwit),
+            vec![Protocol::Htlc, Protocol::Adaptor]
+        );
+        assert_eq!(htlc_wrap(full), crate::htlc::HtlcWrap::P2wsh);
+        assert_eq!(htlc_wrap(no_segwit), crate::htlc::HtlcWrap::P2sh);
         // A pure-taproot pair reports adaptor only (no UTXO HTLC).
         assert_eq!(
             protocols_for(taproot_only, taproot_only),
@@ -221,7 +244,10 @@ mod tests {
             select_protocol(taproot_only, taproot_only),
             Some(Protocol::Adaptor)
         );
-        assert_eq!(select_protocol(no_segwit, full), Some(Protocol::Adaptor));
+        // pep-dex: a cltv leg without segwit now selects HTLC (P2SH wrap).
+        assert_eq!(select_protocol(no_segwit, full), Some(Protocol::Htlc));
+        // Without cltv on one leg, HTLC is impossible; taproot -> adaptor.
+        assert_eq!(select_protocol(taproot_only, full), Some(Protocol::Adaptor));
 
         // The shipped pair still selects HTLC by default.
         assert_eq!(
@@ -273,5 +299,79 @@ mod tests {
             serde_json::to_string(&Protocol::Adaptor).unwrap(),
             "\"adaptor\""
         );
+    }
+    /// pep-dex: the shipped satchel/coins.toml defines Pepecoin and Dogecoin
+    /// as P2SH-HTLC chains with their fee/dust rules and base58-only
+    /// addresses, swappable against Litecoin via HTLC.
+    #[test]
+    fn shipped_coins_toml_defines_pep_and_doge() {
+        use crate::htlc::HtlcWrap;
+        use bitcoin::hashes::Hash;
+        let defs = build_defs_from_str(include_str!("../../../satchel/coins.toml")).unwrap();
+        let def = |id: &str| *defs.iter().find(|d| d.id == id).unwrap();
+        let (pep, doge, ltc) = (def("pep"), def("doge"), def("ltc"));
+        for d in [pep, doge] {
+            assert!(d.capabilities.cltv && !d.capabilities.segwit_v0 && !d.capabilities.taproot);
+            assert_eq!(htlc_wrap(d.capabilities), HtlcWrap::P2sh);
+            assert_eq!(
+                select_protocol(d.capabilities, ltc.capabilities),
+                Some(Protocol::Htlc)
+            );
+            for net in [Network::Mainnet, Network::Testnet, Network::Regtest] {
+                let p = d.params(net).unwrap();
+                assert_eq!(p.min_feerate_sat_kvb, 1_000_000, "{} {net:?}", d.id);
+                assert_eq!(p.dust_floor_sat, 1_000_000, "{} {net:?}", d.id);
+                assert!(p.bech32_hrp.is_empty());
+                assert_eq!(p.locktime_skew_secs, 7200, "{} {net:?}", d.id);
+            }
+        }
+        assert_eq!(
+            pep.params(Network::Mainnet).unwrap().default_confirmations,
+            20
+        );
+        assert_eq!(
+            doge.params(Network::Mainnet).unwrap().default_confirmations,
+            20
+        );
+        assert_eq!(ltc.params(Network::Mainnet).unwrap().locktime_skew_secs, 0);
+        // Merge-mined chains: real Electrum servers send AuxPoW headers.
+        for d in [pep, doge] {
+            for net in [Network::Mainnet, Network::Testnet, Network::Regtest] {
+                assert_eq!(
+                    d.params(net).unwrap().header_format,
+                    crate::params::HeaderFormat::AuxPow,
+                    "{} {net:?}",
+                    d.id
+                );
+            }
+        }
+        assert_eq!(pep.bip32_coin_type, 3434);
+        assert_eq!(doge.bip32_coin_type, 3);
+        let pep_main = pep.params(Network::Mainnet).unwrap();
+        assert_eq!(
+            pep_main.genesis_hash,
+            "37981c0c48b8d48965376c8a42ece9a0838daadb93ff975cb091f57f8c2a5faa"
+        );
+        assert_eq!(pep_main.p2pkh_prefix, 56); // "P..."
+        assert_eq!(
+            pep.params(Network::Regtest).unwrap().genesis_hash,
+            "770975b0f98319520694563de107ff94fd501c0d1c16f3a405868faf36b51c28"
+        );
+        // Base58 only: a bech32 string is refused, a P2PKH address parses.
+        let pkh = bitcoin::PubkeyHash::from_byte_array([7u8; 20]);
+        let addr = pep_main.p2pkh_address(&pkh);
+        assert!(addr.starts_with('P'), "{addr}");
+        assert_eq!(
+            pep_main.parse_address(&addr).unwrap(),
+            bitcoin::ScriptBuf::new_p2pkh(&pkh)
+        );
+        assert!(pep_main
+            .parse_address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4")
+            .is_err());
+        // Dogecoin mainnet addresses start with "D".
+        let doge_main = doge.params(Network::Mainnet).unwrap();
+        assert!(doge_main.p2pkh_address(&pkh).starts_with('D'));
+        // LTC keeps P2WSH.
+        assert_eq!(htlc_wrap(ltc.capabilities), HtlcWrap::P2wsh);
     }
 }

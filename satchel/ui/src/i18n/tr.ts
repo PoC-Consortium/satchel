@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const tr: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,11 +21,11 @@ export const tr: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Kendi varlık koruması — anahtarlar sizin, sorumluluk sizin",
-    body: "Satchel saklama gerektirmeyen atomik takaslar gerçekleştirir: anahtarlarınızı yalnızca siz tutarsınız ve bir takas yürürken bir satıcının seed'i sıcak transit anahtarlarını tutar. Takas protokolleri (v1 HTLC ve v2 Taproot/MuSig2) incelenmiş olup mainnet üzerinde canlıdır. MIT lisanslıdır ve hiçbir garanti olmaksızın olduğu gibi sunulur — kurtarma ifadenizi yedekleyin ve riski kendinize ait olmak üzere kullanın.",
+    body: "PEP-DEX saklama gerektirmeyen atomik takaslar gerçekleştirir: anahtarlarınızı yalnızca siz tutarsınız ve bir takas yürürken bir satıcının seed'i sıcak transit anahtarlarını tutar. Takas protokolleri (v1 HTLC ve v2 Taproot/MuSig2) incelenmiş olup mainnet üzerinde canlıdır. MIT lisanslıdır ve hiçbir garanti olmaksızın olduğu gibi sunulur — kurtarma ifadenizi yedekleyin ve riski kendinize ait olmak üzere kullanın.",
   },
   nav: {
     public: "Herkese açık",
-    corkboard: "Corkboard",
+    corkboard: "Pazar",
     postOffer: "Teklif yayınla",
     private: "Özel",
     privateCreate: "Fiş oluştur",
@@ -39,9 +39,16 @@ export const tr: Bundle = {
     coins: "Coin'ler",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Toplam istediğin ({sym})",
+    totalBuy: "Toplam ödediğin ({sym})",
+    unitMode: "Bunun yerine coin başına fiyat gir",
+    totalMode: "Bunun yerine toplamı gir",
+    advanced: "Gelişmiş ayarlar",
+    advancedHide: "Gelişmiş ayarları gizle",
     title: "Teklif yayınla",
     intro:
-      "Corkboard'a imzalı bir teklif yayınlayın. Hiçbir şey kilitlenmez — bu yalnızca bir ilandır; istediğiniz zaman geri çekebilirsiniz ve takas yalnızca biri teklifi aldığında ve her iki taraf da fonladığında başlar.",
+      "Pazar'a imzalı bir teklif yayınlayın. Hiçbir şey kilitlenmez — bu yalnızca bir ilandır; istediğiniz zaman geri çekebilirsiniz ve takas yalnızca biri teklifi aldığında ve her iki taraf da fonladığında başlar.",
     give: "Verirsiniz",
     want: "Alırsınız",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,12 +94,12 @@ export const tr: Bundle = {
     validForMins: "{mins} dk",
     validForHint:
       "Teklifin ne kadar süre listede kalacağı. Çevrimiçi olduğunuz sürece otomatik olarak güncel tutulur; bu süreden sonra geçerliliğini yitirir. Uygulamayı kapatmak teklifi geri çeker.",
-    note: "Sabit boyutlu teklif — biri alana kadar hiçbir şey kilitlenmez. Miktarlar zincir üzerindedir; üstüne ağ ücretlerini siz ödersiniz ve Corkboard hiçbir ücret almaz. Zaman kilidi, bir takas takılırsa otomatik geri ödeme penceresidir.",
+    note: "Sabit boyutlu teklif — biri alana kadar hiçbir şey kilitlenmez. Miktarlar zincir üzerindedir; üstüne ağ ücretlerini siz ödersiniz ve Pazar hiçbir ücret almaz. Zaman kilidi, bir takas takılırsa otomatik geri ödeme penceresidir.",
     post: "Teklifi yayınla",
     makeSlip: "Fiş oluştur",
     slipTitle: "Özel teklif fişiniz",
     slipExplainer:
-      "Bunu arkadaşınıza gönderin. Almak için Satchel'a yapıştırırlar. Hiçbir şey kilitlenmez; {ttl} içinde geçerliliğini yitirir.",
+      "Bunu arkadaşınıza gönderin. Almak için PEP-DEX'e yapıştırırlar. Hiçbir şey kilitlenmez; {ttl} içinde geçerliliğini yitirir.",
     copy: "Kopyala",
     copied: "Kopyalandı",
     makeAnother: "Bir tane daha oluştur",
@@ -179,9 +186,9 @@ export const tr: Bundle = {
     intro:
       "Bir satıcı, tek bir işlem kimliğidir — kendi seed'i ve takas geçmişi vardır. Farklı bir satıcı altında işlem yapmak, bağlamları birbirine bağlanamaz tutar (tek kullanımlık bir kimlik). Ana coin'leriniz burada değil, kendi cüzdanınızda durur.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Satchel'a hoş geldiniz",
+    welcomeTitle: "PEP-DEX'e hoş geldiniz",
     welcomeIntro:
-      "Satchel, kendi seed'ine sahip tek bir işlem kimliği olan bir “satıcı” altında işlem yapar. Henüz hiçbiriniz yok: yeni bir tane oluşturun veya başlamak için mevcut bir kurtarma ifadesini içe aktarın.",
+      "PEP-DEX, kendi seed'ine sahip tek bir işlem kimliği olan bir “satıcı” altında işlem yapar. Henüz hiçbiriniz yok: yeni bir tane oluşturun veya başlamak için mevcut bir kurtarma ifadesini içe aktarın.",
     importMerchant: "Bir satıcı içe aktar",
     none: "Henüz satıcı yok.",
     switch: "değiştir",
@@ -215,7 +222,7 @@ export const tr: Bundle = {
     recoveryLabel: "Kurtarma ifadesi",
     encrypt: "Şifrele",
     encryptDesc:
-      "Bir parola, seed'i beklerken korur. Oturum başına bir kez girersiniz — Satchel onu asla saklamaz. Not: Yeniden başlatmadan sonra, siz onu tekrar girene kadar gözetimsiz otomatik geri ödeme duraklar.",
+      "Bir parola, seed'i beklerken korur. Oturum başına bir kez girersiniz — PEP-DEX onu asla saklamaz. Not: Yeniden başlatmadan sonra, siz onu tekrar girene kadar gözetimsiz otomatik geri ödeme duraklar.",
     noPassphrase: "Parola yok (önerilir)",
     noPassphraseDesc:
       "Otomatik geri ödeme, hiçbir şey girmeden yeniden başlatmalar boyunca çalışmaya devam eder — bu yalnızca sıcak bir transit seed'idir. Bedeli: dosya/ana makine erişimi, bu satıcının transit anahtarlarını + kimliğini açığa çıkarır.",
@@ -223,7 +230,7 @@ export const tr: Bundle = {
     passphrasePlaceholder: "bir parola seçin",
     revealTitle: "Kurtarma ifadenizi yazın",
     revealBody:
-      "Bu sözcüklere sahip herkes bu satıcının sıcak anahtarlarını kontrol eder. Satchel hiçbir kopya tutmaz — çevrimdışı saklayın. Sonraki adımda birkaç sözcüğü onaylayacaksınız.",
+      "Bu sözcüklere sahip herkes bu satıcının sıcak anahtarlarını kontrol eder. PEP-DEX hiçbir kopya tutmaz — çevrimdışı saklayın. Sonraki adımda birkaç sözcüğü onaylayacaksınız.",
     ackLabel: "Kurtarma ifademi yazdım.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "{label} kurulumu",
@@ -304,10 +311,10 @@ export const tr: Bundle = {
   status: {
     notConnectedTitle: "Motora bağlı değil",
     disconnectedBody:
-      "Satchel motora ulaşamıyor. Hâlâ başlıyor olabilir veya etkin satıcının düğüm bağlantıları kesilmiş olabilir. Yeniden deneyin veya yukarıdaki seçiciden satıcı değiştirin.",
-    openInSatchel: "Bunu Satchel'da aç",
+      "PEP-DEX motora ulaşamıyor. Hâlâ başlıyor olabilir veya etkin satıcının düğüm bağlantıları kesilmiş olabilir. Yeniden deneyin veya yukarıdaki seçiciden satıcı değiştirin.",
+    openInSatchel: "Bunu PEP-DEX'te aç",
     noTauriBody:
-      "Bu, Satchel'ın arayüzüdür — motora ulaşmak için Tauri köprüsüne ihtiyaç duyar. Tarayıcı yerine masaüstü uygulamasını (cargo tauri dev) başlatın.",
+      "Bu, PEP-DEX'in arayüzüdür — motora ulaşmak için Tauri köprüsüne ihtiyaç duyar. Tarayıcı yerine masaüstü uygulamasını (cargo tauri dev) başlatın.",
   },
   settings: {
     title: "Ayarlar",
@@ -322,11 +329,11 @@ export const tr: Bundle = {
     themeDark: "Koyu",
     themeLight: "Açık",
     themeSystem: "Sistem",
-    themeHint: "Satchel'ın görünümünü seçin. Sistem, işletim sisteminizin ayarını izler.",
+    themeHint: "PEP-DEX'in görünümünü seçin. Sistem, işletim sisteminizin ayarını izler.",
     language: "Dil",
     languageHint: "Çeviriler katkıda bulundukça daha fazla dil eklenecek.",
     network: "Ağ",
-    boards: "Corkboard'lar",
+    boards: "Pazar'lar",
     boardsDesc:
       "İsteğe bağlı, kendiniz barındırdığınız HTTP panoları. Güvendiğiniz herhangi birini ekleyin; Nostr'a güvenmek için boş bırakın.",
     boardsNone: "Yapılandırılmış yok",
@@ -371,11 +378,11 @@ export const tr: Bundle = {
       "Bu kurulumun kimliği. Aynı seed'i birden fazla makinede çalıştırırsanız, her biri kendi takaslarını yürütür — diğerleri takas panelinde salt okunur olarak \"Başka makine\" şeklinde görünür ve biri durursa onları buradan devralabilirsiniz. Birden fazla makine kullanımı, yük devretme ve kurtarma içindir, aynı anda iki makineden işlem yapmak için değil (tek bir bakiyeyi paylaşırlar).",
     trustModel: "Anahtarlarınız nerede yaşar",
     trustModelBody:
-      "Gizli bilgiler motorda yaşar, asla Satchel'da değil. Satıcı seed'i, motorun veri klasöründe durur (şifreli veya düz metin — seçim sizin); Satchel hiçbir seed veya parola saklamaz. Seed tasarım gereği sıcaktır (yalnızca transit anahtarları) — kayda değer gelirleri kendi soğuk cüzdanınıza süpürün.",
+      "Gizli bilgiler motorda yaşar, asla PEP-DEX'te değil. Satıcı seed'i, motorun veri klasöründe durur (şifreli veya düz metin — seçim sizin); PEP-DEX hiçbir seed veya parola saklamaz. Seed tasarım gereği sıcaktır (yalnızca transit anahtarları) — kayda değer gelirleri kendi soğuk cüzdanınıza süpürün.",
   },
   coins: {
     intro:
-      "Her coin'i kendi düğümünüze bağlayın. İlk URL, düğümünüzün kendi cüzdanıdır — takas bacaklarınızı fonlar ve gelirleri alır. Hiçbir şey kaydedilmeden önce, fonlar asla yanlış zincire gönderilemesin diye Satchel düğümün genesis bloğunu kontrol eder. Bağlantılar tüm satıcılarınız arasında paylaşılır.",
+      "Coinlerin herkese açık topluluk sunucuları üzerinden otomatik bağlanır — ayarlanacak bir şey yok. Her sunucu önce kontrol edilir; böylece coinlerin asla yanlış ağa gitmez. Buradan sunucu değiştirebilir veya kendi düğümünü kullanabilirsin.",
     networkBadge: "{network} ağı için yapılandırılıyor",
     needMerchant:
       "Önce bir satıcı bağlayın — coin kurulumu için motorun çalışıyor olması gerekir. Sağ üstteki satıcı seçicisini kullanın.",
@@ -403,7 +410,7 @@ export const tr: Bundle = {
     // CoinSetup dialog.
     setupTitle: "{coin} bağla",
     setupIntro:
-      "Satchel'ı kendi {sym} düğümünüze yönlendirin. Düğüm bir genesis-bloğu kontrolünden geçene kadar hiçbir şey kaydedilmez — fonlarınız yalnızca gerçek {sym} zincirine dokunur.",
+      "PEP-DEX'i kendi {sym} düğümünüze yönlendirin. Düğüm bir genesis-bloğu kontrolünden geçene kadar hiçbir şey kaydedilmez — fonlarınız yalnızca gerçek {sym} zincirine dokunur.",
     confirmationsLabel: "Kesinleşmeden önceki onay sayısı",
     confirmationsHint:
       "Bu zincirdeki bir fonlama veya geri almanın, bir takas ona göre hareket etmeden önce ne kadar derin olması gerektiği — reorg güvenlik payı. İzin verilen aralık {min}–{max}; önerilen varsayılan ({default}) için boş bırakın — bu aynı zamanda en yüksek değerdir.",
@@ -448,7 +455,7 @@ export const tr: Bundle = {
     connRpcLocal: "RPC (yerel)",
     connRpcRemote: "RPC (uzak)",
     connElectrumLocal: "Electrum (yerel)",
-    connElectrumRemote: "Electrum (uzak)",
+    connElectrumRemote: "Topluluk sunucuları",
     connRpcTip:
       "Bu coin, Bitcoin Core tarzı bir düğümle RPC üzerinden konuşur; takasları düğümün cüzdanı fonlar.",
     connElectrumTip:
@@ -472,13 +479,16 @@ export const tr: Bundle = {
     nodeDown: "Düğüm çalışmıyor",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Adresin QR kodu",
+    copyAddress: "Adresi kopyala",
     degraded: "kısıtlı",
     degradedWalletTip: "Cüzdan sunucusuna erişilemiyor — bakiye eski olabilir, gönderimler yedek sunuculara geçer.",
     degradedViewsTip: "{down} / {total} Electrum sunucusu erişilemez durumda — yedek sunucular devrede.",
     intro:
-      "Bunlar, kendi düğümlerinizin cüzdanlarıdır (motorun takasları fonlamak ve gelirleri almak için kullandıkları) — anahtarlar sizin, makine sizin. Satchel asla coin'lerinizi tutmaz.",
+      "Takas için coinlerin. Anahtarlar yalnızca sende — PEP-DEX coinlerini asla saklamaz.",
     hotSeedNudge:
-      "Bu, bir kasa değil, sıcak bir seed üzerindeki harcama cüzdanıdır — kayda değer bakiyeleri kendi soğuk/core cüzdanınıza süpürün.",
+      "Burada yalnızca takas etmek istediğini tut. Birikimlerin için kendi cüzdanını kullan.",
     notConnected: "Bağlı değil",
     notConnectedBody: "Önce bir satıcı bağlayın — cüzdan görünümü için motorun çalışıyor olması gerekir.",
     noCoins: "Henüz coin kurulmadı",
@@ -560,17 +570,17 @@ export const tr: Bundle = {
     bumpConfirm: "Ücreti artır",
   },
   corkboard: {
-    noBoardTitle: "Bağlı Corkboard yok",
+    noBoardTitle: "Bağlı Pazar yok",
     noBoardBody:
-      "Bir Corkboard, maker'ların teklif iğnelediği paylaşımlı bir ilan panosudur. Asla takasları eşleştirmez veya coin tutmaz — göz atmak ve yayınlamak için Satchel'ı güvendiğiniz birine yönlendirin.",
+      "Bir Pazar, maker'ların teklif iğnelediği paylaşımlı bir ilan panosudur. Asla takasları eşleştirmez veya coin tutmaz — göz atmak ve yayınlamak için PEP-DEX'i güvendiğiniz birine yönlendirin.",
     noPairs: "Mevcut parite yok",
-    board: "Corkboard",
+    board: "Pazar",
     boardSettings: "Ayarlar'dan yapılandır",
     filterAll: "Tümü",
     filterMine: "Benimkiler",
     allPairs: "Tüm pariteler",
     wireMismatchTip:
-      "Bu teklif uyumsuz bir Satchel sürümünden gönderildi — takas yapabilmeniz için birinizin güncellemesi gerekiyor.",
+      "Bu teklif uyumsuz bir PEP-DEX sürümünden gönderildi — takas yapabilmeniz için birinizin güncellemesi gerekiyor.",
     allPairsTip:
       "Kurmadığınız coin'ler dahil panodaki her pariteye göz atın — o teklifler, coin'i bağlayana kadar yalnızca görüntülenebilir.",
     noOffers: "Şu anda alabileceğiniz teklif yok",
@@ -651,10 +661,10 @@ export const tr: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Takaslar",
-    hint: "Tüm defteriniz — yürürlükteki takaslar üstte, biten işlemler altta. Canlı takaslar üzerinde Corkboard'dan da işlem yapabilirsiniz.",
+    hint: "Tüm defteriniz — yürürlükteki takaslar üstte, biten işlemler altta. Canlı takaslar üzerinde Pazar'dan da işlem yapabilirsiniz.",
     activeTitle: "Yürürlükte",
     historyTitle: "Geçmiş",
-    none: "Henüz takas yok — Corkboard'da bir teklif alın.",
+    none: "Henüz takas yok — Pazar'da bir teklif alın.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "iptal",
     dump: "günlükleri dök",
@@ -666,8 +676,8 @@ export const tr: Bundle = {
     cancelTitle: "Bu takas iptal edilsin mi?",
     cancelConfirm: "Takası iptal et",
     cancelKeep: "Devam ettir",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "Satchel'da iptal edildi",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "PEP-DEX'te iptal edildi",
     cancelBody:
       "Bu, siz fonlamadan önce takası terk eder. Henüz size ait hiçbir şey kilitli değil, bu yüzden hiçbir şey kaybetmezsiniz — teklif yalnızca tamamlanmaz.",
     foreignGroup: "Başka makine · {machine}",
@@ -706,6 +716,10 @@ export const tr: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Toplam ücret: yaklaşık {give} + {get}",
+    details: "Ayrıntıları göster",
+    hideDetails: "Ayrıntıları gizle",
     title: "Ağ maliyeti önizlemesi",
     estimated: "tahmini",
     provisionalNote: "Bu pactd derlemesi henüz ücret tahminini sunmuyor.",
@@ -743,7 +757,7 @@ export const tr: Bundle = {
     expand: "Günlüğü genişlet",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "Satchel içinde çalışmıyor — bu arayüz Tauri köprüsüne ihtiyaç duyar",
+    noTauri: "PEP-DEX içinde çalışmıyor — bu arayüz Tauri köprüsüne ihtiyaç duyar",
     startupError: "başlatma: {err}",
     notConnected: "bağlı değil: {err}",
     connected: "pactd {version} öğesine bağlandı",
@@ -823,6 +837,19 @@ export const tr: Bundle = {
     aborted: "Herhangi bir para hareket etmeden önce iptal edildi.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Adım {n} / 4",
+    step1: "Ortak bulundu — takas hazırlanıyor",
+    step2: "Coinlerin güvenle kilitleniyor",
+    step3: "İki taraf da kilitlendi — tamamlanıyor",
+    step4: "Neredeyse bitti — coinlerin geliyor",
+    eta: "yaklaşık {min} dk kaldı",
+    calm: "Yapman gereken bir şey yok — PEP-DEX'i açık bırak. Takas tamamlanamazsa coinlerin otomatik olarak geri gelir.",
+    offTip: "Bilgisayarın kapanırsa coinlerin güvende kalır. Yeniden aç ve PEP-DEX'i başlat — takas devam eder. Tamamlanamazsa güvenlik süresi dolunca coinlerin otomatik olarak geri gelir.",
+    state: {
+      refunded: "İade edildi",
+      aborted: "İptal edildi",
+    },
     awaitingLock: "Onların kilidi bekleniyor",
     awaitingOurLock: "Sizin kilidiniz bekleniyor",
     awaitingClaim: "Onların talebi bekleniyor",
@@ -838,7 +865,7 @@ export const tr: Bundle = {
     tab: "Bildirimler",
     section: "Masaüstü bildirimleri",
     intro:
-      "Takaslar zaman alır ve kendi kendine yürür — Satchel arka plandayken bir takas bir dönüm noktasına ulaştığında işletim sistemi bildirimi alın. Pencereye bakarken hiçbir şey tetiklenmez.",
+      "Takaslar zaman alır ve kendi kendine yürür — PEP-DEX arka plandayken bir takas bir dönüm noktasına ulaştığında işletim sistemi bildirimi alın. Pencereye bakarken hiçbir şey tetiklenmez.",
     master: "Bildirimleri etkinleştir",
     masterHint: "Ana anahtar — aşağıdaki her bildirimi açar veya kapatır.",
     evStarted: "Takas başladı",
@@ -854,22 +881,22 @@ export const tr: Bundle = {
     evReorgHint:
       "Bir zincir yeniden düzenlenmesi, içinde olduğunuz bir takasa dokundu — yeniden denetleniyor.",
     test: "Test bildirimi gönder",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "Bildirimler çalışıyor.",
     denied:
-      "İşletim sistemi bildirimleri engelliyor — sistem bildirim ayarlarından Satchel'a izin verin.",
+      "İşletim sistemi bildirimleri engelliyor — sistem bildirim ayarlarından PEP-DEX'e izin verin.",
     testSent:
-      "İşletim sistemine iletildi. Bildirim görünmediyse: geliştirme (paketlenmemiş) derlemeleri çoğu zaman bastırılır — Windows, toast bildirimlerini yalnızca yüklü uygulamalar için güvenilir şekilde gösterir. Yüklü Satchel normal şekilde bildirir; ayrıca Rahatsız Etmeyin / bildirim ayarlarını kontrol edin.",
+      "İşletim sistemine iletildi. Bildirim görünmediyse: geliştirme (paketlenmemiş) derlemeleri çoğu zaman bastırılır — Windows, toast bildirimlerini yalnızca yüklü uygulamalar için güvenilir şekilde gösterir. Yüklü PEP-DEX normal şekilde bildirir; ayrıca Rahatsız Etmeyin / bildirim ayarlarını kontrol edin.",
     titleStarted: "Takas başladı",
     titleLocks: "Takas güncellemesi",
     titleCompleted: "Takas tamamlandı",
     titleFailed: "Takas tamamlanmadı",
     titleReorg: "Reorg uyarısı",
     reorgBody: "{coin}: zincir yeniden düzenlenmesi algılandı — onaylar yeniden denetleniyor.",
-    trayNone: "Satchel — yürürlükte takas yok",
-    trayOne: "Satchel — 1 takas yürürlükte",
-    trayMany: "Satchel — {count} takas yürürlükte",
-    trayOpen: "Satchel'ı aç",
+    trayNone: "PEP-DEX — yürürlükte takas yok",
+    trayOne: "PEP-DEX — 1 takas yürürlükte",
+    trayMany: "PEP-DEX — {count} takas yürürlükte",
+    trayOpen: "PEP-DEX'i aç",
     trayQuit: "Çık",
   },
   exit: {
@@ -881,7 +908,7 @@ export const tr: Bundle = {
     liveBodyMany:
       "{count} takas yürürlükte. Zincir üzeri zaman kilitleriyle yönetilir — motor, son tarihten önce geri almak veya geri ödemek için çalışmaya devam etmelidir.",
     keepRunningExplain:
-      "Pencereyi kapatmak motoru arka planda çalışır durumda tutar, böylece takası penceresiz tamamlar. Kontrol etmek için Satchel'ı istediğiniz zaman yeniden açabilirsiniz.",
+      "Pencereyi kapatmak motoru arka planda çalışır durumda tutar, böylece takası penceresiz tamamlar. Kontrol etmek için PEP-DEX'i istediğiniz zaman yeniden açabilirsiniz.",
     forceQuitWarn: "Şimdi zorla çıkmak motoru durdurur ve fon kaybına neden olabilir.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Yine de zorla çıkmak için aşağıya {word} yazın.",
@@ -892,29 +919,38 @@ export const tr: Bundle = {
     forceQuit: "Zorla çık",
     offersTitle: "Yayınlanmış teklifleriniz var",
     offersBodyOne:
-      "Size ait 1 teklif hâlâ Corkboard'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, Satchel kapalıyken karşı tarafların onu yine de alabileceği anlamına gelir — motor almayı işleyecek.",
+      "Size ait 1 teklif hâlâ Pazar'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, PEP-DEX kapalıyken karşı tarafların onu yine de alabileceği anlamına gelir — motor almayı işleyecek.",
     offersBodyMany:
-      "Size ait {count} teklif hâlâ Corkboard'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, Satchel kapalıyken karşı tarafların onları yine de alabileceği anlamına gelir — motor almaları işleyecek.",
+      "Size ait {count} teklif hâlâ Pazar'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, PEP-DEX kapalıyken karşı tarafların onları yine de alabileceği anlamına gelir — motor almaları işleyecek.",
     withdrawExit: "Tümünü geri çek ve çık",
     handoffFailed:
-      "Motor arka planda çalışmaya devam etmesi için devredilemedi: {err}. Satchel açık kalır ve motor takaslarınızı izlemeye devam eder — sorunu giderip yeniden deneyin.",
+      "Motor arka planda çalışmaya devam etmesi için devredilemedi: {err}. PEP-DEX açık kalır ve motor takaslarınızı izlemeye devam eder — sorunu giderip yeniden deneyin.",
   },
   unlock: {
     title: "Satıcının kilidini aç",
     body:
-      "Bu satıcının seed'i şifrelenmiş. Bu oturum için kilidini açmak üzere parolasını girin — Satchel onu yalnızca bellekte tutar ve çıkışta unutur.",
+      "Bu satıcının seed'i şifrelenmiş. Bu oturum için kilidini açmak üzere parolasını girin — PEP-DEX onu yalnızca bellekte tutar ve çıkışta unutur.",
     switchMerchant: "Satıcı değiştir",
     unlock: "Kilidini aç",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "Kurum ({sym})",
     cashrateTip:
-      "1 {sym} için kendi paranızla biçtiğiniz değer — EUR, USD, RMB, hangi parayla düşünüyorsanız. Her ~Cash rakamı, coin başına hatırlanan kurlarınızdan türetilir. Yalnızca görüntüleme amaçlı — Satchel asla fiyat çekmez.",
+      "1 {sym} için kendi paranızla biçtiğiniz değer — EUR, USD, RMB, hangi parayla düşünüyorsanız. Her ~Cash rakamı, coin başına hatırlanan kurlarınızdan türetilir. Yalnızca görüntüleme amaçlı — PEP-DEX asla fiyat çekmez.",
     cashrateNoContext:
-      "Burada soluk — kur, baktığınız pariteye bağlanır. Paritenin kotasyon coin'i için kuru ayarlamak üzere Corkboard'ı veya bir teklif formunu açın.",
+      "Burada soluk — kur, baktığınız pariteye bağlanır. Paritenin kotasyon coin'i için kuru ayarlamak üzere Pazar'ı veya bir teklif formunu açın.",
     cashUnit: "~Cash",
     refTip:
-      "Kendi Cashrate'inize göre — bu sizin referansınız, piyasa fiyatı değil. Bir teklifin iki bacağı da teklifin kendi fiyatında aynı değerdedir. Kurları başlıktaki çipten ayarlayın.",
+      "Kendi kurunuza göre — bu sizin referansınız, piyasa fiyatı değil. Bir teklifin iki bacağı da teklifin kendi fiyatında aynı değerdedir. Kurları başlıktaki çipten ayarlayın.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Bunun için yeterli coin yok (ücretler dahil).",
+    network: "Sunucuya bağlantı yok. İnternetini kontrol et ve birazdan tekrar dene.",
+    engine: "PEP-DEX hâlâ başlıyor. Lütfen biraz bekle ve tekrar dene.",
+    passphrase: "Parola yanlış.",
+    address: "Bu adres bu coin için geçerli değil.",
+    tooSmall: "Tutar çok küçük.",
   },
   common: {
     cancel: "İptal",

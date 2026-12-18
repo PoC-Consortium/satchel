@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Observer/main progress comparator (read-only oracle for the observer playground).
 
-Both the MAIN Satchel (:9739) and the OBSERVER Satchel (:9740) run the SAME seed,
+Both the MAIN Satchel (:9769) and the OBSERVER Satchel (:9770) run the SAME seed,
 so they hold the SAME swap under the SAME swap_id -- Main drives it, the observer
 follows. Post-#174/#175 the follower MIRRORS the owner: identical narrate-driving
 state and identical progress line (watching / confs / needed), modulo the few
@@ -28,7 +28,7 @@ sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 from framework import binaries  # noqa: E402
 from framework.util import pactd_rpc_or_none  # noqa: E402
 
-MAIN, OBS = 9739, 9740
+MAIN, OBS = 9769, 9770
 POLL_SECS = 1.0
 # The two daemons tick INDEPENDENTLY, so a few seconds' skew at every transition
 # is inherent, not a bug. Only flag a divergence that outlives that jitter by a
@@ -46,7 +46,7 @@ LOG = os.path.join(binaries.REPO_DIR, ".playground", "observer-compare.log")
 
 
 def rpc(port, method, *params, timeout=10):
-    base = "org.pocx.satchel" if port == MAIN else "org.pocx.satchel-observer"
+    base = "io.github.avivv7.pepdex" if port == MAIN else "io.github.avivv7.pepdex-observer"
     cookie_path = os.path.join(
         os.environ["LOCALAPPDATA"], base, "regtest", "pactd", ".cookie"
     )
@@ -135,7 +135,7 @@ def divergences(main, obs):
 def main():
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     log = open(LOG, "w", encoding="utf-8", buffering=1)
-    print("[cmp] comparing MAIN :9739 vs OBSERVER :9740 (read-only). MISMATCH = persistent divergence.")
+    print("[cmp] comparing MAIN :9769 vs OBSERVER :9770 (read-only). MISMATCH = persistent divergence.")
     log.write("# ts | swap_id | reason | MAIN | OBSERVER\n")
 
     streak = {}      # swap_id -> consecutive divergent polls

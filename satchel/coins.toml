@@ -36,6 +36,11 @@
 
 schema_version = 1
 
+# pep-dex: coins switched off entirely (not listed, not offered, not tradable),
+# built-ins included. Bitcoin PoCX is off for now; delete it from this list to
+# bring it back. (The test harness strips this line to keep its btcx tests.)
+disabled_coins = ["btcx"]
+
 # ---------------------------------------------------------------------------
 [[coin]]
 coin_id = "btcx"
@@ -126,3 +131,97 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = true }
   min_feerate_sat_vb = 10
   consensus  = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 19444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "rltc", genesis_hash = "530827f38f93b43ed12af0b3ad25a288dc02ed74d6d7857862df51fc56c416f9" }
   connection = { rpc_host = "127.0.0.1", rpc_port = 19643, auth_method = "cookie", datadir = "%NODEDIR%/Litecoin", cookie_subpath = "regtest/.cookie", wallet = "" }
+
+# ---------------------------------------------------------------------------
+# pep-dex: Pepecoin and Dogecoin. Values read from Pepecoin Core 1.1.0
+# (github.com/pepecoinppc/pepecoin @ 4fb5a0c) and Dogecoin Core 1.14.9
+# chainparams.cpp / chainparamsbase.cpp / policy.h on 2026-12-18.
+#
+# Both chains have NO SegWit: `segwit_v0 = false` makes the swap engine wrap
+# their HTLC as classic P2SH, and the empty `bech32_hrp` makes addresses
+# base58-only. Fee rules (policy.h): a tx needs >= 0.01 coin/kB to be mined
+# (DEFAULT_BLOCK_MIN_TX_FEE) -> min_feerate_sat_vb = 1000; outputs below
+# 0.01 coin cost an extra 0.01 fee and below 0.001 are rejected ->
+# dust_floor_sat = 1000000.
+#
+# No BIP113: consensus checks locktimes against the block timestamp (up to
+# 2 h in the future), not the median time past, so a time-locked refund can
+# confirm up to 2 h early -> locktime_skew_secs = 7200 widens the engine's
+# deadlines. 1-minute blocks, merge-mined (AuxPoW): default_confirmations
+# PEP 20 and DOGE 20 (~20 min) instead of the generic 10 (David, 18.12.2026).
+#
+# Electrum (mainnet): community servers from the KomodoPlatform/coins
+# electrums list (operators: pepeblocks.com, pepe.tips; DOGE: cipig/Komodo).
+# Probe 2026-12-18: electrum.pepelum.site, pep.electrum3.cipig.net and
+# doge.electrum3.cipig.net no longer resolve -> not listed. With only two
+# public servers, mainnet money reads need BOTH (integrity quorum 2); a third,
+# operator-run server is strongly recommended before real volume. Vetted with
+# `cargo run -p libswap --example electrum_probe -- pep --all` (GitHub
+# workflow "PEP Electrum Probe"). The operator's own servers get added here.
+
+[[coin]]
+coin_id = "pep"
+display_name = "Pepecoin"
+symbol = "PEP"
+decimals = 8
+bip32_coin_type = 3434       # SLIP-44 "PEPE / Pepecoin Core"
+target_spacing_secs = 60
+icon = "pep.svg"
+capabilities = { cltv = true, segwit_v0 = false, taproot = false }
+
+  [coin.mainnet]
+  min_feerate_sat_vb = 1000
+  dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 20
+  consensus  = { header_format = "auxpow", magic = "c0a0f0e0", default_p2p_port = 33874, p2pkh_prefix = 56, p2sh_prefix = 22, wif_prefix = 158, bech32_hrp = "", genesis_hash = "37981c0c48b8d48965376c8a42ece9a0838daadb93ff975cb091f57f8c2a5faa" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 33873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum.pepeblocks.com:50002", "ssl://electrum.pepe.tips:50002"] }
+
+  [coin.testnet]
+  min_feerate_sat_vb = 1000
+  dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 20
+  consensus  = { header_format = "auxpow", magic = "fec1dbcc", default_p2p_port = 44874, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, bech32_hrp = "", genesis_hash = "f9f4ea4ae7f6ea4c55040ede2019ba0a53e262f46ec9bce3dcda2cb11f96fc52" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 44873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
+
+  [coin.regtest]
+  min_feerate_sat_vb = 1000
+  dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  consensus  = { header_format = "auxpow", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "", genesis_hash = "770975b0f98319520694563de107ff94fd501c0d1c16f3a405868faf36b51c28" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 18601, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "regtest/.cookie", wallet = "" }
+
+# ---------------------------------------------------------------------------
+[[coin]]
+coin_id = "doge"
+display_name = "Dogecoin"
+symbol = "DOGE"
+decimals = 8
+bip32_coin_type = 3          # SLIP-44
+target_spacing_secs = 60
+icon = "doge.svg"
+capabilities = { cltv = true, segwit_v0 = false, taproot = false }
+
+  [coin.mainnet]
+  min_feerate_sat_vb = 1000
+  dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 20
+  consensus  = { header_format = "auxpow", magic = "c0c0c0c0", default_p2p_port = 22556, p2pkh_prefix = 30, p2sh_prefix = 22, wif_prefix = 158, bech32_hrp = "", genesis_hash = "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 22555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://doge.electrum1.cipig.net:20060", "ssl://doge.electrum2.cipig.net:20060"] }
+
+  [coin.testnet]
+  min_feerate_sat_vb = 1000
+  dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 20
+  consensus  = { header_format = "auxpow", magic = "fcc1b7dc", default_p2p_port = 44556, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, bech32_hrp = "", genesis_hash = "bb0a78264637406b6360aad926284d544d7049f45189db5664f3c4d07350559e" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 44555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
+
+  [coin.regtest]
+  min_feerate_sat_vb = 1000
+  dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  consensus  = { header_format = "auxpow", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "", genesis_hash = "3d2160a3b5dc4a9d62e7e66a295f70313ac808440ef7400d6c0772171ce973a5" }
+  connection = { rpc_host = "127.0.0.1", rpc_port = 18801, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "regtest/.cookie", wallet = "" }

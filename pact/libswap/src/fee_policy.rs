@@ -163,11 +163,22 @@ impl FeeBumpPolicy {
     /// market term bounds it from above by construction. `value_at_risk` is the
     /// leg amount (claim/recover); `vsize` the spend's virtual size.
     pub fn target_feerate(&self, market_sat_vb: u64, value_at_risk: u64, vsize: u64) -> u64 {
+        self.target_feerate_capped(market_sat_vb, value_at_risk, vsize, self.max_feerate_sat_vb)
+    }
+
+    /// [`Self::target_feerate`] with an explicit ceiling (sat/vB) — pep-dex:
+    /// the per-chain ceiling from `ChainParams::fee_ceiling_sat_kvb`, so
+    /// Pepecoin/Dogecoin (>= 1000 sat/vB to be mined) are not clamped to the
+    /// Bitcoin-scaled operator ceiling.
+    pub fn target_feerate_capped(
+        &self,
+        market_sat_vb: u64,
+        value_at_risk: u64,
+        vsize: u64,
+        ceiling_sat_vb: u64,
+    ) -> u64 {
         let value_cap = value_at_risk.saturating_mul(FEE_CAP_PCT) / 100 / vsize.max(1);
-        market_sat_vb
-            .min(value_cap)
-            .min(self.max_feerate_sat_vb)
-            .max(1)
+        market_sat_vb.min(value_cap).min(ceiling_sat_vb).max(1)
     }
 
     /// Bump target for a **claim** spend (redeem / refund / redeem-CPFP) — bounded

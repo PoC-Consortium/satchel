@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Typography } from "@mui/material";
+import { Alert, Box, Button, Typography } from "@mui/material";
+import { ReceiveDialog } from "../dialogs/WalletActions";
 import { useApp } from "../AppContext";
 import { useConfirmDisable } from "../ui/ConfirmProvider";
 import { useT } from "../i18n";
@@ -12,17 +13,35 @@ import { assessLockFunds, type LockFunds } from "../api/tauri";
 // it too — this just surfaces it before the click). Renders nothing when funds
 // are sufficient or the check couldn't run.
 export default function InsufficientFunds({ check }: { check: LockFunds | null }) {
-  const { symOf } = useApp();
+  const { symOf, coins } = useApp();
   const t = useT();
+  // pep-dex: say how much is missing and offer to receive it right here.
+  const [receiving, setReceiving] = useState(false);
   if (!check || check.ok) return null;
   const sym = symOf(check.coin);
+  const coin = coins.find((c) => c.id === check.coin);
+  const missing = Math.max(0, check.needSat - check.haveSat);
   return (
-    <Alert severity="error" sx={{ py: 0.5, fontSize: 12.5 }}>
-      {t("funds.insufficient", {
-        sym,
-        need: fmtBare(check.needSat),
-        have: fmtBare(check.haveSat),
-      })}
+    <Alert
+      severity="error"
+      sx={{ py: 0.5, fontSize: 12.5, alignItems: "center" }}
+      action={
+        coin ? (
+          <Button color="inherit" size="small" variant="outlined" onClick={() => setReceiving(true)}>
+            {t("wallets.receive")}
+          </Button>
+        ) : undefined
+      }
+    >
+      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t("simple.missing", { amt: fmtBare(missing), sym })}</Typography>
+      <Typography sx={{ fontSize: 12 }}>
+        {t("funds.insufficient", {
+          sym,
+          need: fmtBare(check.needSat),
+          have: fmtBare(check.haveSat),
+        })}
+      </Typography>
+      {receiving && coin && <ReceiveDialog coin={coin} onClose={() => setReceiving(false)} />}
     </Alert>
   );
 }

@@ -1,0 +1,47 @@
+# pep-dex: prüft die in satchel/coins.toml eingetragenen Mainnet-Electrum-
+# Server für Pepecoin und Dogecoin mit dem ECHTEN Satchel-Code (TLS,
+# Protokoll >= 1.4, Genesis-Block der richtigen Chain). Auf Knopfdruck und
+# bei Änderungen an coins.toml. Ein Server, der nicht antwortet oder zur
+# falschen Chain gehört, färbt den Lauf rot.
+
+name: PEP Electrum Probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      history_address:
+        description: "Optional: PEP-Adresse fuer die Wallet-Sync-Diagnose"
+        required: false
+        default: ""
+  push:
+    branches: [master]
+    paths: [satchel/coins.toml, .github/workflows/pep-probe.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        coin: [pep, doge, ltc]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - name: Probe ${{ matrix.coin }} mainnet servers
+        working-directory: pact
+        run: cargo run --locked -p libswap --example electrum_probe -- ${{ matrix.coin }} --all
+
+  history:
+    if: ${{ github.event.inputs.history_address != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - name: Wallet-sync diagnostic
+        working-directory: pact
+        env:
+          ADDR: ${{ github.event.inputs.history_address }}
+        run: cargo run --locked -p libswap --example electrum_probe -- pep --history "$ADDR"

@@ -13,7 +13,7 @@ import { APP_VERSION } from "./version";
 
 // In-app update notifications — the Phoenix pattern (phoenix-pocx
 // AppUpdateService). On startup and every 6h we ask the Rust backend to check
-// GitHub releases (PoC-Consortium/satchel); when a newer one exists the sidebar
+// GitHub releases (Avivv7/pep-dex); when a newer one exists the sidebar
 // shows a badge that opens a dialog. A dismissed version is remembered so the
 // badge stays quiet until the NEXT release. Everything degrades silently: no
 // Tauri, offline, or no releases yet → no badge, no error.

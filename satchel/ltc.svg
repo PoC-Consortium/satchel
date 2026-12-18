@@ -1,13 +1,2 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Litecoin badge. Brand blue (#345D9D) disc with a white Ł.
-     Hand-drawn geometric glyph (no font dependency) so it renders crisply
-     at the 26px coin-badge size in any bundle. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <circle cx="256" cy="256" r="256" fill="#345D9D"/>
-  <g fill="#FFFFFF">
-    <!-- L stem + foot -->
-    <path d="M222 132 h62 v168 h92 v48 H222 Z"/>
-    <!-- diagonal slash through the stem -->
-    <path d="M188 276 L312 214 L326 246 L202 308 Z"/>
-  </g>
-</svg>
+<!-- Litecoin coin icon from the cryptocurrency-icons package (CC0-1.0, spothq/cryptocurrency-icons), disc recoloured to the Litecoin brand blue #345D9D. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g fill="none" fill-rule="evenodd"><circle cx="16" cy="16" r="16" fill="#345D9D"/><path fill="#FFF" d="M10.427 19.214L9 19.768l.688-2.759 1.444-.58L13.213 8h5.129l-1.519 6.196 1.41-.571-.68 2.75-1.427.571-.848 3.483H23L22.127 24H9.252z"/></g></svg>

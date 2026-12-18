@@ -22,7 +22,7 @@ use std::sync::Mutex;
 
 use crate::adaptor_swap::AdaptorState;
 use crate::chain::{ChainBackend, MultiBackend, SendFee};
-use crate::htlc::extract_preimage;
+use crate::htlc::{extract_preimage, spend_items};
 use crate::keys::{hash_preimage, swap_id, DeriveScope, PactSeed};
 use crate::messages::{self, AbortBody, AcceptBody, ChainRef, Envelope, FundedBody, InitBody};
 use crate::params::{ChainParams, Network};
@@ -497,6 +497,21 @@ pub(crate) fn action_margins(network: Network) -> (u64, u64, u64) {
     }
 }
 
+/// pep-dex: [`action_margins`] for a deadline against a timelock on `chain`,
+/// widened by the chain's `locktime_skew_secs` (Pepecoin/Dogecoin: 2 h — no
+/// BIP113, so a miner can confirm a time-locked refund up to 2 h before its
+/// locktime by stamping the block in the future). Regtest stays exempt.
+pub(crate) fn action_margins_for(chain: &ChainRef) -> (u64, u64, u64) {
+    let (fund, reveal, redeem_a) = action_margins(chain.network);
+    if chain.network == Network::Regtest {
+        return (fund, reveal, redeem_a);
+    }
+    let skew = chain_params(chain)
+        .map(|p| p.locktime_skew_secs)
+        .unwrap_or(0);
+    (fund + skew, reveal + skew, redeem_a + skew)
+}
+
 /// The conservative "now" for a §7.4 action-deadline gate against a timelock
 /// on one chain: the later of our NTP-synced wall clock and that chain's MTP.
 /// MTP *lags* wall-clock (§7.2), so for a "stop acting in time" deadline,
@@ -564,24 +579,53 @@ pub(crate) fn action_safe(clock: u64, margin: u64, deadline: u32) -> bool {
 /// would reject — or one that leaves no room for the §7.4 action margins.
 /// Regtest is exempt (§7.5). The UI's Short/Medium/Long presets all satisfy
 /// this; this guards the CLI and any future caller.
+#[cfg(test)]
 fn validate_offer_offsets(network: Network, t1_secs: u32, t2_secs: u32) -> Result<()> {
+    validate_offer_offsets_skewed(network, t1_secs, t2_secs, 0, 0)
+}
+
+/// pep-dex: [`validate_offer_offsets`] with each chain's lock-time skew
+/// (`ChainParams::locktime_skew_secs`; Pepecoin/Dogecoin 2 h). Bob's fund
+/// deadline moves earlier by chain B's skew, and the T1 − T2 gap grows by how
+/// much more chain A is skewed than chain B, so the participant keeps the
+/// same redeem window as on BIP113 chains.
+fn validate_offer_offsets_skewed(
+    network: Network,
+    t1_secs: u32,
+    t2_secs: u32,
+    skew_a: u64,
+    skew_b: u64,
+) -> Result<()> {
     ensure!(t2_secs < t1_secs, "spec §7.1: T2 must be < T1");
     if network == Network::Regtest {
         return Ok(());
     }
     let (fund_margin, _, _) = action_margins(network);
+    let fund_margin = fund_margin + skew_b;
     ensure!(
         u64::from(t2_secs) >= fund_margin,
         "T2 must be ≥ {}h out so Bob can fund before the §7.4 deadline (got {}h)",
         fund_margin / 3600,
         t2_secs / 3600
     );
+    let min_gap = 4 * 3600 + skew_a.saturating_sub(skew_b);
     ensure!(
-        t1_secs - t2_secs >= 4 * 3600,
-        "spec §7.3: T1 − T2 must be ≥ 4h (got {}h)",
+        u64::from(t1_secs - t2_secs) >= min_gap,
+        "spec §7.3: T1 − T2 must be ≥ {}h (got {}h)",
+        min_gap / 3600,
         (t1_secs - t2_secs) / 3600
     );
     Ok(())
+}
+
+/// The lock-time skew of a coin on a network (0 if unknown) — pep-dex.
+fn locktime_skew(coin_id: &str, network: Network) -> u64 {
+    chain_params(&ChainRef {
+        coin_id: coin_id.to_string(),
+        network,
+    })
+    .map(|p| p.locktime_skew_secs)
+    .unwrap_or(0)
 }
 
 /// Min-relay floor (sat/vB) for the cooperative-redeem feerate negotiated into
@@ -697,6 +741,11 @@ pub(crate) fn htlc_vout_in(tx: &bitcoin::Transaction, spk: &ScriptBuf, amount: u
 /// fast chains (<5-min blocks, e.g. BTCX's 2-min spacing) → 10; slower chains
 /// (≥5-min blocks, e.g. Bitcoin's 10-min) → 6, the classic Bitcoin finality rule.
 pub fn default_confirmations(chain: &ChainParams) -> u32 {
+    // pep-dex: a per-chain default from coins.toml wins (Pepecoin/Dogecoin:
+    // 1-minute blocks on small/merged-mined chains need far more than 10).
+    if chain.network != Network::Regtest && chain.default_confirmations > 0 {
+        return chain.default_confirmations;
+    }
     match (chain.network, chain.target_spacing_secs < 300) {
         (Network::Regtest, _) => 1,
         (_, true) => 10,
@@ -1148,12 +1197,13 @@ impl Engine {
                 // The nodeless wallet is the BIP-86 branch of the same
                 // mnemonic (docs/design/NODELESS_WALLET.md D1) — the descriptor
                 // kind is now explicit at open (wallet-btcx).
-                let handle = self.wallet_manager.open(
-                    coin_id,
-                    params,
-                    seed.wallet(),
-                    crate::keys::DescriptorKind::Bip86,
-                )?;
+                // pep-dex: chains without Taproot/SegWit (Pepecoin, Dogecoin)
+                // get a BIP-44 P2PKH wallet; every upstream coin (all
+                // Taproot-capable) keeps BIP-86 unchanged.
+                let kind = wallet_kind_for(coin_id)?;
+                let handle = self
+                    .wallet_manager
+                    .open(coin_id, params, seed.wallet(), kind)?;
                 let worker = self
                     .wallet_manager
                     .ensure_worker(coin_id, params, home, &handle)?;
@@ -1326,7 +1376,10 @@ impl Engine {
 
     fn funding_fee(&self, backend: &MultiBackend, amount: u64) -> Result<SendFee> {
         let market = backend.fee_rate_for_kvb(backend.funding_conf_target(), false)?;
-        let ceiling = self.fee_bump.max_feerate_sat_vb.saturating_mul(1000);
+        // pep-dex: per-chain ceiling (never below 10x the chain's minimum).
+        let ceiling = backend
+            .params()
+            .fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb);
         let rate = market.min(ceiling);
         ensure!(
             rate >= backend.params().min_feerate_sat_kvb,
@@ -1340,12 +1393,24 @@ impl Engine {
         Ok(SendFee::RatePerKvb(rate))
     }
 
+    #[cfg(test)]
     fn check_funding_economics(amount: u64, market_kvb: u64) -> Result<()> {
+        Self::check_funding_economics_on(amount, market_kvb, 330, REDEEM_TX_VSIZE)
+    }
+
+    /// pep-dex: [`Self::check_funding_economics`] with the leg's own dust base
+    /// (`max(330, chain dust floor)`) and redeem size (P2WSH or P2SH).
+    fn check_funding_economics_on(
+        amount: u64,
+        market_kvb: u64,
+        dust_base: u64,
+        redeem_vsize: u64,
+    ) -> Result<()> {
         let reserve_rate = market_kvb
             .div_ceil(1000)
             .saturating_mul(3)
             .max(crate::swap::OFFER_PLANNING_FEERATE);
-        let minimum = 330u64.saturating_add(reserve_rate.saturating_mul(REDEEM_TX_VSIZE));
+        let minimum = dust_base.saturating_add(reserve_rate.saturating_mul(redeem_vsize));
         ensure!(
             amount >= minimum,
             "leg too small for current settlement fee reserve (need {minimum} sat)"
@@ -1360,10 +1425,21 @@ impl Engine {
             return Ok(());
         }
         let backend = self.backend(chain)?;
+        let params = backend.params();
         let rate = backend
             .fee_rate_for_kvb(backend.funding_conf_target(), false)?
-            .min(self.fee_bump.max_feerate_sat_vb.saturating_mul(1000));
-        Self::check_funding_economics(amount, rate)
+            .min(params.fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb));
+        // pep-dex: the leg's own dust base and redeem size.
+        let redeem_vsize = match crate::registry::htlc_wrap_for(&chain.coin_id)? {
+            crate::htlc::HtlcWrap::P2wsh => REDEEM_TX_VSIZE,
+            crate::htlc::HtlcWrap::P2sh => crate::swap::REDEEM_TX_VSIZE_P2SH,
+        };
+        Self::check_funding_economics_on(
+            amount,
+            rate,
+            330u64.max(params.dust_floor_sat),
+            redeem_vsize,
+        )
     }
 
     /// The cooperative-redeem feerate (sat/vB) the initiator fixes at init for
@@ -1605,10 +1681,20 @@ impl Engine {
         // The clamp is written panic-safe: `u64::clamp` panics if `min > max`,
         // and a low `max_feerate_sat_vb` (< FUNDING_FEERATE_FALLBACK) would
         // otherwise crash here, so the floor drops with the ceiling.
-        let max_feerate = self.fee_bump.max_feerate_sat_vb;
+        // pep-dex: per-chain ceiling and floor — Pepecoin/Dogecoin funding pays
+        // >= 1000 sat/vB, so the Bitcoin-scaled 500 cap would under-reserve.
+        let (max_feerate, min_feerate) = match chain_params(chain) {
+            Ok(p) => (
+                p.fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb) / 1000,
+                p.min_feerate_sat_kvb.div_ceil(1000),
+            ),
+            Err(_) => (self.fee_bump.max_feerate_sat_vb, 0),
+        };
+        let floor = FUNDING_FEERATE_FALLBACK.max(min_feerate).min(max_feerate);
         let ceiling = live
+            .max(min_feerate)
             .saturating_mul(self.fee_bump.funding.reservation_mult)
-            .clamp(FUNDING_FEERATE_FALLBACK.min(max_feerate), max_feerate);
+            .clamp(floor, max_feerate);
         ceiling.saturating_mul(FUNDING_VSIZE_EST)
     }
 
@@ -2845,7 +2931,7 @@ impl Engine {
             return Ok(None); // pre-accept: nobody to relay to yet
         };
         let net = chain.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(chain);
         if let Ok(mtp) = self.backend(chain)?.tip_median_time() {
             if !action_safe(deadline_clock(net, local_now(), mtp), fund_margin, deadline) {
                 return Ok(None); // §7.4: too late to commit this leg — let it age out
@@ -3346,7 +3432,7 @@ impl Engine {
                 // MUST keep fee-bumping it to confirmation.
                 if rec.state == AdaptorState::Signed {
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let mtp = self.backend(&rec.chain_b)?.tip_median_time()?;
                     let now = deadline_clock(net, local_now(), mtp);
                     ensure!(
@@ -4015,7 +4101,7 @@ impl Engine {
                 if rec.state == Signed && both_funded && self.v2_owns_redeem_payout(rec)? {
                     let backend_b = self.backend(&rec.chain_b)?;
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let now = deadline_clock(net, local_now(), backend_b.tip_median_time()?);
                     if action_safe(now, reveal_margin, rec.t2) {
                         let op_b = outpoint(&rec.funding_b_txid, rec.funding_b_vout)?;
@@ -4097,7 +4183,7 @@ impl Engine {
                     && rec.funding_b_txid.is_none()
                 {
                     let net = rec.chain_b.network;
-                    let (fund_margin, _, _) = action_margins(net);
+                    let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
                     let fundable = match self.backend(&rec.chain_b)?.tip_median_time() {
                         Ok(mtp) => {
                             action_safe(deadline_clock(net, local_now(), mtp), fund_margin, rec.t2)
@@ -4126,7 +4212,7 @@ impl Engine {
                         // Bob's funds. Conservative: an unreadable clock does not
                         // gate (a transient node hiccup must not strand a swap).
                         let net = rec.chain_b.network;
-                        let (fund_margin, _, _) = action_margins(net);
+                        let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
                         if let Ok(mtp) = self.backend(&rec.chain_b)?.tip_median_time() {
                             let now = deadline_clock(net, local_now(), mtp);
                             if !action_safe(now, fund_margin, rec.t2) {
@@ -4348,7 +4434,7 @@ impl Engine {
             let deadline = if chain.coin_id == rec.chain_b.coin_id {
                 u64::from(rec.t2)
             } else {
-                u64::from(rec.t1).saturating_sub(action_margins(chain.network).2)
+                u64::from(rec.t1).saturating_sub(action_margins_for(chain).2)
             };
             let now = deadline_clock(chain.network, local_now(), backend.tip_median_time()?);
             Some(deadline.saturating_sub(now))
@@ -4551,7 +4637,7 @@ impl Engine {
         // → T2) with the fund margin; past it, let it stall → refund.
         let deadline = if leg == "a" { rec.t1 } else { rec.t2 };
         let net = chain.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(chain);
         let now = deadline_clock(net, local_now(), backend.tip_median_time()?);
         if !action_safe(now, fund_margin, deadline) {
             return Ok(None);
@@ -4989,7 +5075,7 @@ impl Engine {
             // Funding later shrinks Alice's redeem window to nothing and just
             // wastes fees — she would abort and both would refund.
             let net = rec.chain_b.network;
-            let (fund_margin, _, _) = action_margins(net);
+            let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
             let mtp = self.backend(&rec.chain_b)?.tip_median_time()?;
             let now = deadline_clock(net, local_now(), mtp);
             ensure!(
@@ -5185,9 +5271,12 @@ impl Engine {
         // the value at risk + ceiling), not raw market floored at 1000 — so the
         // first broadcast is competitive and the nurse is a rare safety net.
         let fee = spend_fee_sat(
-            self.fee_bump
-                .claim_feerate(backend.fee_rate_sat_per_vb()?, amount, REFUND_TX_VSIZE),
-            REFUND_TX_VSIZE,
+            self.fee_bump.claim_feerate(
+                backend.fee_rate_sat_per_vb()?,
+                amount,
+                htlc.refund_vsize(),
+            ),
+            htlc.refund_vsize(),
         );
         let refund_tx = build_refund_tx(&htlc, outpoint, amount, destination, fee, &key)?;
         rec.refund_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&refund_tx));
@@ -5234,7 +5323,7 @@ impl Engine {
                 // chain B — he could then take *both* legs. Past the deadline we
                 // refuse and fall back to the T1 refund of our own leg.
                 let net = rec.chain_b.network;
-                let (_, reveal_margin, _) = action_margins(net);
+                let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                 let mtp = backend.tip_median_time()?;
                 let now = deadline_clock(net, local_now(), mtp);
                 ensure!(
@@ -5271,9 +5360,9 @@ impl Engine {
                     self.fee_bump.claim_feerate(
                         backend.fee_rate_for(backend.funding_conf_target(), false)?,
                         rec.amount_b,
-                        REDEEM_TX_VSIZE,
+                        htlc.redeem_vsize(),
                     ),
-                    REDEEM_TX_VSIZE,
+                    htlc.redeem_vsize(),
                 );
                 let tx = build_redeem_tx(
                     &htlc,
@@ -5358,9 +5447,9 @@ impl Engine {
                     self.fee_bump.claim_feerate(
                         backend_a.fee_rate_for(backend_a.funding_conf_target(), false)?,
                         rec.amount_a,
-                        REDEEM_TX_VSIZE,
+                        htlc.redeem_vsize(),
                     ),
-                    REDEEM_TX_VSIZE,
+                    htlc.redeem_vsize(),
                 );
                 let tx = build_redeem_tx(
                     &htlc,
@@ -5479,9 +5568,9 @@ impl Engine {
                     self.fee_bump.claim_feerate(
                         backend.fee_rate_sat_per_vb()?,
                         amount,
-                        REFUND_TX_VSIZE,
+                        htlc.refund_vsize(),
                     ),
-                    REFUND_TX_VSIZE,
+                    htlc.refund_vsize(),
                 );
                 build_refund_tx(&htlc, outpoint, amount, destination, fee, &key)?
             }
@@ -5607,7 +5696,7 @@ impl Engine {
     /// node hiccup never aborts a still-fundable swap.
     fn fund_deadline_passed(&self, rec: &SwapRecord) -> bool {
         let net = rec.chain_b.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
         let Ok(backend) = self.backend(&rec.chain_b) else {
             return false;
         };
@@ -5625,7 +5714,7 @@ impl Engine {
     /// handling.
     fn fund_deadline_passed_a(&self, rec: &SwapRecord) -> bool {
         let net = rec.chain_a.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(&rec.chain_a);
         let Ok(backend) = self.backend(&rec.chain_a) else {
             return false;
         };
@@ -5894,7 +5983,6 @@ impl Engine {
     /// on chain A. Once the follow evaluator has cached a spend the swap is
     /// settling toward its purge — no line (better silent than stale).
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-    #[allow(clippy::too_many_arguments)]
     fn swap_progress_followed(
         &self,
         swap_id: &str,
@@ -7697,10 +7785,8 @@ impl Engine {
                 Ok(None) => {
                     let ws = htlc.witness_script();
                     let probe = |tx: &bitcoin::Transaction, idx: usize| {
-                        tx.input[idx]
-                            .witness
-                            .last()
-                            .map(|w| w == ws.as_bytes())
+                        spend_items(&tx.input[idx])
+                            .and_then(|items| items.last().map(|w| w == ws.as_bytes()))
                             .unwrap_or(false)
                     };
                     let wallet_class = self
@@ -8606,10 +8692,8 @@ impl Engine {
             let created_at = rec.created_at;
             move || {
                 let probe = |tx: &bitcoin::Transaction, idx: usize| {
-                    tx.input[idx]
-                        .witness
-                        .last()
-                        .map(|w| w == ws.as_bytes())
+                    spend_items(&tx.input[idx])
+                        .and_then(|items| items.last().map(|w| w == ws.as_bytes()))
                         .unwrap_or(false)
                 };
                 self.wallet_leg_evidence(&chain, &spk, amount, created_at, &classify, &probe)
@@ -8947,11 +9031,7 @@ impl Engine {
         let Some(index) = tx.input.iter().position(|i| i.previous_output == op) else {
             return Ok(None);
         };
-        let witness = tx.input[index]
-            .witness
-            .iter()
-            .map(|v| v.to_vec())
-            .collect::<Vec<_>>();
+        let witness = spend_items(&tx.input[index]).unwrap_or_default();
         let Some(secret) = extract_preimage(&witness, &p.hash_h) else {
             return Ok(None);
         };
@@ -9077,7 +9157,7 @@ impl Engine {
                     // Only auto-redeem (reveal s) while we are still inside the §7.4
                     // reveal deadline (T2 − 2h); past it, fall through to the refund.
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let now = deadline_clock(net, local_now(), backend_b.tip_median_time()?);
                     if action_safe(now, reveal_margin, rec.t2) {
                         match backend_b.get_txout(&outpoint_b, &htlc_b_spk)? {
@@ -9138,7 +9218,7 @@ impl Engine {
                     // safely (§7.4 reveal deadline T2 − 2h): fall back to the T1
                     // refund of chain A rather than chase a redeem we can't finish.
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let now = deadline_clock(net, local_now(), backend_b.tip_median_time()?);
                     if action_safe(now, reveal_margin, rec.t2) {
                         if let Some((outpoint, confs)) = self.locate_funding(rec, "b")? {
@@ -9656,7 +9736,7 @@ impl Engine {
         let remaining = if is_redeem {
             let deadline = match rec.role {
                 Role::Initiator => u64::from(rec.t2),
-                _ => u64::from(rec.t1).saturating_sub(action_margins(chain.network).2),
+                _ => u64::from(rec.t1).saturating_sub(action_margins_for(chain).2),
             };
             let now = deadline_clock(chain.network, local_now(), backend.tip_median_time()?);
             Some(deadline.saturating_sub(now))
@@ -9679,9 +9759,9 @@ impl Engine {
             .script_pubkey
             .clone();
         let vsize = if is_redeem {
-            REDEEM_TX_VSIZE
+            htlc.redeem_vsize()
         } else {
-            REFUND_TX_VSIZE
+            htlc.refund_vsize()
         };
         let old_fee = amount.saturating_sub(
             old_tx
@@ -9729,6 +9809,7 @@ impl Engine {
         // Core-accurate dust for the real sweep output type (P2WPKH → 294), not
         // the conservative 546 — else a small-value claim bump is refused when
         // the network would still relay it.
+        // pep-dex: raised to the chain's dust floor (Pepecoin/Dogecoin 0.01).
         let dustless = amount
             > new_fee
                 + crate::swap::dust_threshold(
@@ -9737,7 +9818,8 @@ impl Engine {
                         .first()
                         .context("settlement has no output")?
                         .script_pubkey,
-                );
+                )
+                .max(htlc.min_output_sat);
         if target_kvb <= old_feerate_kvb || !dustless {
             return self.reanchor_if_evicted(rec, backend, &old_tx, &old_txid);
         }
@@ -9748,7 +9830,7 @@ impl Engine {
         let outpoint = old_tx
             .input
             .iter()
-            .find(|input| input.witness.last() == Some(script.as_bytes()))
+            .find(|input| spends_script(input, &script))
             .context("settlement has no matching HTLC input")?
             .previous_output;
         let seed = self.store.seed()?;
@@ -9885,7 +9967,7 @@ impl Engine {
             old_tx
                 .input
                 .iter()
-                .find(|input| input.witness.last() == Some(script.as_bytes()))
+                .find(|input| spends_script(input, &script))
                 .map(|input| input.previous_output),
             old_tx
                 .output
@@ -9983,7 +10065,7 @@ impl Engine {
         // let it stall → refund.
         let deadline = if leg == "a" { rec.t1 } else { rec.t2 };
         let net = chain.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(chain);
         let now = deadline_clock(net, local_now(), backend.tip_median_time()?);
         if !action_safe(now, fund_margin, deadline) {
             return Ok(None);
@@ -10004,7 +10086,9 @@ impl Engine {
             old_feerate_kvb,
             market_kvb,
             incr_kvb,
-            self.fee_bump.max_feerate_sat_vb.saturating_mul(1000),
+            backend
+                .params()
+                .fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb),
             self.fee_bump.funding.reservation_mult,
         ) else {
             return Ok(None);
@@ -10105,10 +10189,19 @@ impl Engine {
         let destination = backend
             .params()
             .parse_address(&backend.wallet_new_address()?)?;
+        // pep-dex: per-chain ceiling instead of the Bitcoin-scaled operator one.
+        let ceiling_vb = backend
+            .params()
+            .fee_ceiling_sat_kvb(self.fee_bump.max_feerate_sat_vb)
+            / 1000;
         let fee = spend_fee_sat(
-            self.fee_bump
-                .target_feerate(backend.fee_rate_sat_per_vb()?, amount, REFUND_TX_VSIZE),
-            REFUND_TX_VSIZE,
+            self.fee_bump.target_feerate_capped(
+                backend.fee_rate_sat_per_vb()?,
+                amount,
+                htlc.refund_vsize(),
+                ceiling_vb,
+            ),
+            htlc.refund_vsize(),
         );
         let refund_tx = build_refund_tx(&htlc, outpoint, amount, destination, fee, &key)?;
         let mut updated = rec.clone();
@@ -10823,10 +10916,33 @@ impl Engine {
         protocol: Option<&str>,
     ) -> Result<String> {
         self.ensure_network_allowed(network)?;
-        validate_offer_offsets(network, t1_secs, t2_secs)?;
+        // pep-dex: the maker is the initiator — chain A is what they give.
+        validate_offer_offsets_skewed(
+            network,
+            t1_secs,
+            t2_secs,
+            locktime_skew(&give.0, network),
+            locktime_skew(&get.0, network),
+        )?;
         // Reject a swap that could fund but then strand, unspendable above dust
         // once fees are paid near its deadline — BEFORE it ever reaches a board.
-        crate::swap::ensure_leg_values_viable(give.1, get.1)?;
+        // pep-dex: each leg against its own chain's minimum.
+        crate::swap::ensure_leg_values_viable_on(
+            (
+                chain_params(&ChainRef {
+                    coin_id: give.0.clone(),
+                    network,
+                })?,
+                give.1,
+            ),
+            (
+                chain_params(&ChainRef {
+                    coin_id: get.0.clone(),
+                    network,
+                })?,
+                get.1,
+            ),
+        )?;
         let proto = resolve_offer_protocol(&give.0, &get.0, network, protocol)?;
         // Don't advertise a swap we can't service: both legs' nodes must be live.
         let chain_a = ChainRef {
@@ -11123,6 +11239,12 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // pep-dex: each leg against its own chain's minimum (Pepecoin/Dogecoin
+        // dust 0.01 coin), on top of the chain-agnostic gate.
+        crate::swap::ensure_leg_values_viable_on(
+            (chain_params(&chain_a)?, body.give_amount),
+            (chain_params(&chain_b)?, body.get_amount),
+        )?;
         self.ensure_chains_live(&[&chain_a, &chain_b])?;
         // Taking means WE fund the maker's `get` leg — refuse if we can't.
         self.ensure_can_fund(network, &body.get_asset, body.get_amount)?;
@@ -11192,7 +11314,14 @@ impl Engine {
     ) -> Result<String> {
         self.ensure_network_allowed(network)?;
         ensure!(give.0 != get.0, "give and get must be different coins");
-        validate_offer_offsets(network, t1_secs, t2_secs)?;
+        // pep-dex: the maker is the initiator — chain A is what they give.
+        validate_offer_offsets_skewed(
+            network,
+            t1_secs,
+            t2_secs,
+            locktime_skew(&give.0, network),
+            locktime_skew(&get.0, network),
+        )?;
         // Reject unknown coins / unsupported pairs up front, exactly as a board
         // offer would be (so a slip never advertises a pair the engine can't run).
         let chain_a = ChainRef {
@@ -11285,6 +11414,12 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // pep-dex: each leg against its own chain's minimum (Pepecoin/Dogecoin
+        // dust 0.01 coin), on top of the chain-agnostic gate.
+        crate::swap::ensure_leg_values_viable_on(
+            (chain_params(&chain_a)?, body.give_amount),
+            (chain_params(&chain_b)?, body.get_amount),
+        )?;
         self.ensure_chains_live(&[&chain_a, &chain_b])?;
         // Taking means WE fund the maker's `get` leg — refuse if we can't.
         self.ensure_can_fund(network, &body.get_asset, body.get_amount)?;
@@ -12401,9 +12536,15 @@ impl Engine {
             coin_id: coin_id.to_string(),
             network,
         };
+        // pep-dex: the fallback never undercuts the coin's own minimum
+        // (Pepecoin/Dogecoin: 1000 sat/vB = 0.01 coin/kB).
+        let floor = chain_params(&chain)
+            .map(|p| p.min_feerate_sat_kvb.div_ceil(1000))
+            .unwrap_or(0)
+            .max(FALLBACK_SAT_PER_VB);
         match self.backend(&chain).and_then(|b| b.fee_rate_sat_per_vb()) {
-            Ok(rate) => (rate, false),
-            Err(_) => (FALLBACK_SAT_PER_VB, true),
+            Ok(rate) => (rate.max(floor), false),
+            Err(_) => (floor, true),
         }
     }
 
@@ -12445,6 +12586,26 @@ impl Engine {
         let (get_rate, get_fallback) = self.fee_rate_or_fallback(network, get_coin);
 
         let leg = |name: &str, vbytes: u64, rate: u64| serde_json::json!({ "name": name, "vbytes": vbytes, "fee_sat": spend_fee_sat(rate, vbytes) });
+        // pep-dex: sizes follow each coin's HTLC wrap (P2SH spends are larger).
+        let p2sh = |coin: &str| {
+            matches!(
+                crate::registry::htlc_wrap_for(coin),
+                Ok(crate::htlc::HtlcWrap::P2sh)
+            )
+        };
+        let (fund_vb, refund_vb) = if p2sh(give_coin) {
+            (
+                crate::swap::FUND_TX_VSIZE_LEGACY,
+                crate::swap::REFUND_TX_VSIZE_P2SH,
+            )
+        } else {
+            (FUND_TX_VSIZE, REFUND_TX_VSIZE)
+        };
+        let redeem_vb = if p2sh(get_coin) {
+            crate::swap::REDEEM_TX_VSIZE_P2SH
+        } else {
+            REDEEM_TX_VSIZE
+        };
 
         Ok(serde_json::json!({
             // ALWAYS 0 — the Corkboard is a noticeboard, not an exchange: no
@@ -12455,9 +12616,9 @@ impl Engine {
                 "fee_rate_sat_per_vb": give_rate,
                 "fee_rate_is_fallback": give_fallback,
                 "legs": [
-                    leg("fund", FUND_TX_VSIZE, give_rate),
+                    leg("fund", fund_vb, give_rate),
                     // Unhappy-path alternative to redeem-on-the-other-chain.
-                    leg("refund", REFUND_TX_VSIZE, give_rate),
+                    leg("refund", refund_vb, give_rate),
                 ],
             },
             "get": {
@@ -12465,7 +12626,7 @@ impl Engine {
                 "fee_rate_sat_per_vb": get_rate,
                 "fee_rate_is_fallback": get_fallback,
                 "legs": [
-                    leg("redeem", REDEEM_TX_VSIZE, get_rate),
+                    leg("redeem", redeem_vb, get_rate),
                 ],
             },
         }))
@@ -12646,8 +12807,33 @@ fn settlement_spend_is_ours(
     if !is_redeem {
         return false;
     }
-    let witness: Vec<Vec<u8>> = input.witness.iter().map(|w| w.to_vec()).collect();
+    let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
     extract_preimage(&witness, hash_h).is_some()
+}
+
+/// The nodeless wallet's descriptor family for a coin (pep-dex): BIP-86 for
+/// Taproot coins (upstream behaviour for BTC/LTC/BTCX), BIP-84 for SegWit
+/// without Taproot, BIP-44 P2PKH for chains with neither (Pepecoin, Dogecoin).
+fn wallet_kind_for(coin_id: &str) -> Result<crate::keys::DescriptorKind> {
+    use crate::keys::DescriptorKind;
+    let caps = registry::get(coin_id)
+        .with_context(|| format!("unknown coin {coin_id:?}"))?
+        .capabilities;
+    Ok(if caps.taproot {
+        DescriptorKind::Bip86
+    } else if caps.segwit_v0 {
+        DescriptorKind::Bip84
+    } else {
+        DescriptorKind::Bip44
+    })
+}
+
+/// Does this input reveal `script` as its last spend item — the witness
+/// script of a P2WSH spend or the redeem script of a P2SH spend (pep-dex)?
+fn spends_script(input: &bitcoin::TxIn, script: &bitcoin::Script) -> bool {
+    spend_items(input)
+        .and_then(|items| items.last().map(|w| w.as_slice() == script.as_bytes()))
+        .unwrap_or(false)
 }
 
 /// The first-output scriptPubKey of a serialized tx (our HTLC spends are 1-out),
@@ -16229,5 +16415,50 @@ mod tests {
             .expect("downcast must see the marker");
         assert_eq!((q.needed_sat, q.total_spendable_sat), (50_000, 69_000));
         assert!(format!("{err:#}").contains("funding queued"));
+    }
+
+    /// pep-dex: chains without BIP113 (lock-time skew 2 h) push Bob's fund
+    /// deadline and the T1 − T2 gap; a per-chain confirmation default wins.
+    #[test]
+    fn locktime_skew_widens_offer_rules_and_conf_default_overrides() {
+        let h = 3600u32;
+        let s = 7200u64; // 2 h skew
+                         // BTC/LTC (no skew): upstream rules.
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 12 * h, 6 * h, 0, 0).is_ok());
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 7 * h, 3 * h, 0, 0).is_ok());
+        // PEP as chain B: Bob must fund >= 3 h + 2 h before T2.
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 9 * h, 4 * h, 0, s).is_err());
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 9 * h, 5 * h, 0, s).is_ok());
+        // PEP as chain A, LTC as B: T1 − T2 >= 4 h + 2 h.
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 11 * h, 6 * h, s, 0).is_err());
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 12 * h, 6 * h, s, 0).is_ok());
+        // Satchel's "short" preset (12 h / 6 h) still works for PEP<->LTC both ways
+        // and PEP<->DOGE.
+        for (a, b) in [(s, 0), (0, s), (s, s)] {
+            assert!(validate_offer_offsets_skewed(Network::Mainnet, 12 * h, 6 * h, a, b).is_ok());
+        }
+        // Regtest stays exempt.
+        assert!(validate_offer_offsets_skewed(Network::Regtest, 2, 1, s, s).is_ok());
+
+        let pep = ChainParams {
+            target_spacing_secs: 60,
+            default_confirmations: 60,
+            locktime_skew_secs: 7200,
+            ..crate::params::BTC_MAINNET
+        };
+        assert_eq!(default_confirmations(&pep), 60);
+        assert_eq!(confirmation_bounds(&pep), (2, 60));
+        // Without an override, the generic spacing rule (10 for fast chains).
+        let generic = ChainParams {
+            target_spacing_secs: 60,
+            ..crate::params::BTC_MAINNET
+        };
+        assert_eq!(default_confirmations(&generic), 10);
+        // Regtest ignores the override.
+        let pep_rt = ChainParams {
+            network: Network::Regtest,
+            ..pep
+        };
+        assert_eq!(default_confirmations(&pep_rt), 1);
     }
 }

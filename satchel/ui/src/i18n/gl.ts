@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const gl: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,11 +21,11 @@ export const gl: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Autocustodia — as túas claves, a túa responsabilidade",
-    body: "Satchel realiza intercambios atómicos non custodiados: só ti tes as túas claves, e a semente dun comerciante garda claves de tránsito en quente mentres un intercambio está en curso. Os protocolos de intercambio (v1 HTLC e v2 Taproot/MuSig2) están revisados e activos en mainnet. Con licenza MIT e fornecido tal cal, sen garantía — fai unha copia de seguranza da túa frase de recuperación e úsao baixo a túa propia responsabilidade.",
+    body: "PEP-DEX realiza intercambios atómicos non custodiados: só ti tes as túas claves, e a semente dun comerciante garda claves de tránsito en quente mentres un intercambio está en curso. Os protocolos de intercambio (v1 HTLC e v2 Taproot/MuSig2) están revisados e activos en mainnet. Con licenza MIT e fornecido tal cal, sen garantía — fai unha copia de seguranza da túa frase de recuperación e úsao baixo a túa propia responsabilidade.",
   },
   nav: {
     public: "Público",
-    corkboard: "Corkboard",
+    corkboard: "Mercado",
     postOffer: "Publicar unha oferta",
     private: "Privado",
     privateCreate: "Crear vale",
@@ -39,9 +39,16 @@ export const gl: Bundle = {
     coins: "Moedas",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "Queres en total ({sym})",
+    totalBuy: "Pagas en total ({sym})",
+    unitMode: "Introducir un prezo por moeda",
+    totalMode: "Introducir o total",
+    advanced: "Axustes avanzados",
+    advancedHide: "Ocultar axustes avanzados",
     title: "Publicar unha oferta",
     intro:
-      "Publica unha oferta asinada no Corkboard. Non se bloquea nada — é só un anuncio; retírao cando queiras, e un intercambio só comeza cando alguén o toma e ambas as partes financian.",
+      "Publica unha oferta asinada no Mercado. Non se bloquea nada — é só un anuncio; retírao cando queiras, e un intercambio só comeza cando alguén o toma e ambas as partes financian.",
     give: "Ti dás",
     want: "Ti recibes",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,12 +94,12 @@ export const gl: Bundle = {
     validForMins: "{mins} min",
     validForHint:
       "Canto tempo permanece listada a oferta. Mentres estás en liña mantense actualizada automaticamente; despois disto caduca. Pechar a aplicación retírao.",
-    note: "Oferta de tamaño fixo — non se bloquea nada ata que alguén a tome. As cantidades son en cadea; pagas as comisións de rede á parte e o Corkboard non cobra nada. O bloqueo temporal é a xanela de reembolso automático se un intercambio se atasca.",
+    note: "Oferta de tamaño fixo — non se bloquea nada ata que alguén a tome. As cantidades son en cadea; pagas as comisións de rede á parte e o Mercado non cobra nada. O bloqueo temporal é a xanela de reembolso automático se un intercambio se atasca.",
     post: "Publicar oferta",
     makeSlip: "Crear vale",
     slipTitle: "O teu vale de oferta privada",
     slipExplainer:
-      "Envíallo ao teu amigo. Pégano en Satchel para tomalo. Non se bloquea nada; caduca en {ttl}.",
+      "Envíallo ao teu amigo. Pégano en PEP-DEX para tomalo. Non se bloquea nada; caduca en {ttl}.",
     copy: "Copiar",
     copied: "Copiado",
     makeAnother: "Crear outro",
@@ -179,9 +186,9 @@ export const gl: Bundle = {
     intro:
       "Un comerciante é unha identidade de negociación — coa súa propia semente e historial de intercambios. Negociar baixo un comerciante distinto mantén os contextos sen vinculación (unha identidade de usar e tirar). As túas moedas principais viven na túa propia carteira, non aquí.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Benvido/a a Satchel",
+    welcomeTitle: "Benvido/a a PEP-DEX",
     welcomeIntro:
-      "Satchel negocia baixo un «comerciante» — unha identidade de negociación coa súa propia semente. Aínda non tes ningún: crea un novo, ou importa unha frase de recuperación existente para comezar.",
+      "PEP-DEX negocia baixo un «comerciante» — unha identidade de negociación coa súa propia semente. Aínda non tes ningún: crea un novo, ou importa unha frase de recuperación existente para comezar.",
     importMerchant: "Importar un comerciante",
     none: "Aínda non hai comerciantes.",
     switch: "cambiar",
@@ -215,7 +222,7 @@ export const gl: Bundle = {
     recoveryLabel: "Frase de recuperación",
     encrypt: "Cifrar",
     encryptDesc:
-      "Unha frase de paso protexe a semente en repouso. Introdúcela unha vez por sesión — Satchel nunca a garda. Nota: o reembolso automático sen supervisión páusase tras un reinicio ata que a volvas introducir.",
+      "Unha frase de paso protexe a semente en repouso. Introdúcela unha vez por sesión — PEP-DEX nunca a garda. Nota: o reembolso automático sen supervisión páusase tras un reinicio ata que a volvas introducir.",
     noPassphrase: "Sen frase de paso (recomendado)",
     noPassphraseDesc:
       "O reembolso automático segue funcionando a través de reinicios sen nada que introducir — isto é só unha semente de tránsito en quente. Custo: o acceso ao ficheiro/host expón as claves de tránsito e a identidade deste comerciante.",
@@ -223,7 +230,7 @@ export const gl: Bundle = {
     passphrasePlaceholder: "escolle unha frase de paso",
     revealTitle: "Anota a túa frase de recuperación",
     revealBody:
-      "Calquera con estas palabras controla as claves en quente deste comerciante. Satchel non garda ningunha copia — gárdaa sen conexión. A continuación confirmarás algunhas palabras.",
+      "Calquera con estas palabras controla as claves en quente deste comerciante. PEP-DEX non garda ningunha copia — gárdaa sen conexión. A continuación confirmarás algunhas palabras.",
     ackLabel: "Anotei a miña frase de recuperación.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Configurar {label}",
@@ -304,10 +311,10 @@ export const gl: Bundle = {
   status: {
     notConnectedTitle: "Sen conexión ao motor",
     disconnectedBody:
-      "Satchel non pode alcanzar o motor. Quizais aínda estea iniciándose, ou as conexións de nodo do comerciante activo poden estar caídas. Reintenta, ou cambia de comerciante desde o selector de arriba.",
-    openInSatchel: "Abrir isto en Satchel",
+      "PEP-DEX non pode alcanzar o motor. Quizais aínda estea iniciándose, ou as conexións de nodo do comerciante activo poden estar caídas. Reintenta, ou cambia de comerciante desde o selector de arriba.",
+    openInSatchel: "Abrir isto en PEP-DEX",
     noTauriBody:
-      "Esta é a interface de Satchel — precisa a ponte Tauri para alcanzar o motor. Inicia a aplicación de escritorio (cargo tauri dev) en lugar dun navegador.",
+      "Esta é a interface de PEP-DEX — precisa a ponte Tauri para alcanzar o motor. Inicia a aplicación de escritorio (cargo tauri dev) en lugar dun navegador.",
   },
   settings: {
     title: "Axustes",
@@ -322,11 +329,11 @@ export const gl: Bundle = {
     themeDark: "Escuro",
     themeLight: "Claro",
     themeSystem: "Sistema",
-    themeHint: "Escolle como se ve Satchel. Sistema segue a configuración do teu SO.",
+    themeHint: "Escolle como se ve PEP-DEX. Sistema segue a configuración do teu SO.",
     language: "Idioma",
     languageHint: "Engádense máis idiomas a medida que se contribúen traducións.",
     network: "Rede",
-    boards: "Corkboards",
+    boards: "Mercados",
     boardsDesc:
       "Taboleiros HTTP autoaloxados opcionais. Engade os que confíes; déixao baleiro para depender de Nostr.",
     boardsNone: "Ningún configurado",
@@ -371,11 +378,11 @@ export const gl: Bundle = {
       "O id desta instalación. Se executas a mesma semente en máis dunha máquina, cada unha xestiona os seus propios intercambios — as demais aparecen en modo só lectura como «Outra máquina» no panel de intercambios, e podes tomalas aquí se unha se detén. O uso multimáquina é para conmutación por erro e recuperación, non para negociar desde dúas máquinas á vez (comparten un único saldo).",
     trustModel: "Onde viven as túas claves",
     trustModelBody:
-      "Os segredos viven no motor, nunca en Satchel. A semente do comerciante reside no cartafol de datos do motor (cifrada ou en texto plano — ti escolles); Satchel non garda ningunha semente nin frase de paso. A semente é en quente por deseño (só claves de tránsito) — barre os beneficios cuantiosos á túa propia carteira fría.",
+      "Os segredos viven no motor, nunca en PEP-DEX. A semente do comerciante reside no cartafol de datos do motor (cifrada ou en texto plano — ti escolles); PEP-DEX non garda ningunha semente nin frase de paso. A semente é en quente por deseño (só claves de tránsito) — barre os beneficios cuantiosos á túa propia carteira fría.",
   },
   coins: {
     intro:
-      "Conecta cada moeda ao teu propio nodo. O primeiro URL é a carteira do teu propio nodo — financia as patas dos teus intercambios e recibe os beneficios. Antes de gardar nada, Satchel comproba o bloque xénese do nodo para que os fondos nunca poidan enviarse á cadea equivocada. As conexións compártense entre todos os teus comerciantes.",
+      "As túas moedas conéctanse automaticamente a través de servidores públicos da comunidade: non hai nada que configurar. Cada servidor compróbase antes, así que as túas moedas nunca acaban na rede equivocada. Aquí podes cambiar de servidor ou usar o teu propio nodo.",
     networkBadge: "Configurando para a rede {network}",
     needMerchant:
       "Conecta primeiro un comerciante — a configuración de moedas precisa o motor en execución. Usa o selector de comerciante na parte superior dereita.",
@@ -403,7 +410,7 @@ export const gl: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Conectar {coin}",
     setupIntro:
-      "Apunta Satchel ao teu propio nodo {sym}. Non se garda nada ata que o nodo pase a comprobación do bloque xénese — os teus fondos só tocan sempre a cadea real de {sym}.",
+      "Apunta PEP-DEX ao teu propio nodo {sym}. Non se garda nada ata que o nodo pase a comprobación do bloque xénese — os teus fondos só tocan sempre a cadea real de {sym}.",
     confirmationsLabel: "Confirmacións antes de finalizar",
     confirmationsHint:
       "Cantas confirmacións debe ter un financiamento ou unha redención nesta cadea antes de que un intercambio actúe sobre el — a marxe de seguranza fronte a reorganizacións. Intervalo permitido {min}–{max}; déixao en branco para o predeterminado recomendado ({default}), que tamén é o máximo.",
@@ -447,7 +454,7 @@ export const gl: Bundle = {
     connRpcLocal: "RPC (local)",
     connRpcRemote: "RPC (remoto)",
     connElectrumLocal: "Electrum (local)",
-    connElectrumRemote: "Electrum (remoto)",
+    connElectrumRemote: "Servidores da comunidade",
     connRpcTip:
       "Esta moeda fala cun nodo tipo Bitcoin Core por RPC; a carteira do nodo financia os intercambios.",
     connElectrumTip:
@@ -471,13 +478,16 @@ export const gl: Bundle = {
     nodeDown: "Nodo caído",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "Código QR do enderezo",
+    copyAddress: "Copiar enderezo",
     degraded: "degradado",
     degradedWalletTip: "O servidor da carteira está inaccesible — o saldo pode estar desactualizado e os envíos pasan aos servidores de reserva.",
     degradedViewsTip: "{down} de {total} servidores Electrum caídos — os servidores de reserva cobren.",
     intro:
-      "Estas son as carteiras dos teus propios nodos (as que o motor usa para financiar intercambios e recibir beneficios) — as túas claves, a túa máquina. Satchel nunca garda as túas moedas.",
+      "As túas moedas para intercambiar. Só ti tes as claves: PEP-DEX nunca garda as túas moedas.",
     hotSeedNudge:
-      "Esta é unha carteira de gasto sobre unha semente en quente, non unha caixa forte — barre os saldos cuantiosos á túa propia carteira fría/core.",
+      "Garda aquí só o que queiras intercambiar. Para aforros, usa a túa propia carteira.",
     notConnected: "Sen conexión",
     notConnectedBody: "Conecta primeiro un comerciante — a vista da carteira precisa o motor en execución.",
     noCoins: "Aínda non hai moedas configuradas",
@@ -558,17 +568,17 @@ export const gl: Bundle = {
     bumpConfirm: "Subir a comisión",
   },
   corkboard: {
-    noBoardTitle: "Non hai ningún Corkboard conectado",
+    noBoardTitle: "Non hai ningún Mercado conectado",
     noBoardBody:
-      "Un Corkboard é un taboleiro de anuncios compartido onde os makers fixan ofertas. Nunca empareolla operacións nin garda moedas — apunta Satchel a un no que confíes para navegar e publicar.",
+      "Un Mercado é un taboleiro de anuncios compartido onde os makers fixan ofertas. Nunca empareolla operacións nin garda moedas — apunta PEP-DEX a un no que confíes para navegar e publicar.",
     noPairs: "Non hai pares dispoñibles",
-    board: "Corkboard",
+    board: "Mercado",
     boardSettings: "Configurar en Axustes",
     filterAll: "Todas",
     filterMine: "Miñas",
     allPairs: "Todos os pares",
     wireMismatchTip:
-      "Esta oferta publicouna unha versión incompatible de Satchel — un de vós debe actualizar antes de poder operar.",
+      "Esta oferta publicouna unha versión incompatible de PEP-DEX — un de vós debe actualizar antes de poder operar.",
     allPairsTip:
       "Navega por todos os pares do taboleiro, incluídas moedas que non configuraches — esas ofertas son só de consulta ata que conectes a moeda.",
     noOffers: "Non hai ofertas que poidas tomar agora mesmo",
@@ -649,10 +659,10 @@ export const gl: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "Intercambios",
-    hint: "O teu rexistro completo — intercambios en curso arriba, operacións rematadas embaixo. Tamén podes actuar sobre intercambios activos desde o Corkboard.",
+    hint: "O teu rexistro completo — intercambios en curso arriba, operacións rematadas embaixo. Tamén podes actuar sobre intercambios activos desde o Mercado.",
     activeTitle: "En curso",
     historyTitle: "Historial",
-    none: "Aínda non hai intercambios — toma unha oferta no Corkboard.",
+    none: "Aínda non hai intercambios — toma unha oferta no Mercado.",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "cancelar",
     dump: "exportar rexistros",
@@ -664,8 +674,8 @@ export const gl: Bundle = {
     cancelTitle: "Cancelar este intercambio?",
     cancelConfirm: "Cancelar intercambio",
     cancelKeep: "Mantelo",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "cancelado en Satchel",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "cancelado en PEP-DEX",
     cancelBody:
       "Isto abandona o intercambio antes de que financiaras. Aínda non se bloqueou nada teu, así que non perdes nada — simplemente a oferta non se completará.",
     foreignGroup: "Outra máquina · {machine}",
@@ -704,6 +714,10 @@ export const gl: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "Comisións en total: uns {give} + {get}",
+    details: "Amosar detalles",
+    hideDetails: "Ocultar detalles",
     title: "Vista previa do custo de rede",
     estimated: "estimado",
     provisionalNote: "Esta build de pactd aínda non expón a estimación de comisións.",
@@ -741,7 +755,7 @@ export const gl: Bundle = {
     expand: "Expandir rexistro",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "non se está executando dentro de Satchel — esta interface precisa a ponte Tauri",
+    noTauri: "non se está executando dentro de PEP-DEX — esta interface precisa a ponte Tauri",
     startupError: "inicio: {err}",
     notConnected: "sen conexión: {err}",
     connected: "conectado a pactd {version}",
@@ -821,6 +835,19 @@ export const gl: Bundle = {
     aborted: "Cancelado antes de que se movese diñeiro.",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "Paso {n} de 4",
+    step1: "Socio atopado: preparando o intercambio",
+    step2: "As túas moedas estanse bloqueando con seguridade",
+    step3: "Ambas partes bloqueadas: rematando",
+    step4: "Case listo: as túas moedas están chegando",
+    eta: "quedan uns {min} min",
+    calm: "Non tes que facer nada: deixa PEP-DEX aberto. Se un intercambio non se pode completar, as moedas volven automaticamente.",
+    offTip: "Se o ordenador se apaga, as túas moedas seguen seguras. Acéndeo e abre PEP-DEX de novo: o intercambio continúa. Se non se pode completar, recuperas as moedas automaticamente cando pase o tempo de seguridade.",
+    state: {
+      refunded: "Reembolsado",
+      aborted: "Cancelado",
+    },
     awaitingLock: "Agardando o seu bloqueo",
     awaitingOurLock: "Agardando o teu bloqueo",
     awaitingClaim: "Agardando a súa reclamación",
@@ -836,7 +863,7 @@ export const gl: Bundle = {
     tab: "Notificacións",
     section: "Notificacións de escritorio",
     intro:
-      "Os intercambios levan un tempo e avanzan por si sós — recibe unha notificación do sistema cando un acada un fito mentres Satchel está en segundo plano. Nada salta mentres estás mirando a xanela.",
+      "Os intercambios levan un tempo e avanzan por si sós — recibe unha notificación do sistema cando un acada un fito mentres PEP-DEX está en segundo plano. Nada salta mentres estás mirando a xanela.",
     master: "Activar notificacións",
     masterHint: "Interruptor xeral — acende ou apaga todas as notificacións de embaixo.",
     evStarted: "Intercambio iniciado",
@@ -852,12 +879,12 @@ export const gl: Bundle = {
     evReorgHint:
       "Unha reorganización da cadea afectou a un intercambio no que participas — estase comprobando de novo.",
     test: "Enviar unha notificación de proba",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "As notificacións funcionan.",
     denied:
-      "O sistema operativo está bloqueando as notificacións — permite Satchel nos axustes de notificacións do teu sistema.",
+      "O sistema operativo está bloqueando as notificacións — permite PEP-DEX nos axustes de notificacións do teu sistema.",
     testSent:
-      "Entregada ao sistema operativo. Se non apareceu ningún aviso: as builds de desenvolvemento (sen empaquetar) adoitan suprimirse — Windows só mostra avisos de forma fiable para as aplicacións instaladas. O Satchel instalado notifica con normalidade; revisa tamén Non molestar / os axustes de notificacións.",
+      "Entregada ao sistema operativo. Se non apareceu ningún aviso: as builds de desenvolvemento (sen empaquetar) adoitan suprimirse — Windows só mostra avisos de forma fiable para as aplicacións instaladas. O PEP-DEX instalado notifica con normalidade; revisa tamén Non molestar / os axustes de notificacións.",
     titleStarted: "Intercambio iniciado",
     titleLocks: "Novidades do intercambio",
     titleCompleted: "Intercambio completo",
@@ -865,10 +892,10 @@ export const gl: Bundle = {
     titleReorg: "Aviso de reorganización",
     reorgBody:
       "{coin}: reorganización da cadea detectada — estanse comprobando de novo as confirmacións.",
-    trayNone: "Satchel — ningún intercambio en curso",
-    trayOne: "Satchel — 1 intercambio en curso",
-    trayMany: "Satchel — {count} intercambios en curso",
-    trayOpen: "Abrir Satchel",
+    trayNone: "PEP-DEX — ningún intercambio en curso",
+    trayOne: "PEP-DEX — 1 intercambio en curso",
+    trayMany: "PEP-DEX — {count} intercambios en curso",
+    trayOpen: "Abrir PEP-DEX",
     trayQuit: "Saír",
   },
   exit: {
@@ -880,7 +907,7 @@ export const gl: Bundle = {
     liveBodyMany:
       "{count} intercambios están a medio camiño. Réxense por bloqueos temporais en cadea — o motor debe seguir en execución para redimir ou reembolsar antes do prazo.",
     keepRunningExplain:
-      "Pechar a xanela mantén o motor en execución en segundo plano, así que remata o intercambio sen interface. Podes reabrir Satchel cando queiras para comprobalo.",
+      "Pechar a xanela mantén o motor en execución en segundo plano, así que remata o intercambio sen interface. Podes reabrir PEP-DEX cando queiras para comprobalo.",
     forceQuitWarn: "Forzar a saída agora detén o motor e pode perder fondos.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Para forzar a saída de todas formas, escribe {word} embaixo.",
@@ -891,29 +918,38 @@ export const gl: Bundle = {
     forceQuit: "Forzar saída",
     offersTitle: "Tes ofertas publicadas",
     offersBodyOne:
-      "1 oferta túa segue no Corkboard. As ofertas non bloquean nada, pero deixala activa significa que as contrapartes aínda poden tomala mentres Satchel está pechado — o motor xestionará a toma.",
+      "1 oferta túa segue no Mercado. As ofertas non bloquean nada, pero deixala activa significa que as contrapartes aínda poden tomala mentres PEP-DEX está pechado — o motor xestionará a toma.",
     offersBodyMany:
-      "{count} ofertas túas seguen no Corkboard. As ofertas non bloquean nada, pero deixalas activas significa que as contrapartes aínda poden tomalas mentres Satchel está pechado — o motor xestionará as tomas.",
+      "{count} ofertas túas seguen no Mercado. As ofertas non bloquean nada, pero deixalas activas significa que as contrapartes aínda poden tomalas mentres PEP-DEX está pechado — o motor xestionará as tomas.",
     withdrawExit: "Retirar todas e saír",
     handoffFailed:
-      "Non se puido deixar o motor en execución en segundo plano: {err}. Satchel segue aberto e o motor segue vixiando os teus intercambios — corrixe o problema e téntao de novo.",
+      "Non se puido deixar o motor en execución en segundo plano: {err}. PEP-DEX segue aberto e o motor segue vixiando os teus intercambios — corrixe o problema e téntao de novo.",
   },
   unlock: {
     title: "Desbloquear comerciante",
     body:
-      "A semente deste comerciante está cifrada. Introduce a súa frase de paso para desbloquealo nesta sesión — Satchel gárdaa só na memoria e esquéceaa ao saír.",
+      "A semente deste comerciante está cifrada. Introduce a súa frase de paso para desbloquealo nesta sesión — PEP-DEX gárdaa só na memoria e esquéceaa ao saír.",
     switchMerchant: "Cambiar comerciante",
     unlock: "Desbloquear",
   },
   fx: {
-    cashrate: "Cashrate ({sym})",
+    cashrate: "O meu tipo ({sym})",
     cashrateTip:
-      "O que para ti vale 1 {sym} no teu propio diñeiro — EUR, USD, RMB, o que uses para pensar. Cada cifra ~Cash derívase das túas taxas, lembradas por moeda. Só informativo — Satchel nunca consulta prezos.",
+      "O que para ti vale 1 {sym} no teu propio diñeiro — EUR, USD, RMB, o que uses para pensar. Cada cifra ~Cash derívase das túas taxas, lembradas por moeda. Só informativo — PEP-DEX nunca consulta prezos.",
     cashrateNoContext:
-      "Atenuado aquí — a taxa vincúlase ao par que estás mirando. Abre o Corkboard ou un formulario de oferta para fixar a taxa da súa moeda de cotización.",
+      "Atenuado aquí — a taxa vincúlase ao par que estás mirando. Abre o Mercado ou un formulario de oferta para fixar a taxa da súa moeda de cotización.",
     cashUnit: "~Cash",
     refTip:
-      "Ao teu propio Cashrate — a túa referencia, non un prezo de mercado. Ambas as patas dunha oferta valen o mesmo ao seu propio prezo. Fixa as taxas desde o chip da cabeceira.",
+      "Ao teu propio tipo — a túa referencia, non un prezo de mercado. Ambas as patas dunha oferta valen o mesmo ao seu propio prezo. Fixa as taxas desde o chip da cabeceira.",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "Non hai moedas abondo (comisións incluídas).",
+    network: "Non hai conexión co servidor. Revisa a internet e téntao de novo nun momento.",
+    engine: "PEP-DEX aínda se está iniciando. Agarda un momento e téntao de novo.",
+    passphrase: "O contrasinal non é correcto.",
+    address: "Este enderezo non é válido para esta moeda.",
+    tooSmall: "A cantidade é demasiado pequena.",
   },
   common: {
     cancel: "Cancelar",

@@ -123,7 +123,10 @@ export function offerProtocols(
   give: Capabilities | undefined,
   get: Capabilities | undefined,
 ): { options: string[]; preferred: string | null } {
-  const htlc = !!give?.cltv && !!give?.segwit_v0 && !!get?.cltv && !!get?.segwit_v0;
+  // pep-dex: v1 HTLC needs only CLTV on both legs — the engine wraps the
+  // script in P2WSH where the chain has SegWit and in classic P2SH where it
+  // doesn't (Pepecoin, Dogecoin). Mirrors libswap registry::protocols_for.
+  const htlc = !!give?.cltv && !!get?.cltv;
   const adaptor = !!give?.taproot && !!get?.taproot;
   // HTLC first so it's the default-selected option; v2 is the opt-in alternative.
   const options: string[] = [];
@@ -546,4 +549,41 @@ export function offerState(o: Offer, mySwapIds: Set<string>): OfferState {
   const expiry = o.body.created ? o.body.created + (o.body.ttl_secs || 24 * 3600) : 0;
   if (expiry && expiry < Math.floor(Date.now() / 1000)) return "expired";
   return "open";
+}
+
+// --- pep-dex: plain-language swap steps ------------------------------------
+
+/** Average block time per coin, seconds — only for the "about N min left"
+ *  estimate shown to people (never for any swap decision). */
+const BLOCK_SECS: Record<string, number> = { pep: 60, doge: 60, ltc: 150, btc: 600, btcx: 120 };
+
+/** Which of the four steps a swap is on, for the "Step n of 4" line:
+ *  1 partner found / preparing, 2 our coins being locked, 3 both locked,
+ *  4 finishing (coins arriving). 0 = refunded/aborted (no step line). */
+export function swapStep(s: Swap): 0 | 1 | 2 | 3 | 4 {
+  switch (s.state) {
+    case "refunded":
+    case "aborted":
+      return 0;
+    case "initiating":
+    case "created":
+    case "accepted":
+    case "signed":
+      return 1;
+    case "funded_a":
+      return 2;
+    case "funded_b":
+      return 3;
+    default:
+      return 4; // redeemed_b, completed (finalizing)
+  }
+}
+
+/** Rough minutes left on the current confirmation wait, or null when there is
+ *  no target (waiting on the other side). */
+export function etaMinutes(s: Swap): number | null {
+  const p = s.progress;
+  if (!p || p.needed <= 0 || p.confs >= p.needed) return null;
+  const secs = BLOCK_SECS[p.coin] ?? 600;
+  return Math.max(1, Math.round(((p.needed - p.confs) * secs) / 60));
 }

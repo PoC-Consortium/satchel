@@ -119,7 +119,7 @@ fn init_logging(data_dir: &Path) -> Option<tracing_appender::non_blocking::Worke
 struct Args {
     /// Data directory (seed, SQLite state, .cookie, pact.conf). Defaults to
     /// the platform data dir — %APPDATA%\Pact on Windows, ~/Library/
-    /// Application Support/Pact on macOS, ~/.pact elsewhere — nested per
+    /// Application Support/PEP-DEX on macOS, ~/.pep-dex elsewhere — nested per
     /// network (mainnet at the root, testnet/regtest beneath), bitcoind-style.
     #[arg(long)]
     data_dir: Option<PathBuf>,
@@ -151,7 +151,7 @@ struct Args {
     #[arg(long = "coin-confs")]
     coin_confs: Vec<String>,
     /// Listen address for the JSON-RPC endpoint. Loopback only.
-    #[arg(long, default_value = "127.0.0.1:9737")]
+    #[arg(long, default_value = "127.0.0.1:9767")]
     listen: std::net::SocketAddr,
     /// Network: regtest | testnet | mainnet.
     #[arg(long, default_value = "regtest")]
@@ -597,11 +597,24 @@ fn parse_coin_arg(spec: &str) -> Result<(String, String)> {
     Ok((id, urls.to_string()))
 }
 
+/// pep-dex: whether a `coin_id=…` launch argument names a disabled coin.
+fn spec_is_disabled(spec: &str) -> bool {
+    spec.split_once('=')
+        .is_some_and(|(id, _)| libswap::registry::is_disabled(id.trim()))
+}
+
 /// Assemble the per-coin backend map from the `--coin` flags — the single,
 /// generic way every coin is attached (no per-coin special cases).
 fn coins_from_args(args: &Args) -> Result<BTreeMap<String, String>> {
     let mut coins = BTreeMap::new();
     for spec in &args.coins {
+        // pep-dex: a coin switched off in coins.toml (`disabled_coins`) may
+        // still sit in an older saved configuration — skip it instead of
+        // refusing to start.
+        if spec_is_disabled(spec) {
+            tracing::warn!("--coin {spec:?} skipped: coin is disabled in coins.toml");
+            continue;
+        }
         let (id, urls) = parse_coin_arg(spec)?;
         coins.insert(id, urls);
     }
@@ -627,6 +640,9 @@ fn parse_coin_confs_arg(spec: &str) -> Result<(String, u32)> {
 fn coin_confs_from_args(args: &Args) -> Result<BTreeMap<String, u32>> {
     let mut map = BTreeMap::new();
     for spec in &args.coin_confs {
+        if spec_is_disabled(spec) {
+            continue;
+        }
         let (id, n) = parse_coin_confs_arg(spec)?;
         map.insert(id, n);
     }
@@ -1305,6 +1321,12 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                     "confirmations": confirmations,
                     "default_confirmations": default_confirmations,
                     "min_confirmations": min_confirmations,
+                    // pep-dex: the smallest amount a swap leg on this coin
+                    // may carry (engine rule min_leg_value_sat) — the offer
+                    // form warns while typing instead of failing on post.
+                    "min_leg_sat": libswap::registry::htlc_wrap_for(def.id)
+                        .map(|w| libswap::swap::min_leg_value_sat(params, w))
+                        .ok(),
                     "wallet": wallet,
                     "nodeless": nodeless,
                     "servers_total": servers.len(),
@@ -2173,11 +2195,13 @@ fn write_cookie(data_dir: &Path) -> Result<String> {
 /// pact-cli mirrors this in its cookie autodiscovery — keep the two in sync.
 fn default_data_dir(network: &str) -> Result<PathBuf> {
     let base = if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Pact"))
+        // pep-dex: own default dir, never shared with an upstream pactd.
+        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("PEP-DEX"))
     } else if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/Pact"))
+        std::env::var_os("HOME")
+            .map(|h| PathBuf::from(h).join("Library/Application Support/PEP-DEX"))
     } else {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pact"))
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pep-dex"))
     }
     .context("no --data-dir and no platform default (HOME/APPDATA unset)")?;
     Ok(match network {
@@ -2756,7 +2780,7 @@ mod tests {
             coin_config_file: None,
             delete_coin_config_file: false,
             coin_confs: vec![],
-            listen: "127.0.0.1:9737".parse().unwrap(),
+            listen: "127.0.0.1:9767".parse().unwrap(),
             network: "regtest".into(),
             board_url: None,
             nostr_relay: None,

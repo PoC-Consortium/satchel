@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box } from "@mui/material";
 import { useApp } from "./AppContext";
 import { usePrefs } from "./prefs";
@@ -21,10 +21,10 @@ import SwapsScreen from "./screens/SwapsScreen";
 import RelaysScreen from "./screens/RelaysScreen";
 import CorkboardScreen from "./screens/CorkboardScreen";
 import PostOfferScreen from "./screens/PostOfferScreen";
-import PrivateCreateScreen from "./screens/PrivateCreateScreen";
-import PrivateSlipsScreen from "./screens/PrivateSlipsScreen";
-import PrivateReceiveScreen from "./screens/PrivateReceiveScreen";
 import WalletScreen from "./screens/WalletScreen";
+import SwapScreen from "./screens/SwapScreen";
+import PrivateScreen from "./screens/PrivateScreen";
+import HelpScreen from "./screens/HelpScreen";
 import ContactsScreen from "./screens/ContactsScreen";
 import SettingsScreen from "./screens/SettingsScreen";
 import Wizard from "./dialogs/Wizard";
@@ -41,7 +41,7 @@ export default function App() {
   const app = useApp();
   const t = useT();
   const { prefs, loaded: prefsLoaded, update } = usePrefs();
-  const [route, setRoute] = useState<Route>("board");
+  const [route, setRoute] = useState<Route>("swap");
   // Deep-link target for the Settings tabs: an empty-state CTA ("set up coins")
   // navigates to Settings AND opens the Coins tab. Passed to SettingsScreen as
   // its initial tab; plain sidebar nav to Settings leaves it undefined (General).
@@ -61,7 +61,9 @@ export default function App() {
   // UI-4: the docked log's collapsed state is local UI state (persisting it
   // would need an out-of-scope prefs field). Defaults to expanded so the
   // narration log — load-bearing for following swap progress — is visible.
-  const [logCollapsed, setLogCollapsed] = useState(false);
+  // pep-dex: collapsed by default — the plain-language swap progress card
+  // carries what a newcomer needs; the raw log is one click away.
+  const [logCollapsed, setLogCollapsed] = useState(true);
   const toggleLog = useCallback(() => setLogCollapsed((c) => !c), []);
   const closeModal = () => setModal(null);
 
@@ -86,23 +88,42 @@ export default function App() {
   // again. It is a nudge, not a wall — "Later" proceeds with zero coins and
   // trading is gated per-action. Gated on prefsLoaded so it doesn't flash before
   // the persisted flag is read.
+  // pep-dex: coins are connected automatically on a fresh install, so the
+  // dialog only shows when fewer than two came up configured.
+  const configuredCoins = app.coins.filter((c) => c.configured).length;
+  const autoOnboarded =
+    app.phase === "ready" && prefsLoaded && !prefs.onboarded && app.coinsLoaded && configuredCoins >= 2;
+  useEffect(() => {
+    if (autoOnboarded) void update({ onboarded: true });
+  }, [autoOnboarded, update]);
   const showCoinSetup =
-    app.phase === "ready" && prefsLoaded && !prefs.onboarded && modal === null;
+    app.phase === "ready" &&
+    prefsLoaded &&
+    !prefs.onboarded &&
+    app.coinsLoaded &&
+    configuredCoins < 2 &&
+    modal === null;
 
   function screen() {
     if (app.phase === "no-tauri") return <NoTauri />;
     if (app.phase === "disconnected") return <Disconnected />;
     switch (route) {
+      case "swap":
+        return <SwapScreen />;
+      case "private":
+        return <PrivateScreen />;
+      case "help":
+        return <HelpScreen />;
       case "board":
         return <CorkboardScreen />;
       case "post-offer":
         return <PostOfferScreen />;
       case "private-create":
-        return <PrivateCreateScreen />;
+        return <PrivateScreen key="create" initial="create" />;
       case "private-slips":
-        return <PrivateSlipsScreen />;
+        return <PrivateScreen key="mine" initial="mine" />;
       case "private-receive":
-        return <PrivateReceiveScreen />;
+        return <PrivateScreen key="receive" initial="receive" />;
       case "swaps":
         return <SwapsScreen />;
       case "relays":
@@ -134,7 +155,7 @@ export default function App() {
                 navOpen={navOpen}
                 onMenuToggle={toggleNav}
                 onSettings={() => navigate("settings")}
-                onLiveSwaps={() => navigate("board")}
+                onLiveSwaps={() => navigate("swaps")}
               />
               {/* Scrolling content column — the log lives OUTSIDE this so it
                   stays docked while long pages scroll (UI-4). */}

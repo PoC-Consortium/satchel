@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const ja: Bundle = {
   app: {
-    name: "Satchel",
+    name: "PEP-DEX",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,11 +21,11 @@ export const ja: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "セルフカストディ — 鍵はあなたのもの、責任もあなたに",
-    body: "Satchel はノンカストディアルなアトミックスワップを実行します。鍵を保持するのはあなただけで、スワップの実行中はマーチャントのシードがホットな中継鍵を保持します。スワップのプロトコル（v1 HTLC と v2 Taproot/MuSig2）はレビュー済みで、メインネットで稼働しています。MIT ライセンスのもと現状有姿で提供され、いかなる保証もありません — リカバリーフレーズをバックアップし、自己責任でご利用ください。",
+    body: "PEP-DEX はノンカストディアルなアトミックスワップを実行します。鍵を保持するのはあなただけで、スワップの実行中はマーチャントのシードがホットな中継鍵を保持します。スワップのプロトコル（v1 HTLC と v2 Taproot/MuSig2）はレビュー済みで、メインネットで稼働しています。MIT ライセンスのもと現状有姿で提供され、いかなる保証もありません — リカバリーフレーズをバックアップし、自己責任でご利用ください。",
   },
   nav: {
     public: "公開",
-    corkboard: "Corkboard",
+    corkboard: "マーケット",
     postOffer: "オファーを投稿",
     private: "プライベート",
     privateCreate: "スリップを作成",
@@ -39,9 +39,16 @@ export const ja: Bundle = {
     coins: "コイン",
   },
   makeOffer: {
+    // pep-dex: plain-language additions.
+    totalSell: "受け取りたい合計（{sym}）",
+    totalBuy: "支払う合計（{sym}）",
+    unitMode: "1コインあたりの価格で入力",
+    totalMode: "合計で入力",
+    advanced: "詳細設定",
+    advancedHide: "詳細設定を隠す",
     title: "オファーを投稿",
     intro:
-      "署名済みのオファーを Corkboard に投稿します。何もロックされません — これは単なる広告です。いつでも取り下げられ、誰かが応じて双方が資金を入れたときに初めてスワップが始まります。",
+      "署名済みのオファーを マーケット に投稿します。何もロックされません — これは単なる広告です。いつでも取り下げられ、誰かが応じて双方が資金を入れたときに初めてスワップが始まります。",
     give: "渡す",
     want: "受け取る",
     // Canonical pair + direction: pick the pair, choose Sell/Buy the base, enter
@@ -87,12 +94,12 @@ export const ja: Bundle = {
     validForMins: "{mins} 分",
     validForHint:
       "オファーが掲載され続ける時間です。オンラインの間は自動的に更新され、これを過ぎると期限切れになります。アプリを閉じると取り下げられます。",
-    note: "固定サイズのオファー — 誰かが応じるまで何もロックされません。数量はオンチェーンで、ネットワーク手数料は別途自己負担、Corkboard は一切課金しません。タイムロックはスワップが滞った場合の自動返金期間です。",
+    note: "固定サイズのオファー — 誰かが応じるまで何もロックされません。数量はオンチェーンで、ネットワーク手数料は別途自己負担、マーケット は一切課金しません。タイムロックはスワップが滞った場合の自動返金期間です。",
     post: "オファーを投稿",
     makeSlip: "スリップを作成",
     slipTitle: "あなたのプライベートオファースリップ",
     slipExplainer:
-      "これを友人に送ってください。友人が Satchel に貼り付けて応じます。何もロックされず、{ttl} で期限切れになります。",
+      "これを友人に送ってください。友人が PEP-DEX に貼り付けて応じます。何もロックされず、{ttl} で期限切れになります。",
     copy: "コピー",
     copied: "コピーしました",
     makeAnother: "もう一つ作成",
@@ -179,9 +186,9 @@ export const ja: Bundle = {
     intro:
       "マーチャントは一つの取引アイデンティティです — 独自のシードとスワップ履歴を持ちます。別のマーチャントで取引すれば、コンテキストを紐付けられなくできます（使い捨てのアイデンティティ）。メインのコインはここではなく、ご自身のウォレットに保管されます。",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Satchel へようこそ",
+    welcomeTitle: "PEP-DEX へようこそ",
     welcomeIntro:
-      "Satchel は「マーチャント」のもとで取引します — 独自のシードを持つ一つの取引アイデンティティです。まだ一つもありません。新しく作成するか、既存のリカバリーフレーズをインポートして始めましょう。",
+      "PEP-DEX は「マーチャント」のもとで取引します — 独自のシードを持つ一つの取引アイデンティティです。まだ一つもありません。新しく作成するか、既存のリカバリーフレーズをインポートして始めましょう。",
     importMerchant: "マーチャントをインポート",
     none: "マーチャントがまだありません。",
     switch: "切り替え",
@@ -215,7 +222,7 @@ export const ja: Bundle = {
     recoveryLabel: "リカバリーフレーズ",
     encrypt: "暗号化",
     encryptDesc:
-      "パスフレーズで保存中のシードを保護します。セッションごとに一度入力します — Satchel は保存しません。注意: 再起動後は、再入力するまで無人の自動返金が一時停止します。",
+      "パスフレーズで保存中のシードを保護します。セッションごとに一度入力します — PEP-DEX は保存しません。注意: 再起動後は、再入力するまで無人の自動返金が一時停止します。",
     noPassphrase: "パスフレーズなし（推奨）",
     noPassphraseDesc:
       "何も入力せずとも自動返金が再起動をまたいで機能し続けます — これはあくまでホットな中継シードです。代償: ファイルやホストへのアクセスにより、このマーチャントの中継鍵とアイデンティティが露呈します。",
@@ -223,7 +230,7 @@ export const ja: Bundle = {
     passphrasePlaceholder: "パスフレーズを選択",
     revealTitle: "リカバリーフレーズを書き留めてください",
     revealBody:
-      "この単語を持つ者は誰でもこのマーチャントのホットキーを制御できます。Satchel はコピーを保持しません — オフラインで保管してください。次にいくつかの単語を確認します。",
+      "この単語を持つ者は誰でもこのマーチャントのホットキーを制御できます。PEP-DEX はコピーを保持しません — オフラインで保管してください。次にいくつかの単語を確認します。",
     ackLabel: "リカバリーフレーズを書き留めました。",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "{label} を設定",
@@ -304,10 +311,10 @@ export const ja: Bundle = {
   status: {
     notConnectedTitle: "エンジンに接続されていません",
     disconnectedBody:
-      "Satchel はエンジンに到達できません。まだ起動中か、アクティブなマーチャントのノード接続が停止している可能性があります。再試行するか、上部のセレクターからマーチャントを切り替えてください。",
-    openInSatchel: "これを Satchel で開く",
+      "PEP-DEX はエンジンに到達できません。まだ起動中か、アクティブなマーチャントのノード接続が停止している可能性があります。再試行するか、上部のセレクターからマーチャントを切り替えてください。",
+    openInSatchel: "これを PEP-DEX で開く",
     noTauriBody:
-      "これは Satchel の UI です — エンジンに到達するには Tauri ブリッジが必要です。ブラウザではなくデスクトップアプリ（cargo tauri dev）で起動してください。",
+      "これは PEP-DEX の UI です — エンジンに到達するには Tauri ブリッジが必要です。ブラウザではなくデスクトップアプリ（cargo tauri dev）で起動してください。",
   },
   settings: {
     title: "設定",
@@ -322,11 +329,11 @@ export const ja: Bundle = {
     themeDark: "ダーク",
     themeLight: "ライト",
     themeSystem: "システム",
-    themeHint: "Satchel の見た目を選択します。システムは OS の設定に従います。",
+    themeHint: "PEP-DEX の見た目を選択します。システムは OS の設定に従います。",
     language: "言語",
     languageHint: "翻訳が寄せられるにつれて、対応言語が増えていきます。",
     network: "ネットワーク",
-    boards: "Corkboard",
+    boards: "マーケット",
     boardsDesc:
       "任意でセルフホストの HTTP ボードを使えます。信頼できるものを追加してください。空のままにすると Nostr に依存します。",
     boardsNone: "未設定",
@@ -371,11 +378,11 @@ export const ja: Bundle = {
       "このインストールの id です。同じシードを複数のマシンで実行すると、各マシンが自身のスワップを進めます — 他のマシンはスワップドックに「別のマシン」として読み取り専用で表示され、いずれかが停止した場合はここで引き継げます。マルチマシン利用はフェイルオーバーと復旧のためのものであり、2 台のマシンから同時に取引するためのものではありません（残高は 1 つを共有します）。",
     trustModel: "鍵の保管場所",
     trustModelBody:
-      "秘密情報はエンジン内にあり、Satchel には決して入りません。マーチャントのシードはエンジンのデータフォルダにあります（暗号化するか平文かはあなたの選択次第）。Satchel はシードもパスフレーズも保存しません。シードは設計上ホット（中継鍵のみ）です — まとまった収益はご自身のコールドウォレットへスイープしてください。",
+      "秘密情報はエンジン内にあり、PEP-DEX には決して入りません。マーチャントのシードはエンジンのデータフォルダにあります（暗号化するか平文かはあなたの選択次第）。PEP-DEX はシードもパスフレーズも保存しません。シードは設計上ホット（中継鍵のみ）です — まとまった収益はご自身のコールドウォレットへスイープしてください。",
   },
   coins: {
     intro:
-      "各コインをご自身のノードに接続します。最初の URL はあなたのノード自身のウォレットです — スワップの脚に資金を入れ、収益を受け取ります。保存前に、Satchel はノードのジェネシスブロックを確認するので、資金が誤ったチェーンに送られることは決してありません。接続はすべてのマーチャント間で共有されます。",
+      "コインはコミュニティの公開サーバー経由で自動的に接続されます。設定は不要です。各サーバーは事前に確認されるので、コインが間違ったネットワークに送られることはありません。ここでサーバーの変更や自分のノードの利用ができます。",
     networkBadge: "{network} ネットワーク向けに設定中",
     needMerchant:
       "まずマーチャントを接続してください — コインの設定にはエンジンの稼働が必要です。右上のマーチャントセレクターを使ってください。",
@@ -403,7 +410,7 @@ export const ja: Bundle = {
     // CoinSetup dialog.
     setupTitle: "{coin} を接続",
     setupIntro:
-      "Satchel をご自身の {sym} ノードに向けます。ノードがジェネシスブロックのチェックに合格するまで何も保存されません — あなたの資金が触れるのは本物の {sym} チェーンだけです。",
+      "PEP-DEX をご自身の {sym} ノードに向けます。ノードがジェネシスブロックのチェックに合格するまで何も保存されません — あなたの資金が触れるのは本物の {sym} チェーンだけです。",
     confirmationsLabel: "確定前の承認数",
     confirmationsHint:
       "このチェーン上の資金投入やリデームが、スワップが動作する前にどれだけ深くなる必要があるか — リオーグ安全マージンです。許可される範囲は {min}–{max} です。空欄のままにすると推奨デフォルト（{default}）が使われ、これが最大値でもあります。",
@@ -448,7 +455,7 @@ export const ja: Bundle = {
     connRpcLocal: "RPC（ローカル）",
     connRpcRemote: "RPC（リモート）",
     connElectrumLocal: "Electrum（ローカル）",
-    connElectrumRemote: "Electrum（リモート）",
+    connElectrumRemote: "コミュニティサーバー",
     connRpcTip:
       "このコインは Bitcoin Core 系のノードと RPC で通信します。スワップにはノードのウォレットが資金を入れます。",
     connElectrumTip:
@@ -472,13 +479,16 @@ export const ja: Bundle = {
     nodeDown: "ノード停止",
   },
   wallets: {
+    // pep-dex: plain-language additions.
+    qrAlt: "アドレスのQRコード",
+    copyAddress: "アドレスをコピー",
     degraded: "劣化",
     degradedWalletTip: "ウォレットサーバーに到達できません — 残高が古い可能性があり、送金はバックアップサーバーへフォールバックします。",
     degradedViewsTip: "{total} 台中 {down} 台の Electrum サーバーが停止中 — バックアップサーバーがカバーしています。",
     intro:
-      "これらはあなた自身のノードのウォレットです（エンジンがスワップに資金を入れ、収益を受け取るために使うもの）— あなたの鍵、あなたのマシンです。Satchel があなたのコインを保持することは決してありません。",
+      "交換用のコイン。鍵を持つのはあなただけです。PEP-DEX がコインを預かることはありません。",
     hotSeedNudge:
-      "これはホットなシード上の使用ウォレットであり、金庫ではありません — まとまった残高はご自身のコールド/Core ウォレットへスイープしてください。",
+      "ここには交換したい分だけを置いてください。貯蓄には自分のウォレットを使いましょう。",
     notConnected: "未接続",
     notConnectedBody: "まずマーチャントを接続してください — ウォレット表示にはエンジンの稼働が必要です。",
     noCoins: "コインがまだ設定されていません",
@@ -560,17 +570,17 @@ export const ja: Bundle = {
     bumpConfirm: "手数料を引き上げる",
   },
   corkboard: {
-    noBoardTitle: "Corkboard が接続されていません",
+    noBoardTitle: "マーケット が接続されていません",
     noBoardBody:
-      "Corkboard は、メーカーがオファーを掲示する共有の掲示板です。取引のマッチングもコインの保持も決して行いません — 信頼できるものに Satchel を向けて、閲覧と投稿を行ってください。",
+      "マーケット は、メーカーがオファーを掲示する共有の掲示板です。取引のマッチングもコインの保持も決して行いません — 信頼できるものに PEP-DEX を向けて、閲覧と投稿を行ってください。",
     noPairs: "利用可能なペアがありません",
-    board: "Corkboard",
+    board: "マーケット",
     boardSettings: "設定で構成",
     filterAll: "すべて",
     filterMine: "自分",
     allPairs: "すべてのペア",
     wireMismatchTip:
-      "このオファーは互換性のないバージョンの Satchel から投稿されました。取引するには、どちらかが更新する必要があります。",
+      "このオファーは互換性のないバージョンの PEP-DEX から投稿されました。取引するには、どちらかが更新する必要があります。",
     allPairsTip:
       "まだ設定していないコインも含め、掲示板上のあらゆるペアを閲覧できます — そうしたオファーは、そのコインを接続するまで閲覧のみです。",
     noOffers: "今すぐ取れるオファーはありません",
@@ -651,10 +661,10 @@ export const ja: Bundle = {
     maker: "Maker",
     taker: "Taker",
     title: "スワップ",
-    hint: "あなたの全台帳です — 進行中のスワップが上、完了した取引が下に表示されます。Corkboard からもライブのスワップを操作できます。",
+    hint: "あなたの全台帳です — 進行中のスワップが上、完了した取引が下に表示されます。マーケット からもライブのスワップを操作できます。",
     activeTitle: "進行中",
     historyTitle: "履歴",
-    none: "スワップはまだありません — Corkboard でオファーを取ってください。",
+    none: "スワップはまだありません — マーケット でオファーを取ってください。",
     // Active-swaps dock action buttons + the refund-time label.
     cancel: "キャンセル",
     dump: "ログを出力",
@@ -666,8 +676,8 @@ export const ja: Bundle = {
     cancelTitle: "このスワップをキャンセルしますか？",
     cancelConfirm: "スワップをキャンセル",
     cancelKeep: "そのままにする",
-    // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "Satchel でキャンセル",
+    // Abort reason recorded on the swap when cancelled from PEP-DEX.
+    cancelReason: "PEP-DEX でキャンセル",
     cancelBody:
       "これは資金を入れる前にスワップを放棄します。あなたのものはまだ何もロックされていないので、損失はありません — オファーが完了しないだけです。",
     foreignGroup: "別のマシン · {machine}",
@@ -706,6 +716,10 @@ export const ja: Bundle = {
     },
   },
   fees: {
+    // pep-dex: plain-language additions.
+    total: "手数料合計：約 {give} + {get}",
+    details: "詳細を表示",
+    hideDetails: "詳細を隠す",
     title: "ネットワークコストのプレビュー",
     estimated: "見積もり",
     provisionalNote: "この pactd ビルドはまだ手数料の見積もりを公開していません。",
@@ -743,7 +757,7 @@ export const ja: Bundle = {
     expand: "ログを展開",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "Satchel 内で実行されていません — この UI には Tauri ブリッジが必要です",
+    noTauri: "PEP-DEX 内で実行されていません — この UI には Tauri ブリッジが必要です",
     startupError: "起動: {err}",
     notConnected: "未接続: {err}",
     connected: "pactd {version} に接続しました",
@@ -823,6 +837,19 @@ export const ja: Bundle = {
     aborted: "資金が動く前にキャンセルされました。",
   },
   progress: {
+    // pep-dex: plain-language additions.
+    step: "ステップ {n}/4",
+    step1: "相手が見つかりました — 交換を準備中",
+    step2: "あなたのコインを安全にロック中",
+    step3: "双方ロック完了 — 仕上げ中",
+    step4: "もうすぐ完了 — コインが届きます",
+    eta: "残り約 {min} 分",
+    calm: "何もする必要はありません。PEP-DEX を開いたままにしてください。交換が完了できない場合、コインは自動で戻ります。",
+    offTip: "パソコンの電源が切れてもコインは安全です。電源を入れて PEP-DEX を再び開けば交換は続きます。完了できない場合は、安全期間の経過後にコインが自動で戻ります。",
+    state: {
+      refunded: "返金済み",
+      aborted: "キャンセル済み",
+    },
     awaitingLock: "相手のロックを待機中",
     awaitingOurLock: "自分のロックを待機中",
     awaitingClaim: "相手の請求を待機中",
@@ -838,7 +865,7 @@ export const ja: Bundle = {
     tab: "通知",
     section: "デスクトップ通知",
     intro:
-      "スワップは時間がかかり、自動で進みます — Satchel がバックグラウンドにある間に節目に達すると、OS 通知を受け取れます。ウィンドウを見ている間は何も通知されません。",
+      "スワップは時間がかかり、自動で進みます — PEP-DEX がバックグラウンドにある間に節目に達すると、OS 通知を受け取れます。ウィンドウを見ている間は何も通知されません。",
     master: "通知を有効にする",
     masterHint: "マスタースイッチ — 以下のすべての通知をまとめてオン/オフします。",
     evStarted: "スワップ開始",
@@ -852,22 +879,22 @@ export const ja: Bundle = {
     evReorg: "再編成の警告",
     evReorgHint: "チェーンの再編成が参加中のスワップに影響しました — 再確認中です。",
     test: "テスト通知を送る",
-    testTitle: "Satchel",
+    testTitle: "PEP-DEX",
     testBody: "通知は機能しています。",
     denied:
-      "OS が通知をブロックしています — システムの通知設定で Satchel を許可してください。",
+      "OS が通知をブロックしています — システムの通知設定で PEP-DEX を許可してください。",
     testSent:
-      "OS に引き渡しました。トーストが表示されなかった場合: 開発（未パッケージ）ビルドは抑制されがちです — Windows はインストール済みアプリのトーストしか確実に表示しません。インストール版の Satchel なら通常どおり通知されます。応答不可モードや通知設定も確認してください。",
+      "OS に引き渡しました。トーストが表示されなかった場合: 開発（未パッケージ）ビルドは抑制されがちです — Windows はインストール済みアプリのトーストしか確実に表示しません。インストール版の PEP-DEX なら通常どおり通知されます。応答不可モードや通知設定も確認してください。",
     titleStarted: "スワップ開始",
     titleLocks: "スワップの更新",
     titleCompleted: "スワップ完了",
     titleFailed: "スワップ未完了",
     titleReorg: "再編成の警告",
     reorgBody: "{coin}: チェーンの再編成を検出 — 承認数を再確認しています。",
-    trayNone: "Satchel — 進行中のスワップなし",
-    trayOne: "Satchel — 1 件のスワップが進行中",
-    trayMany: "Satchel — {count} 件のスワップが進行中",
-    trayOpen: "Satchel を開く",
+    trayNone: "PEP-DEX — 進行中のスワップなし",
+    trayOne: "PEP-DEX — 1 件のスワップが進行中",
+    trayMany: "PEP-DEX — {count} 件のスワップが進行中",
+    trayOpen: "PEP-DEX を開く",
     trayQuit: "終了",
   },
   exit: {
@@ -879,7 +906,7 @@ export const ja: Bundle = {
     liveBodyMany:
       "{count} 件のスワップが進行中です。オンチェーンのタイムロックに支配されており — 期限前にリデームまたは返金するため、エンジンを稼働させ続ける必要があります。",
     keepRunningExplain:
-      "ウィンドウを閉じてもエンジンはバックグラウンドで稼働し続けるので、ヘッドレスでスワップを完了します。いつでも Satchel を再度開いて確認できます。",
+      "ウィンドウを閉じてもエンジンはバックグラウンドで稼働し続けるので、ヘッドレスでスワップを完了します。いつでも PEP-DEX を再度開いて確認できます。",
     forceQuitWarn: "今すぐ強制終了するとエンジンが停止し、資金を失う可能性があります。",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "それでも強制終了するには、下に {word} と入力してください。",
@@ -890,29 +917,38 @@ export const ja: Bundle = {
     forceQuit: "強制終了",
     offersTitle: "オファーを投稿しています",
     offersBodyOne:
-      "あなたのオファー 1 件がまだ Corkboard にあります。オファーは何もロックしませんが、残しておくと Satchel を閉じている間も取引相手が取れます — エンジンがその取得を処理します。",
+      "あなたのオファー 1 件がまだ マーケット にあります。オファーは何もロックしませんが、残しておくと PEP-DEX を閉じている間も取引相手が取れます — エンジンがその取得を処理します。",
     offersBodyMany:
-      "あなたのオファー {count} 件がまだ Corkboard にあります。オファーは何もロックしませんが、残しておくと Satchel を閉じている間も取引相手が取れます — エンジンがそれらの取得を処理します。",
+      "あなたのオファー {count} 件がまだ マーケット にあります。オファーは何もロックしませんが、残しておくと PEP-DEX を閉じている間も取引相手が取れます — エンジンがそれらの取得を処理します。",
     withdrawExit: "すべて取り下げて終了",
     handoffFailed:
-      "エンジンをバックグラウンドで動かし続けるための引き継ぎに失敗しました: {err}。Satchel は開いたままで、エンジンはスワップの監視を続けます。問題を解決してからもう一度お試しください。",
+      "エンジンをバックグラウンドで動かし続けるための引き継ぎに失敗しました: {err}。PEP-DEX は開いたままで、エンジンはスワップの監視を続けます。問題を解決してからもう一度お試しください。",
   },
   unlock: {
     title: "マーチャントを解除",
     body:
-      "このマーチャントのシードは暗号化されています。このセッションで解除するにはパスフレーズを入力してください — Satchel はメモリ内にのみ保持し、終了時に忘れます。",
+      "このマーチャントのシードは暗号化されています。このセッションで解除するにはパスフレーズを入力してください — PEP-DEX はメモリ内にのみ保持し、終了時に忘れます。",
     switchMerchant: "マーチャントを切り替え",
     unlock: "解除",
   },
   fx: {
-    cashrate: "Cashrate（{sym}）",
+    cashrate: "マイレート（{sym}）",
     cashrateTip:
-      "1 {sym} をあなた自身のお金でいくらと見なすか — EUR、USD、RMB など、あなたが普段考える通貨で。すべての ~Cash の数値はあなたのレートから導かれ、コインごとに記憶されます。表示専用 — Satchel が価格を取得することは決してありません。",
+      "1 {sym} をあなた自身のお金でいくらと見なすか — EUR、USD、RMB など、あなたが普段考える通貨で。すべての ~Cash の数値はあなたのレートから導かれ、コインごとに記憶されます。表示専用 — PEP-DEX が価格を取得することは決してありません。",
     cashrateNoContext:
-      "ここではグレー表示です — レートは今見ているペアに紐づきます。Corkboard かオファーフォームを開いて、そのクオートコインのレートを設定してください。",
+      "ここではグレー表示です — レートは今見ているペアに紐づきます。マーケット かオファーフォームを開いて、そのクオートコインのレートを設定してください。",
     cashUnit: "~Cash",
     refTip:
-      "あなた自身の Cashrate による値 — あなたの基準であって、市場価格ではありません。オファーの両脚は、そのオファー自身の価格では同じ価値です。レートはヘッダーのチップから設定します。",
+      "あなた自身のレート による値 — あなたの基準であって、市場価格ではありません。オファーの両脚は、そのオファー自身の価格では同じ価値です。レートはヘッダーのチップから設定します。",
+  },
+  // pep-dex: plain-language error explanations (technical detail follows in brackets).
+  errors: {
+    funds: "コインが足りません（手数料込み）。",
+    network: "サーバーに接続できません。インターネットを確認して、少ししてから再試行してください。",
+    engine: "PEP-DEX はまだ起動中です。少し待ってから再試行してください。",
+    passphrase: "パスワードが正しくありません。",
+    address: "このアドレスはこのコインでは無効です。",
+    tooSmall: "金額が小さすぎます。",
   },
   common: {
     cancel: "キャンセル",

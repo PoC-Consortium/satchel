@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Satchel",
-  "version": "1.0.1",
-  "identifier": "org.pocx.satchel",
+  "productName": "PEP-DEX",
+  "version": "0.1.0",
+  "identifier": "io.github.avivv7.pepdex",
   "build": {
     "frontendDist": "ui/dist",
     "devUrl": "http://127.0.0.1:5173",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Satchel — trustless swaps",
+        "title": "PEP-DEX — trustless Pepecoin swaps",
         "width": 1100,
         "height": 760
       }
@@ -23,12 +23,30 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "rpm", "appimage", "app", "dmg", "nsis", "msi"],
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage",
+      "app",
+      "dmg",
+      "nsis",
+      "msi"
+    ],
     "category": "Finance",
-    "shortDescription": "Trustless P2P atomic swaps",
-    "longDescription": "Satchel — desktop wallet for trustless cross-chain atomic swaps (PoCX <-> BTC) over the Corkboard noticeboard. Bundles the pactd swap engine and the pact-cli client.",
-    "externalBin": ["binaries/pactd", "binaries/pact-cli"],
-    "resources": ["coins.toml", "btc.svg", "btcx.svg", "ltc.svg"],
+    "shortDescription": "Trustless P2P atomic swaps for Pepecoin",
+    "longDescription": "PEP-DEX — desktop wallet for trustless cross-chain atomic swaps between Pepecoin and BTC, LTC and DOGE. Bundles the pactd swap engine and the pact-cli client. Non-custodial: keys never leave this computer.",
+    "externalBin": [
+      "binaries/pactd",
+      "binaries/pact-cli"
+    ],
+    "resources": {
+      "coins.toml": "coins.toml",
+      "btc.svg": "btc.svg",
+      "ltc.svg": "ltc.svg",
+      "pep.svg": "pep.svg",
+      "doge.svg": "doge.svg",
+      "../LICENSE": "LICENSE"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -41,5 +59,6 @@
         "installerHooks": "installer-hooks.nsh"
       }
     }
-  }
+  },
+  "mainBinaryName": "pep-dex"
 }

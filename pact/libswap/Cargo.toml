@@ -40,3 +40,9 @@ path = "examples/gen-vectors-v2.rs"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.189"
+
+# pep-dex: builds HTLC spends with the real code for the regtest node check
+# (tools/pep-regtest/rust_htlc_check.py).
+[[example]]
+name = "htlc-spend"
+path = "examples/htlc-spend.rs"

@@ -449,6 +449,8 @@ export interface CoinInfo {
   default_confirmations?: number;
   /** Minimum allowed confirmation depth on this network (2 on mainnet/testnet, 1 on regtest). */
   min_confirmations?: number;
+  /** pep-dex: smallest amount (sat) one swap leg on this coin may carry. */
+  min_leg_sat?: number | null;
   /** Core wallet this coin's RPC is scoped to (from the configured URL); null
    *  when none is set — the node's default wallet (not explicitly scoped). */
   wallet?: string | null;

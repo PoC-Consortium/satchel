@@ -95,6 +95,8 @@ export default function SeedForm({
   const [verifyIn, setVerifyIn] = useState<string[]>(["", "", ""]);
   const [encrypt, setEncrypt] = useState(false);
   const [passphrase, setPassphrase] = useState("");
+  // pep-dex: one simple path; 24 words and an extra password are "Advanced".
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // Regtest is a throwaway network — skip the "confirm you wrote it down"
@@ -233,6 +235,8 @@ export default function SeedForm({
         <DialogTitle>{t("seed.revealTitle")}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 1.5 }}>{t("seed.revealBody")}</DialogContentText>
+          {/* pep-dex: 12 words by default; the 24-word option sits under Advanced. */}
+          {showAdvanced && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
             <ToggleButtonGroup
               exclusive
@@ -253,6 +257,7 @@ export default function SeedForm({
               {t("seed.wordCountHint")}
             </Typography>
           </Box>
+          )}
           <WordGrid words={words} />
           <FormControlLabel
             control={<Checkbox checked={ack} onChange={(e) => setAck(e.target.checked)} />}
@@ -263,6 +268,11 @@ export default function SeedForm({
           {(!presetMode || onBack) && (
             <Button color="inherit" onClick={() => (presetMode ? onBack?.() : setStep("choose"))} sx={{ mr: "auto" }}>
               {t("wizard.back")}
+            </Button>
+          )}
+          {!showAdvanced && (
+            <Button color="inherit" onClick={() => setShowAdvanced(true)}>
+              {t("makeOffer.advanced")}
             </Button>
           )}
           <Button variant="contained" disabled={!ack || words.length === 0} onClick={() => setStep(skipVerify ? "passphrase" : "verify")}>
@@ -375,8 +385,13 @@ export default function SeedForm({
   // ---- step: optional at-rest passphrase, then commit ----
   return (
     <>
-      <DialogTitle>{t("seed.passphraseTitle")}</DialogTitle>
+      <DialogTitle>{showAdvanced ? t("seed.passphraseTitle") : t("simple.seedReadyTitle")}</DialogTitle>
       <DialogContent>
+        {/* pep-dex: no extra password by default (the seed is still encrypted
+            with this computer's keychain) — the choice sits under Advanced. */}
+        {!showAdvanced && <DialogContentText sx={{ mb: 1 }}>{t("simple.seedReadyBody")}</DialogContentText>}
+        {showAdvanced && (
+        <>
         <DialogContentText sx={{ mb: 2 }}>{t("seed.passphraseBody")}</DialogContentText>
         <Stack direction="row" spacing={1.5}>
           <ChoiceCard
@@ -403,12 +418,19 @@ export default function SeedForm({
             margin="normal"
           />
         )}
+        </>
+        )}
         {err && <ErrLine msg={err} />}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button color="inherit" onClick={() => setStep(mode === "create" ? (skipVerify ? "reveal" : "verify") : "enter")} sx={{ mr: "auto" }}>
           {t("wizard.back")}
         </Button>
+        {!showAdvanced && (
+          <Button color="inherit" onClick={() => setShowAdvanced(true)}>
+            {t("makeOffer.advanced")}
+          </Button>
+        )}
         <Button variant="contained" disabled={busy} onClick={() => void commit()}>
           {t("common.done")}
         </Button>

@@ -15,7 +15,28 @@ from framework import binaries
 # The shipped coin-templates file (consensus params for file-added coins like
 # ltc). A Pactd that trades a file coin passes this so its registry knows the
 # coin's genesis + HRP.
-COINS_TOML = os.path.join(binaries.REPO_DIR, "satchel", "coins.toml")
+#
+# pep-dex: the shipped file switches Bitcoin PoCX off (`disabled_coins`); the
+# upstream harness still swaps btcx, so it uses a copy without that line.
+SHIPPED_COINS_TOML = os.path.join(binaries.REPO_DIR, "satchel", "coins.toml")
+
+
+def harness_coins_text():
+    """The shipped coins.toml with the `disabled_coins` line removed."""
+    with open(SHIPPED_COINS_TOML, encoding="utf-8") as f:
+        lines = f.read().splitlines(keepends=True)
+    return "".join(l for l in lines if not l.lstrip().startswith("disabled_coins"))
+
+
+def _harness_coins_file():
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(), "pep-dex-harness-coins.toml")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(harness_coins_text())
+    return path
+
+
+COINS_TOML = _harness_coins_file()
 
 # The on-demand datadir cache (gitignored). Per-scenario isolation would
 # re-mine 110 funding blocks per chain per scenario; instead the funded

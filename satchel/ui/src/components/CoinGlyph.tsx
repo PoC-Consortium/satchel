@@ -32,7 +32,7 @@ export default function CoinGlyph({
         bgcolor: C.glyphBg,
         border: `1px solid ${configured ? C.accent : C.line}`,
         color: "primary.main",
-        boxShadow: configured ? "inset 0 0 0 1px rgba(217,167,67,.18)" : "none",
+        boxShadow: configured ? "inset 0 0 0 1px rgba(38,155,77,.18)" : "none",
       }}
     >
       {icon ? (

@@ -197,7 +197,8 @@ impl Default for UiPrefs {
     fn default() -> Self {
         Self {
             theme: "system".into(),
-            language: "en".into(),
+            // pep-dex: "" = follow the system language until the user picks one.
+            language: String::new(),
             nav_open: true,
             onboarded: false,
             offer_ttl_min: 60,
@@ -263,6 +264,10 @@ struct Config {
     /// survives a cache clear. The container `#[serde(default)]` fills it with
     /// `Null` (an empty book) for a satchel.json written before this field.
     contacts: serde_json::Value,
+    /// pep-dex: set once the shipped coins were connected automatically
+    /// (nodeless, community Electrum servers) on mainnet/testnet. Never
+    /// repeated, so a coin the user removes stays removed.
+    auto_coins_done: bool,
 }
 
 impl Default for Config {
@@ -279,6 +284,7 @@ impl Default for Config {
             tick_secs: 30,
             ui: UiPrefs::default(),
             contacts: serde_json::Value::Null,
+            auto_coins_done: false,
         }
     }
 }
@@ -347,9 +353,9 @@ fn base_data_dir(default: PathBuf) -> PathBuf {
 /// 8332/18332/18443) so the three instances don't fight over one port.
 fn default_listen() -> &'static str {
     match active_network() {
-        "testnet" => "127.0.0.1:9738",
-        "regtest" => "127.0.0.1:9739",
-        _ => "127.0.0.1:9737",
+        "testnet" => "127.0.0.1:9768",
+        "regtest" => "127.0.0.1:9769",
+        _ => "127.0.0.1:9767",
     }
 }
 
@@ -425,7 +431,14 @@ fn clear_running_pactd(config_dir: &Path) {
 }
 
 fn config_path(config_dir: &Path) -> PathBuf {
-    config_dir.join("satchel.json")
+    let path = config_dir.join("pep-dex.json");
+    // pep-dex: the config file used to be `satchel.json` (and the test
+    // harness/playground still write that name) — adopt it once.
+    let legacy = config_dir.join("satchel.json");
+    if !path.exists() && legacy.exists() {
+        let _ = std::fs::rename(&legacy, &path);
+    }
+    path
 }
 
 fn load_or_create_config(config_dir: &Path) -> anyhow::Result<Config> {
@@ -592,7 +605,7 @@ fn probe_adoptable(listen: &str, data_dir: &Path) -> Option<String> {
     // network we expect. Both matter: the auth proves it's our pactd (not a
     // stranger on the port), and the network match stops us adopting a DIFFERENT
     // network's engine when a stale/colliding `listen` points at it (e.g. a
-    // regtest install whose satchel.json still says mainnet's 9737). Adopting the
+    // regtest install whose satchel.json still says mainnet's 9767). Adopting the
     // wrong daemon — or, worse, silently running with no auth — breaks every RPC.
     let info = pactd_call(&format!("http://{listen}"), &cookie, "getinfo", &json!([])).ok()?;
     let net = info.get("network").and_then(|v| v.as_str())?;
@@ -1031,6 +1044,36 @@ fn electrum_fp(servers: &[String]) -> String {
 /// user who later resets a modded coin back to the defaults is picked up by the
 /// next update. Node-backed coins, and coins with no shipped defaults (`btcx`
 /// today), are skipped. Returns whether anything changed (caller persists it).
+fn auto_configure_coins(config: &mut Config, config_dir: &Path) -> bool {
+    auto_configure_coins_on(config, config_dir, active_network())
+}
+
+/// pep-dex: connect every shipped coin that has default Electrum servers
+/// (PEP, LTC, BTC, DOGE) automatically, once, on mainnet/testnet — so a new
+/// user has nothing to set up. Coins already configured are left alone; the
+/// regtest playground/harness configures its own. Returns whether anything
+/// changed (caller persists it).
+fn auto_configure_coins_on(config: &mut Config, config_dir: &Path, net: &str) -> bool {
+    if config.auto_coins_done || net == "regtest" {
+        return false;
+    }
+    for (coin_id, servers) in coins_file::coins_with_default_electrum(config_dir, net) {
+        if config.coins.iter().any(|c| c.coin_id == coin_id) {
+            continue;
+        }
+        let input = CoinConnInput {
+            funding_wallet: Some("pact-seed".into()),
+            extra_backends: servers,
+            ..Default::default()
+        };
+        if let Ok(conn) = input.into_conn(coin_id, net, None) {
+            config.coins.push(conn);
+        }
+    }
+    config.auto_coins_done = true;
+    true
+}
+
 fn reconcile_defaults(config: &mut Config, config_dir: &Path) -> bool {
     let net = active_network();
     let mut changed = false;
@@ -1413,7 +1456,7 @@ async fn quit_app(app: tauri::AppHandle, keep_running: bool, withdraw: bool) -> 
         *app.state::<DetachFlag>().0.lock().unwrap() = true;
         let _ = app.state::<ManagedPactd>().0.lock().unwrap().take();
         eprintln!(
-            "satchel: detaching managed pactd (pid {pid}) — left running headless (withdraw={withdraw})"
+            "pep-dex: detaching managed pactd (pid {pid}) — left running headless (withdraw={withdraw})"
         );
     } else if is_managed {
         // Stop & exit: a stopped daemon can't honor takes — only the no-live-swap
@@ -1421,10 +1464,10 @@ async fn quit_app(app: tauri::AppHandle, keep_running: bool, withdraw: bool) -> 
         // Live offers are retired by the next boot's revoke-on-open.
         stop_managed(&app);
         clear_running_pactd(&app.state::<AppState>().config_dir);
-        eprintln!("satchel: stopped managed pactd on quit (withdraw={withdraw})");
+        eprintln!("pep-dex: stopped managed pactd on quit (withdraw={withdraw})");
     } else {
         // External/adopt mode: not ours to stop. Always safe to just leave.
-        eprintln!("satchel: external/adopt pactd left running on quit");
+        eprintln!("pep-dex: external/adopt pactd left running on quit");
     }
 
     app.exit(0);
@@ -1457,11 +1500,11 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     // English defaults; the webview pushes localized labels + the live-swap
     // tooltip through `set_tray_status` once it boots (it owns i18n).
     let show =
-        tauri::menu::MenuItem::with_id(app, "tray-show", "Open Satchel", true, None::<&str>)?;
+        tauri::menu::MenuItem::with_id(app, "tray-show", "Open PEP-DEX", true, None::<&str>)?;
     let quit = tauri::menu::MenuItem::with_id(app, "tray-quit", "Quit", true, None::<&str>)?;
     let menu = tauri::menu::Menu::with_items(app, &[&show, &quit])?;
     let mut tray = tauri::tray::TrayIconBuilder::with_id("main")
-        .tooltip("Satchel")
+        .tooltip("PEP-DEX")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -1545,15 +1588,15 @@ fn open_external(url: String) -> Result<(), String> {
 
 /// In-app update checking against GitHub releases — the Phoenix pattern (cloned
 /// from phoenix-pocx `src-tauri/src/update.rs`). `check_app_update` hits the
-/// canonical Satchel repo (`PoC-Consortium/satchel`); the UI polls it on
+/// pep-dex repo (`Avivv7/pep-dex` — NOT upstream Satchel, whose releases lack
+/// Pepecoin support); the UI polls it on
 /// startup and every 6h and shows a left-menu badge when a newer release
 /// exists. The `SemVer`/`is_newer_version` comparison (incl. pre-release rc
 /// ordering) is lifted verbatim so the two wallets behave identically.
 mod update {
     use serde::{Deserialize, Serialize};
 
-    const RELEASES_LATEST: &str =
-        "https://api.github.com/repos/PoC-Consortium/satchel/releases/latest";
+    const RELEASES_LATEST: &str = "https://api.github.com/repos/Avivv7/pep-dex/releases/latest";
 
     /// Update info returned to the UI (camelCase to match the TS interface).
     #[derive(Debug, Clone, Serialize)]
@@ -1588,7 +1631,7 @@ mod update {
     pub async fn check_app_update() -> Result<UpdateInfo, String> {
         let current = env!("CARGO_PKG_VERSION");
         let client = reqwest::Client::builder()
-            .user_agent("Satchel-PoCX-Wallet")
+            .user_agent("PEP-DEX")
             .build()
             .map_err(|e| format!("Failed to create HTTP client: {e}"))?;
         let response = client
@@ -1761,7 +1804,7 @@ fn main() {
             match app.path().resource_dir() {
                 Ok(dir) => coins_file::set_resource_dir(dir),
                 Err(e) => eprintln!(
-                    "satchel: resource dir unavailable ({e}); coin templates fall \
+                    "pep-dex: resource dir unavailable ({e}); coin templates fall \
                      back to the config-dir copy or baked-in defaults"
                 ),
             }
@@ -1771,7 +1814,7 @@ fn main() {
             // desktop without a tray host (minimal Linux WMs) must not stop a
             // funds-watching app from launching — degrade to no tray.
             if let Err(e) = build_tray(app) {
-                eprintln!("satchel: tray unavailable ({e}) — continuing without it");
+                eprintln!("pep-dex: tray unavailable ({e}) — continuing without it");
             }
 
             // Mode 1 — external: attach to a pactd someone else runs.
@@ -1813,7 +1856,8 @@ fn main() {
             // BEFORE launching pactd, so it starts once with the final list (no
             // prompt, no relaunch). Persists satchel.json when it changes
             // anything. Keeps a user's hand-edited server list (see the fn).
-            if reconcile_defaults(&mut config, &config_dir) {
+            let auto = auto_configure_coins(&mut config, &config_dir);
+            if reconcile_defaults(&mut config, &config_dir) || auto {
                 save_config(&config_dir, &config)?;
             }
             let listen = config.listen.clone();
@@ -1878,9 +1922,9 @@ fn main() {
                 // actionable misconfiguration (typically a stale/colliding `listen`).
                 return Err(format!(
                     "configured listen {listen} is already serving a different engine \
-                     (not this {} install) — another network's Satchel/pactd is using \
-                     that port. Set a distinct `listen` in satchel.json (regtest uses \
-                     9739, testnet 9738, mainnet 9737), or stop the other instance, \
+                     (not this {} install) — another network's PEP-DEX/pactd is using \
+                     that port. Set a distinct `listen` in pep-dex.json (regtest uses \
+                     9769, testnet 9768, mainnet 9767), or stop the other instance, \
                      then relaunch.",
                     active_network()
                 )
@@ -1905,7 +1949,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Satchel")
+        .expect("error while building PEP-DEX")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 // C6: skip the graceful stop when we deliberately detached the
@@ -2064,6 +2108,41 @@ mod tests {
         .unwrap()
     }
 
+    /// pep-dex: a fresh mainnet install connects every shipped coin with
+    /// default Electrum servers (nodeless) exactly once; regtest is untouched
+    /// and a coin the user already set up is kept as it is.
+    #[test]
+    fn fresh_install_connects_shipped_coins_once() {
+        let dir = std::env::temp_dir().join(format!("pepdex-auto-coins-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let mut regtest = Config::default();
+        assert!(!auto_configure_coins_on(&mut regtest, &dir, "regtest"));
+        assert!(regtest.coins.is_empty());
+
+        let mut cfg = Config::default();
+        cfg.coins.push(test_conn("ltc", 9332));
+        assert!(auto_configure_coins_on(&mut cfg, &dir, "mainnet"));
+        let ids: Vec<_> = cfg.coins.iter().map(|c| c.coin_id.as_str()).collect();
+        assert_eq!(ids, vec!["ltc", "btc", "pep", "doge"]);
+        assert_eq!(cfg.coins[0].funding_wallet, "core-rpc", "existing ltc kept");
+        for c in &cfg.coins[1..] {
+            assert_eq!(c.funding_wallet, "pact-seed");
+            assert!(
+                c.chain_data.starts_with("ssl://"),
+                "{}: {}",
+                c.coin_id,
+                c.chain_data
+            );
+        }
+        // Once only: removing a coin later must not bring it back.
+        cfg.coins.retain(|c| c.coin_id != "doge");
+        assert!(!auto_configure_coins_on(&mut cfg, &dir, "mainnet"));
+        assert!(cfg.coins.iter().all(|c| c.coin_id != "doge"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn coin_config_round_trips_through_satchel_json() {
         // The per-coin connection config must survive a save/load cycle
@@ -2112,7 +2191,10 @@ mod tests {
         // webview's localStorage). Defaults are sane on a fresh install.
         let fresh = Config::default();
         assert_eq!(fresh.ui.theme, "system");
-        assert_eq!(fresh.ui.language, "en");
+        assert_eq!(
+            fresh.ui.language, "",
+            "fresh install follows the system language"
+        );
         assert!(fresh.ui.nav_open);
         assert_eq!(fresh.ui.offer_ttl_min, 60);
 
@@ -2184,14 +2266,14 @@ mod tests {
         );
 
         let rec = RunningPactd {
-            listen: "127.0.0.1:9737".into(),
+            listen: "127.0.0.1:9767".into(),
             data_dir: dir.join("pactd").to_string_lossy().into_owned(),
             pid: 4242,
         };
         write_running_pactd(&dir, &rec).unwrap();
 
         let back = read_running_pactd(&dir).expect("hand-off file reads back");
-        assert_eq!(back.listen, "127.0.0.1:9737");
+        assert_eq!(back.listen, "127.0.0.1:9767");
         assert_eq!(back.pid, 4242);
         assert_eq!(back.data_dir, rec.data_dir);
 

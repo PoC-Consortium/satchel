@@ -17,16 +17,16 @@ from framework.testbase import PactTestFramework, run_scenarios  # noqa: E402
 
 
 class PortRegistryMainnetSafe(PactTestFramework):
-    """The 15 Jun 2026 invariant: no teardown list may carry 9737/9738."""
+    """The 15 Jun 2026 invariant: no teardown list may carry 9767/9768."""
 
     uses_harness = False
 
     def run_test(self):
         ports = util.all_teardown_ports()
         assert ports, "registry is empty?"
-        assert util.MAINNET_PACTD_PORT == 9737
-        assert util.TESTNET_PACTD_PORT == 9738
-        for forbidden in (9737, 9738):
+        assert util.MAINNET_PACTD_PORT == 9767
+        assert util.TESTNET_PACTD_PORT == 9768
+        for forbidden in (9767, 9768):
             assert forbidden in util.FORBIDDEN_TEARDOWN_PORTS
             assert forbidden not in ports, \
                 f"FORBIDDEN port {forbidden} in the teardown registry!"
@@ -39,7 +39,7 @@ class PortRegistryMainnetSafe(PactTestFramework):
         # The documented pactd range is present and correctly bounded.
         rng = util.TEARDOWN_PORT_GROUPS["pactd_range"]
         assert rng[0] == daemon.PACTD_PORT and rng[-1] == daemon.PACTD_PORT_MAX
-        print(f"[selftest] registry OK ({len(ports)} ports, 9737/9738 excluded)")
+        print(f"[selftest] registry OK ({len(ports)} ports, 9767/9768 excluded)")
 
 
 class PortAllocatorResets(PactTestFramework):

@@ -1,154 +1,109 @@
-# Satchel
+# PEP-DEX
 
-Trustless, peer-to-peer trading for cryptocurrencies via atomic swaps. No
-exchanges, no custody, no fees, no matching engine — a protocol, relays, and a
-desktop app. Keys never leave your machine; what's hosted sees only signed
-offers and encrypted blobs.
+**Swap Pepecoin (PEP) directly with other people — no exchange, no account, no middleman.**
 
-Swap directly with a counterparty: the chain enforces the deal, so neither side
-can cheat and no third party ever holds your coins. The first supported pair is
-**BTCX ↔ BTC**; more coins follow.
+PEP-DEX is a free desktop app for trustless atomic swaps between **Pepecoin** and
+**Bitcoin (BTC)**, **Litecoin (LTC)** and **Dogecoin (DOGE)**. Two people trade
+coin for coin; the blockchains enforce the deal, so neither side can cheat and
+nobody in between ever holds your coins — not even PEP-DEX.
 
-- Handbooks: [docs/handbook-pact/](docs/handbook-pact/) (developers & integrators) and [docs/handbook-satchel/](docs/handbook-satchel/) (users)
-- Plan: [docs/TRADING_ROADMAP.md](docs/TRADING_ROADMAP.md)
-- Protocol spec: [spec/](spec/)
+> **Status: test phase.** PEP-DEX is new. Only use amounts you can afford to
+> lose until an external security review and the first official release are
+> done.
 
-> **Status:** live. Both swap protocols — v1 (hash-locked HTLC) and v2
-> (Taproot/MuSig2 adaptor) — are reviewed and running on mainnet. v1
-> is the default; v2 is selected automatically for Taproot-only pairs.
+## Supported pairs
 
-## How it works
+| Pair | How it is secured |
+|------|-------------------|
+| PEP ↔ LTC | Hash-time-locked contract (HTLC) on both chains |
+| PEP ↔ BTC | Hash-time-locked contract (HTLC) on both chains |
+| PEP ↔ DOGE | Hash-time-locked contract (HTLC) on both chains |
 
-Three moving parts, with a hard wall between them:
+Pepecoin and Dogecoin have no SegWit, so their side of a swap uses classic
+P2SH scripts. Both are merge-mined (AuxPoW); PEP-DEX understands their block
+headers natively.
+
+## Download
+
+Test builds for **macOS (Apple Silicon and Intel)**, **Windows** and **Linux**
+are built automatically by GitHub Actions:
+
+1. Open [Actions → PEP-DEX Build](../../actions/workflows/pep-build.yml) and pick the newest green run.
+2. Scroll down to **Artifacts** and download the file for your computer.
+3. Unzip it and install.
+
+The builds are not code-signed yet:
+
+- **macOS:** on first start, open *System Settings → Privacy & Security* and click **Open Anyway**.
+- **Windows:** in the blue SmartScreen box click **More info → Run anyway**.
+
+Every build comes with a `SHA256SUMS` file and a GitHub build-provenance attestation.
+
+## How a swap works
+
+1. **Find an offer.** Choose what you give and what you want; PEP-DEX shows the
+   best offers from the marketplace. Take one, or post your own.
+2. **Both sides lock their coins** in a time-locked contract on their own chain.
+   Only the agreed partner can claim it.
+3. **The swap completes.** Claiming one side reveals the secret that unlocks
+   the other — it happens completely or not at all.
+4. **Safety net.** If anything goes wrong, each side gets its coins back
+   automatically once the safety time has passed.
+
+A swap usually takes 1–2 hours, because every step waits for blockchain
+confirmations (Pepecoin and Dogecoin: 20 confirmations, about 20 minutes).
+
+## What you should know
+
+- **Non-custodial.** Your keys are created and stored on your computer. No
+  server, service or feature of PEP-DEX ever holds coins or keys.
+- **Your 12 words are the master key.** Write them on paper and never share
+  them. With them you can restore your PEP-DEX wallet on another computer.
+- **No node needed.** PEP-DEX connects to public community Electrum servers;
+  every server is checked against the coin's genesis block first. You can add
+  your own servers or node in the coin settings.
+- **No fees from PEP-DEX.** You only pay the normal network fees of the two
+  blockchains, shown before every swap.
+- **Public offers** travel over Nostr relays as signed messages; private offers
+  can be handed to a friend as a code.
+- **Keep it light.** The built-in wallet is meant for coins you want to swap.
+  Keep savings in your own wallet.
+
+## Architecture
 
 ```
-  ┌─────────────────────────────┐         ┌──────────────────────────┐
-  │  Your machine               │         │  Hosted (untrusted)      │
-  │                             │         │                          │
-  │  Satchel (desktop GUI)      │ signed  │  Nostr relays            │
-  │      │ JSON-RPC (loopback)  │ offers  │   (default transport)    │
-  │      ▼                      │   +     │                          │
-  │  pactd (swap engine)────────┼────────►│  ...or a Corkboard       │
-  │      │ owns BIP39 seed,     │ sealed  │   instance               │
-  │      │ keys, refunds        │  blobs  │   (self-hostable)        │
-  │      ▼                      │         │                          │
-  │  BTCX node + BTC backend    │         └──────────────────────────┘
-  └─────────────────────────────┘
+  Your computer                                Internet (untrusted)
+  ┌──────────────────────────────┐            ┌─────────────────────────┐
+  │  PEP-DEX app (window)        │  signed    │  Nostr relays           │
+  │        │ local JSON-RPC      │  offers +  │  (offer marketplace)    │
+  │        ▼                     │  sealed    │                         │
+  │  pactd (swap engine)  ───────┼──messages─►│                         │
+  │   keys, swaps, refunds       │            ├─────────────────────────┤
+  │        │                     │            │  Electrum servers       │
+  │        └─────────────────────┼───────────►│  (PEP, LTC, BTC, DOGE)  │
+  └──────────────────────────────┘            └─────────────────────────┘
 ```
 
-1. **Pact** (the engine) runs locally, holds your keys, builds and watches the
-   swap transactions, and auto-refunds if a counterparty walks away.
-2. A **transport** carries identity-signed offers and forwards encrypted
-   coordination blobs. It never matches, executes, custodies, or charges, and
-   operators see ciphertext only. Satchel speaks two, side by side:
-   **Nostr relays** (the default — censorship-resistant, nothing to run) and
-   **Corkboard** (a self-hostable noticeboard for communities that want their
-   own).
-3. **Satchel** (the desktop app) is the face — it renders the engine's RPC,
-   manages seeds, and hosts the per-coin wallets: every coin card can send and
-   receive, and Electrum-connected (nodeless) coins keep the wallet on the
-   Pact seed — no node required.
+- **pactd** — the swap engine. Holds the keys, builds and watches the swap
+  transactions, and refunds automatically if a counterparty walks away.
+- **PEP-DEX app** — the desktop window (Tauri + React). It only displays what
+  the engine reports; it never contains swap logic.
+- **Relays and Electrum servers** only see signed offers, encrypted messages and
+  public blockchain data. They cannot move or block your coins.
 
-Naming theme: the village market square. A **pact** is the trustless deal,
-posted on the **corkboard**, settled into your **satchel**. Deliberately no
-"exchange" / "DEX" branding.
+## For developers
 
-## Components
+Build instructions, tests and the regtest test setup with real Pepecoin and
+Litecoin nodes are in [docs/BUILDING.md](docs/BUILDING.md). Project plan and
+status: [docs/PEP-PLAN.md](docs/PEP-PLAN.md) and
+[docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
 
-| Folder | Name | What it is |
-|--------|------|------------|
-| [`spec/`](spec/) | — | Atomic-swap protocol spec (v1 HTLC + v2 adaptor) and deterministic test vectors, written so third parties can implement independently. |
-| [`pact-proto/`](pact-proto/) | — | Wire format + crypto primitives: signed envelopes, canonical JSON, BIP340, recipient-sealed relay blobs (`PACTSEALED1`), private-offer slips. |
-| [`pact-nostr/`](pact-nostr/) | — | Maps Pact envelopes ↔ Nostr events (public offer adverts kind `31510`, gift-wrapped relay messages kind `1059`). Pure mapping + crypto, no relay I/O. |
-| [`pact/`](pact/) | **Pact** | The swap engine (Rust workspace): `libswap` (HTLC/adaptor logic + state machine), `pactd` (local JSON-RPC daemon, SQLite, auto-refund + RBF fee-bump scheduler), `pact-cli` (thin RPC client). |
-| [`corkboard/`](corkboard/) | **Corkboard** | Self-hostable order board: a single axum + SQLite/Postgres binary that stores signed offers and blind-relays encrypted blobs. The alternative transport to Nostr (Bisq-style, many operators). |
-| [`satchel/`](satchel/) | **Satchel** | Desktop app (Tauri shell + React/Vite/TypeScript/MUI frontend). Bundles and supervises `pactd`; per-coin wallet cards with send/receive. Owns the GUI, never the swap logic. |
-| [`tools/`](tools/) | — | Dev tooling (e.g. `relay-prober` for Nostr relay eligibility) and playground scripts. |
-| [`docs/`](docs/) | — | The **Pact** and **Satchel** handbooks (Markdown → PDF), the GitHub **wiki** pages (staged for `satchel.wiki.git`), and the product roadmap. |
+## Community
 
-## Building
-
-Everything is Rust (cargo); Satchel's frontend adds a Node/Vite layer.
-
-### Prerequisites
-
-- **Rust** (stable) + cargo.
-- For Satchel: **Node ≥ 18 + npm** and the **Tauri CLI**
-  (`cargo install tauri-cli --version "^2"`), plus a WebView2 runtime
-  (ships with current Windows).
-- For the end-to-end harness: **Python 3** and a `bitcoin-pocx` build for
-  regtest.
-
-### Engine — Pact
-
-```sh
-cd pact
-cargo build && cargo test            # unit + protocol-vector tests (v1 + v2)
-python harness/test_swap_e2e.py      # full BTCX↔BTC swap on regtest
-python harness/test_adaptor_swap.py  # v2 adaptor-swap end to end
-```
-
-Run the daemon and drive it with the CLI:
-
-```sh
-cargo run -p pactd -- --coin btcx=<rpc-url> --coin btc=<rpc-or-electrum-url>
-cargo run -p pact-cli -- getinfo
-```
-
-### Transport
-
-The default transport is **Nostr** — no infrastructure to run; point Satchel at
-relays and go. Communities that prefer their own noticeboard can self-host
-**Corkboard**:
-
-```sh
-cd corkboard
-cargo run -- --listen 127.0.0.1:9780 --db corkboard.sqlite
-```
-
-### Desktop app — Satchel
-
-```sh
-cd satchel
-cargo tauri dev          # hot-reload dev loop (Vite on 127.0.0.1:5173)
-```
-
-For a production build:
-
-```sh
-cd satchel/ui && npm install && npm run build   # → ui/dist
-cd ..        && cargo tauri build               # full bundle
-#            or cargo build                       (plain executable, bundling off)
-```
-
-> `tauri::generate_context!()` embeds `ui/dist` at **compile time**, so a plain
-> `cargo build`/`cargo run` needs `ui/dist` to exist first — run the frontend
-> build, or use `cargo tauri dev` (which serves Vite directly). See
-> [`satchel/README.md`](satchel/README.md) for build notes and a manual
-> click-through.
-
-### One-shot regtest playground
-
-```sh
-./tools/playground-cork.ps1            # regtest nodes + Corkboard + headless
-                                       # counterparties, then launches Satchel
-./tools/playground-nostr.ps1           # same, but over a local Nostr relay
-                                       # (no board)
-./tools/playground-nostr-nodeless.ps1  # Nostr + nodeless: wallets on the Pact
-                                       # seed via local electrs (LTC as the
-                                       # one local-node coin)
-```
-
-Each script builds and brings up the whole stack, then blocks on the Satchel
-window — close it and everything is torn down automatically (`-Down` force-tears
-a stale run; teardown is PID/port-only).
-
-## Technology
-
-Rust across all components (Tauri for Satchel, whose frontend is React + Vite +
-TypeScript + MUI). Core engine crates: `rust-bitcoin`, `rust-miniscript`,
-`bdk`, `electrum-client`, `musig2` (v2 adaptor swaps).
+PEP-DEX is a community project for the Pepecoin ecosystem. It is not the
+official Pepecoin website ([pepecoin.com](https://pepecoin.com)) and has no
+affiliation with Matt Furie.
 
 ## License
 
-See [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

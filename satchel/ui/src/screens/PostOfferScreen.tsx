@@ -31,7 +31,7 @@ export default function PostOfferScreen() {
       // Confirmed — jump straight to the Corkboard and let the post finish in
       // flight (no second wait on the busy form). The board shows the notice
       // only on success; the outcome lands in the activity log either way.
-      navigate("board");
+      navigate("swap");
       setPostingOffer(true); // board shows a posting… strip until we land
       try {
         // protocol (param 4) + ttl_secs (param 5) are both optional; a null at 4
