@@ -21,10 +21,10 @@ import SwapsScreen from "./screens/SwapsScreen";
 import RelaysScreen from "./screens/RelaysScreen";
 import CorkboardScreen from "./screens/CorkboardScreen";
 import PostOfferScreen from "./screens/PostOfferScreen";
-import PrivateCreateScreen from "./screens/PrivateCreateScreen";
-import PrivateSlipsScreen from "./screens/PrivateSlipsScreen";
-import PrivateReceiveScreen from "./screens/PrivateReceiveScreen";
 import WalletScreen from "./screens/WalletScreen";
+import SwapScreen from "./screens/SwapScreen";
+import PrivateScreen from "./screens/PrivateScreen";
+import HelpScreen from "./screens/HelpScreen";
 import ContactsScreen from "./screens/ContactsScreen";
 import SettingsScreen from "./screens/SettingsScreen";
 import Wizard from "./dialogs/Wizard";
@@ -41,7 +41,7 @@ export default function App() {
   const app = useApp();
   const t = useT();
   const { prefs, loaded: prefsLoaded, update } = usePrefs();
-  const [route, setRoute] = useState<Route>("board");
+  const [route, setRoute] = useState<Route>("swap");
   // Deep-link target for the Settings tabs: an empty-state CTA ("set up coins")
   // navigates to Settings AND opens the Coins tab. Passed to SettingsScreen as
   // its initial tab; plain sidebar nav to Settings leaves it undefined (General).
@@ -108,16 +108,22 @@ export default function App() {
     if (app.phase === "no-tauri") return <NoTauri />;
     if (app.phase === "disconnected") return <Disconnected />;
     switch (route) {
+      case "swap":
+        return <SwapScreen />;
+      case "private":
+        return <PrivateScreen />;
+      case "help":
+        return <HelpScreen />;
       case "board":
         return <CorkboardScreen />;
       case "post-offer":
         return <PostOfferScreen />;
       case "private-create":
-        return <PrivateCreateScreen />;
+        return <PrivateScreen key="create" initial="create" />;
       case "private-slips":
-        return <PrivateSlipsScreen />;
+        return <PrivateScreen key="mine" initial="mine" />;
       case "private-receive":
-        return <PrivateReceiveScreen />;
+        return <PrivateScreen key="receive" initial="receive" />;
       case "swaps":
         return <SwapsScreen />;
       case "relays":
@@ -149,7 +155,7 @@ export default function App() {
                 navOpen={navOpen}
                 onMenuToggle={toggleNav}
                 onSettings={() => navigate("settings")}
-                onLiveSwaps={() => navigate("board")}
+                onLiveSwaps={() => navigate("swaps")}
               />
               {/* Scrolling content column — the log lives OUTSIDE this so it
                   stays docked while long pages scroll (UI-4). */}

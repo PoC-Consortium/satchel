@@ -61,6 +61,9 @@ test("seed autocomplete preserves keyboard input and checksum gating", async ({ 
   await page.keyboard.press("Tab");
   await expect(next).toBeEnabled();
   await next.click();
+  // pep-dex: one simple path — the extra-password choice sits under Advanced.
+  await expect(page.getByRole("dialog")).toContainText("Almost done");
+  await page.getByRole("button", { name: "Advanced settings" }).click();
   await expect(page.getByRole("dialog")).toContainText("Protect the seed");
   const calls = await page.evaluate(() => (window as unknown as { testRpcCalls: string[] }).testRpcCalls);
   expect(calls).not.toContain("createmerchant");

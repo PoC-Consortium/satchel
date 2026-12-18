@@ -1321,6 +1321,12 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                     "confirmations": confirmations,
                     "default_confirmations": default_confirmations,
                     "min_confirmations": min_confirmations,
+                    // pep-dex: the smallest amount a swap leg on this coin
+                    // may carry (engine rule min_leg_value_sat) — the offer
+                    // form warns while typing instead of failing on post.
+                    "min_leg_sat": libswap::registry::htlc_wrap_for(def.id)
+                        .map(|w| libswap::swap::min_leg_value_sat(params, w))
+                        .ok(),
                     "wallet": wallet,
                     "nodeless": nodeless,
                     "servers_total": servers.len(),

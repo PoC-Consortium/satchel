@@ -17,9 +17,6 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import CampaignOutlinedIcon from "@mui/icons-material/CampaignOutlined";
-import NoteAddOutlinedIcon from "@mui/icons-material/NoteAddOutlined";
-import ListAltOutlinedIcon from "@mui/icons-material/ListAltOutlined";
-import MoveToInboxOutlinedIcon from "@mui/icons-material/MoveToInboxOutlined";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import SensorsOutlinedIcon from "@mui/icons-material/SensorsOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
@@ -27,6 +24,12 @@ import ContactsOutlinedIcon from "@mui/icons-material/ContactsOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import CurrencyExchangeIcon from "@mui/icons-material/CurrencyExchange";
+import LockPersonOutlinedIcon from "@mui/icons-material/LockPersonOutlined";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
+import TuneIcon from "@mui/icons-material/Tune";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { useState, type ReactNode } from "react";
 import StorefrontIcon from "@mui/icons-material/Storefront";
 import { useT } from "../i18n";
@@ -44,6 +47,9 @@ import logoUrl from "../assets/app-logo.png";
 // ledger) and Wallets (balances) top-level below them. Coins is configuration →
 // it lives under Settings, not here.
 export type Route =
+  | "swap"
+  | "private"
+  | "help"
   | "board"
   | "post-offer"
   | "private-create"
@@ -62,23 +68,18 @@ interface NavDef {
   labelKey: string;
   icon: ReactNode;
 }
-// PUBLIC group: browse the board, or post a public listing to it.
-const PUBLIC_ITEMS: NavDef[] = [
-  { route: "board", labelKey: "nav.corkboard", icon: <PushPinOutlinedIcon /> },
+// pep-dex (simplified layout): the everyday actions first, then the expert
+// pages folded under "Advanced", Help and Settings last.
+const MAIN_ITEMS: NavDef[] = [
+  { route: "swap", labelKey: "simple.navSwap", icon: <CurrencyExchangeIcon /> },
   { route: "post-offer", labelKey: "nav.postOffer", icon: <CampaignOutlinedIcon /> },
-];
-// PRIVATE group (off-market slips): the two actions first (create / take), then
-// the review-and-cancel list last.
-const PRIVATE_ITEMS: NavDef[] = [
-  { route: "private-create", labelKey: "nav.privateCreate", icon: <NoteAddOutlinedIcon /> },
-  { route: "private-receive", labelKey: "nav.privateReceive", icon: <MoveToInboxOutlinedIcon /> },
-  { route: "private-slips", labelKey: "nav.privateSlips", icon: <ListAltOutlinedIcon /> },
-];
-// Top-level items below the venue groups.
-const ACTIVITY: NavDef[] = [
+  { route: "private", labelKey: "simple.navPrivate", icon: <LockPersonOutlinedIcon /> },
   { route: "swaps", labelKey: "nav.swaps", icon: <SwapHorizIcon /> },
-  { route: "relays", labelKey: "nav.relays", icon: <SensorsOutlinedIcon /> },
   { route: "wallets", labelKey: "nav.wallets", icon: <AccountBalanceWalletOutlinedIcon /> },
+];
+const ADVANCED_ITEMS: NavDef[] = [
+  { route: "board", labelKey: "nav.corkboard", icon: <PushPinOutlinedIcon /> },
+  { route: "relays", labelKey: "nav.relays", icon: <SensorsOutlinedIcon /> },
   { route: "contacts", labelKey: "nav.contacts", icon: <ContactsOutlinedIcon /> },
 ];
 
@@ -135,6 +136,10 @@ export default function Sidebar({
       setSaving(false);
     }
   };
+
+  // "Advanced" folds the expert pages; it opens by itself while one is shown.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const advancedShown = advancedOpen || ADVANCED_ITEMS.some((n) => n.route === route);
 
   const go = (r: Route) => {
     onNavigate(r);
@@ -282,26 +287,33 @@ export default function Sidebar({
         </Box>
       </Box>
 
-      {/* Primary nav: the PUBLIC + PRIVATE venue groups, then Swaps/Wallets. */}
+      {/* Primary nav (pep-dex simplified): everyday actions, then Advanced. */}
       <List sx={{ px: 1, pt: 1, flex: 1 }}>
-        <SectionLabel>{t("nav.public")}</SectionLabel>
-        {PUBLIC_ITEMS.map((n) => (
-          <NavRow key={n.route} label={t(n.labelKey)} icon={n.icon} active={route === n.route} nested onClick={() => go(n.route)} />
-        ))}
-
-        <SectionLabel>{t("nav.private")}</SectionLabel>
-        {PRIVATE_ITEMS.map((n) => (
-          <NavRow key={n.route} label={t(n.labelKey)} icon={n.icon} active={route === n.route} nested onClick={() => go(n.route)} />
-        ))}
-
-        <Box sx={{ height: 8 }} />
-        {ACTIVITY.map((n) => (
+        {MAIN_ITEMS.map((n) => (
           <NavRow key={n.route} label={t(n.labelKey)} icon={n.icon} active={route === n.route} onClick={() => go(n.route)} />
         ))}
+        <Box sx={{ height: 8 }} />
+        <NavRow
+          label={t("simple.navAdvanced")}
+          icon={<TuneIcon />}
+          active={false}
+          onClick={() => setAdvancedOpen((v) => !v)}
+          trailing={advancedShown ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+        />
+        {advancedShown &&
+          ADVANCED_ITEMS.map((n) => (
+            <NavRow key={n.route} label={t(n.labelKey)} icon={n.icon} active={route === n.route} nested onClick={() => go(n.route)} />
+          ))}
       </List>
 
       {/* Footer: Settings (Coins, theme, version, network). */}
       <Box sx={{ px: 1, pb: 1, borderTop: `1px solid ${C.line}`, pt: 0.5 }}>
+        <NavRow
+          label={t("simple.navHelp")}
+          icon={<HelpOutlineIcon />}
+          active={route === "help"}
+          onClick={() => go("help")}
+        />
         <NavRow
           label={t("nav.settings")}
           icon={<SettingsOutlinedIcon />}
@@ -339,25 +351,7 @@ export default function Sidebar({
   );
 }
 
-// Group heading (phoenix-style): a quiet uppercase label above a set of rows.
-function SectionLabel({ children }: { children: ReactNode }) {
-  return (
-    <Typography
-      sx={{
-        px: 2,
-        pt: 1.5,
-        pb: 0.5,
-        fontSize: 10.5,
-        fontWeight: 600,
-        textTransform: "uppercase",
-        letterSpacing: "0.08em",
-        color: "text.disabled",
-      }}
-    >
-      {children}
-    </Typography>
-  );
-}
+
 
 function NavRow({
   label,
@@ -365,12 +359,14 @@ function NavRow({
   active,
   nested,
   onClick,
+  trailing,
 }: {
   label: string;
   icon: ReactNode;
   active: boolean;
   nested?: boolean;
   onClick: () => void;
+  trailing?: ReactNode;
 }) {
   return (
     <ListItemButton
@@ -397,6 +393,7 @@ function NavRow({
           },
         }}
       />
+      {trailing && <Box sx={{ color: "text.secondary", display: "flex" }}>{trailing}</Box>}
     </ListItemButton>
   );
 }

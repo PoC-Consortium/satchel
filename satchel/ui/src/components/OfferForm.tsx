@@ -278,7 +278,13 @@ export default function OfferForm({
   const effProto = proto && protoOptions.includes(proto) ? proto : preferred;
   const protoLabel = (p: string) => (p === PROTOCOL_V2 ? t("coins.protoPrivate") : t("makeOffer.protoStandard"));
 
-  const valid = !!base && !!quote && !legDown && baseNum > 0 && quoteSats > 0 && !!effProto;
+  // pep-dex: each coin's smallest swap amount (from the engine), checked
+  // while typing instead of failing on post.
+  const minOf = (id: string) => coins.find((c) => c.id === id)?.min_leg_sat ?? 0;
+  const baseTooSmall = baseSats > 0 && baseSats < minOf(base);
+  const quoteTooSmall = quoteSats > 0 && quoteSats < minOf(quote);
+  const valid =
+    !!base && !!quote && !legDown && baseNum > 0 && quoteSats > 0 && !!effProto && !baseTooSmall && !quoteTooSmall;
 
   const unitLabel = quote ? denomLabel(quote, symOf(quote), denom) : "";
 
@@ -413,8 +419,11 @@ export default function OfferForm({
         inputMode="decimal"
         autoComplete="off"
         slotProps={{ input: { endAdornment: <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{symOf(base)}</Typography> } }}
+        error={baseTooSmall}
         helperText={
-          base
+          baseTooSmall
+            ? t("simple.minAmount", { amt: fmtBare(minOf(base)), sym: symOf(base) })
+            : base
             ? balances[base] !== undefined
               ? t("makeOffer.balance", { amt: balances[base], sym: symOf(base) })
               : t("makeOffer.balanceLoading")
@@ -432,6 +441,8 @@ export default function OfferForm({
             placeholder={`0${decimalSeparator()}0`}
             value={total}
             onChange={(e) => setTotal(sanitizeAmountInput(e.target.value))}
+            error={quoteTooSmall}
+            helperText={quoteTooSmall ? t("simple.minAmount", { amt: fmtBare(minOf(quote)), sym: symOf(quote) }) : undefined}
             inputMode="decimal"
             autoComplete="off"
             slotProps={{ input: { endAdornment: <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{symOf(quote)}</Typography> } }}

@@ -989,6 +989,70 @@ export const en = {
     refTip:
       "At your own rate — your reference, not a market price. Both legs of an offer are worth the same at its own price. Set rates via the header chip.",
   },
+  // pep-dex (simplified version): start page, help, menu labels.
+  simple: {
+    navSwap: "Swap",
+    navPrivate: "Private offers",
+    navAdvanced: "Advanced",
+    navHelp: "Help",
+    needCoins: "Connect at least two coins to start swapping.",
+    openCoins: "Open coin settings",
+    title: "Swap",
+    subtitle: "Pick what you give and what you want. The best offers from the marketplace show up below.",
+    iGive: "I give",
+    iGet: "I want",
+    flip: "Swap direction",
+    budget: "How much {sym} do you want to give at most? (optional)",
+    budgetHint: "Only offers up to this amount are shown.",
+    marketUnreachable: "The marketplace can't be reached right now — try again in a moment.",
+    offersTitle: "Offers: your {give} for {get}",
+    none: "Right now nobody offers {get} for {give}. Post your own offer — others can take it.",
+    postOwn: "Post your own offer",
+    postOwnAlt: "None fits? Post your own offer",
+    best: "Best offer",
+    youGive: "You give",
+    youGet: "You get",
+    rate: "1 {give} = {rate} {get}",
+    take: "Take",
+    mineTitle: "Your open offers",
+    mineLine: "You offer {give} for {get}",
+    withdraw: "Withdraw",
+    missing: "You're missing {amt} {sym}.",
+    duration: "Takes about 1–2 hours. You don't need to do anything — just leave PEP-DEX open.",
+    safety: "If the swap can't finish, you get your {sym} back automatically — at the latest after about {h} hours.",
+    minAmount: "At least {amt} {sym}",
+    seedReadyTitle: "Almost done",
+    seedReadyBody: "Your profile is protected by this computer's keychain — you don't need an extra password. Click “Done” to start.",
+  },
+  help: {
+    title: "How does a swap work?",
+    intro: "PEP-DEX swaps coins directly between two people. Nobody in between holds your coins — not even PEP-DEX.",
+    step1Title: "Find an offer",
+    step1Body: "On “Swap” you pick what you give and what you want, then take the best offer — or post your own.",
+    step2Title: "Both lock their coins",
+    step2Body: "First the other person locks their coins in a safe on the blockchain, then you do. Only the agreed partner can open it.",
+    step3Title: "The swap happens",
+    step3Body: "PEP-DEX opens the other side's safe for you. That reveals a secret that lets the other person open yours. It's all or nothing.",
+    step4Title: "Done",
+    step4Body: "The coins are in your wallet. If something goes wrong on the way, each side gets their coins back automatically after a safety time.",
+    faqTitle: "Common questions",
+    q: {
+      safe: "Can I lose my coins?",
+      time: "How long does a swap take?",
+      off: "What if my computer turns off?",
+      fees: "What does it cost?",
+      custody: "Who holds my coins?",
+      words: "Why do I need the 12 words?",
+    },
+    a: {
+      safe: "A swap either completes for both sides or not at all. If the other person disappears, your coins come back automatically after the safety time. Mistakes outside the swap — like sending to a wrong address — can't be undone.",
+      time: "Usually 1–2 hours, because the blockchains have to confirm each step. Pepecoin needs about 20 minutes per step.",
+      off: "Your coins stay safe. Turn the computer back on and open PEP-DEX — the swap continues. If it can't finish, you get your coins back automatically.",
+      fees: "PEP-DEX takes no fee. You only pay the normal network fees of the two blockchains, shown before every swap.",
+      custody: "Only you. Your keys stay on this computer. PEP-DEX and its servers never hold coins or keys.",
+      words: "They are the master key to your PEP-DEX wallet. If your computer breaks, you can restore everything with them. Write them on paper and never share them.",
+    },
+  },
   // pep-dex: plain-language error explanations (technical detail follows in brackets).
   errors: {
     funds: "Not enough coins for this (fees included).",
@@ -1024,4 +1088,10 @@ export const en = {
 // pattern). A new group may ship optional for one release (runtime falls back to
 // English) and then be folded back here once every bundle carries it.
 // Settlement loss copy falls back to English until the next locale sync.
-export type Bundle = Omit<typeof en, "settlement"> & { settlement?: typeof en.settlement };
+// pep-dex: "simple" and "help" (simplified version) are optional per bundle —
+// a language without them falls back to English text until it is translated.
+export type Bundle = Omit<typeof en, "settlement" | "simple" | "help"> & {
+  settlement?: typeof en.settlement;
+  simple?: typeof en.simple;
+  help?: typeof en.help;
+};

@@ -45,7 +45,7 @@ test("PEP/LTC is offered as a tradable pair (CLTV-only HTLC)", async ({ page }) 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await boot(page);
-  await page.getByText("Create private offer", { exact: true }).first().click();
+  await page.getByText("Private offers", { exact: true }).first().click();
   await expect(page.getByText(/No tradable pairs/)).toHaveCount(0);
   await expect(page.getByText(/PEP\s*\/\s*LTC/).first()).toBeVisible();
   expect(errors).toEqual([]);
