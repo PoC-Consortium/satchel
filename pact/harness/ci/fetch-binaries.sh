@@ -40,6 +40,7 @@ ELECTRS_BITCOIN_SHA256=625fa69a04839f1a2328a77ca8f9e4d3392dabfaadcec1170967410b6
 # master @ Cargo.toml version 0.10.0 (matches the local dev binaries; the
 # author stopped tagging after 0.9.0)
 NOSTR_RELAY_REV=b5c1f642e4f4c3b9c54f5d18d66f4c53642076b4
+NOSTR_RELAY_RUST=1.90.0   # pep-dex: toolchain pin for the relay build (see below)
 
 # PoC-Consortium/bitcoin (the Core fork; the `bitcoin` SUBMODULE of
 # bitcoin-pocx — cloned directly since the parent repo holds no sources).
@@ -107,7 +108,11 @@ have btc-electrs || {
 
 have nostr-rs-relay || {
     echo "== nostr-rs-relay @ $NOSTR_RELAY_REV (source build)"
-    cargo install --locked --git https://github.com/scsibug/nostr-rs-relay \
+    # pep-dex: this relay rev no longer compiles on current stable Rust
+    # (sqlx-core hits the never-type fallback change, rust-lang/rust#148922),
+    # so build it with a pinned older toolchain.
+    rustup toolchain install "$NOSTR_RELAY_RUST" --profile minimal
+    cargo +"$NOSTR_RELAY_RUST" install --locked --git https://github.com/scsibug/nostr-rs-relay \
           --rev "$NOSTR_RELAY_REV" --root "$WORK/nrr" nostr-rs-relay
     install -m 755 "$WORK/nrr/bin/nostr-rs-relay" "$BIN_DIR/nostr-rs-relay"
 }

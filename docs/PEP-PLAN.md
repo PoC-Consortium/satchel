@@ -36,11 +36,13 @@ Satchel:
 11. **Builds:** GitHub Actions für Windows/Mac/Linux, Prüfsummen, Attestation.
 12. **Vor echtem Geld:** externe Prüfung, rechtliche Prüfung (MiCA).
 
-## Bekannte Baustellen aus dem Upstream (Stand 18.12.2026)
-Das übernommene Satchel-CI (`ci.yml`, `security.yml`) schlägt schon ohne unsere Änderungen fehl:
-- **Sicherheits-Audits (Rust + npm):** Seit Satchel v1.0.1 (Sept. 2026) wurden Schwachstellen in Fremd-Bibliotheken veröffentlicht, u. a. rustls (RUSTSEC-2026-0348/0349), quinn-proto/quinn-udp, cookie (in satchel/Cargo.lock) sowie npm-Pakete der Oberfläche (cross-spawn, brace-expansion, minimatch). Abhängigkeiten aktualisieren, bevor wir etwas veröffentlichen.
-- **E2E-Harness:** `pact/harness/ci/fetch-binaries.sh` baut nostr-rs-relay (Rev b5c1f64), das mit dem aktuellen Rust nicht mehr kompiliert (sqlx-core, geänderte Typ-Inferenz). Lösung: Rust-Version für diesen Bau festlegen oder neuere Relay-Version.
-Grün sind: Format, `pep.yml` (btcx-Tests, PEP↔LTC-regtest-Swap).
+## Abhängigkeiten und Sicherheits-Audits
+Stand 18.12.2026: Alle Rust-Lockfiles und die UI ohne bekannte Schwachstellen (`cargo audit`, `npm audit`).
+- Aktualisiert (innerhalb kompatibler Versionen): rustls, rustls-webpki, webpki-roots, quinn-proto/udp, tokio, serde_json, url, cookie, negentropy, ctutils, faster-hex, electrum-client u. a.; gelöschte (yanked) Versionen von serde, nostr, nostr-sdk, pin-project-lite ersetzt; UI per `npm audit fix` (package.json unverändert).
+- Corkboard: rusqlite 0.40 -> 0.41 (gefixtes SQLite).
+- **Bewusste Ausnahme** (`.cargo/audit.toml`): RUSTSEC-2026-0459 (SQLite in libsqlite3-sys 0.28) kommt über BDK 2 / rusqlite 0.31 und lässt sich erst mit einer neuen BDK-Version beheben. Nur lokal ausnutzbar. Erneut prüfen, sobald BDK 3/4 stabil ist.
+- E2E-Harness: nostr-rs-relay wird mit festgelegtem Rust 1.90.0 gebaut (kompiliert mit aktuellem Rust nicht mehr).
+- Noch offen (nur Warnungen, keine Schwachstellen): heapless 0.8 (unsound), chrono/unic/zvariant (unmaintained), glib 0.18 (unsound, über Tauri).
 
 ## Offen (Entscheidungen von David)
 - Endgültiger Programmname (Repo heißt pep-dex).

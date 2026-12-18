@@ -1,0 +1,12 @@
+# pep-dex: bewusst akzeptierte Sicherheitsmeldungen für `cargo audit`.
+# Jede Ausnahme braucht eine Begründung und wird bei jedem Update neu geprüft.
+[advisories]
+ignore = [
+    # SQLite < 3.54 (libsqlite3-sys 0.28, gebündelt über rusqlite 0.31).
+    # Kommt über BDK (bdk_wallet 2 -> bdk_chain -> rusqlite 0.31) und lässt
+    # sich erst mit einer neuen BDK-Version anheben. Ausnutzbar nur lokal:
+    # Ein Angreifer müsste präparierte Datenbank- und -wal-Dateien in den
+    # Datenordner des Nutzers legen. Corkboard ist bereits auf rusqlite 0.41
+    # (SQLite gefixt). Stand 18.12.2026 - erneut prüfen, sobald BDK 3/4 stabil ist.
+    "RUSTSEC-2026-0459",
+]
