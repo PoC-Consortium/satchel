@@ -85,6 +85,16 @@ pub struct ChainParams {
     /// their nodes charge an extra 0.01 fee per output below it and reject
     /// outputs below 0.001 outright. From coins.toml (`dust_floor_sat`).
     pub dust_floor_sat: u64,
+    /// pep-dex: how far (seconds) a time-locked spend can confirm BEFORE its
+    /// locktime. 0 on chains that enforce BIP113 (locktime vs. median time
+    /// past: BTC, LTC, BTCX). Pepecoin/Dogecoin never activated BIP113, so
+    /// consensus checks locktimes against the block timestamp, which a miner
+    /// may set up to 2 h ahead: 7200. The swap engine widens its action
+    /// margins by this. From coins.toml (`locktime_skew_secs`).
+    pub locktime_skew_secs: u64,
+    /// pep-dex: default confirmation depth for this chain (0 = the engine's
+    /// generic rule by block spacing). From coins.toml (`default_confirmations`).
+    pub default_confirmations: u32,
 }
 
 pub const BTCX_MAINNET: ChainParams = ChainParams {
@@ -101,6 +111,8 @@ pub const BTCX_MAINNET: ChainParams = ChainParams {
     target_spacing_secs: 120,
     min_feerate_sat_kvb: 100,
     dust_floor_sat: 0,
+    locktime_skew_secs: 0,
+    default_confirmations: 0,
 };
 
 pub const BTCX_TESTNET: ChainParams = ChainParams {
@@ -117,6 +129,8 @@ pub const BTCX_TESTNET: ChainParams = ChainParams {
     target_spacing_secs: 120,
     min_feerate_sat_kvb: 100,
     dust_floor_sat: 0,
+    locktime_skew_secs: 0,
+    default_confirmations: 0,
 };
 
 pub const BTCX_REGTEST: ChainParams = ChainParams {
@@ -133,6 +147,8 @@ pub const BTCX_REGTEST: ChainParams = ChainParams {
     target_spacing_secs: 120,
     min_feerate_sat_kvb: 100,
     dust_floor_sat: 0,
+    locktime_skew_secs: 0,
+    default_confirmations: 0,
 };
 
 pub const BTC_MAINNET: ChainParams = ChainParams {
@@ -149,6 +165,8 @@ pub const BTC_MAINNET: ChainParams = ChainParams {
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
     dust_floor_sat: 0,
+    locktime_skew_secs: 0,
+    default_confirmations: 0,
 };
 
 pub const BTC_TESTNET: ChainParams = ChainParams {
@@ -165,6 +183,8 @@ pub const BTC_TESTNET: ChainParams = ChainParams {
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
     dust_floor_sat: 0,
+    locktime_skew_secs: 0,
+    default_confirmations: 0,
 };
 
 pub const BTC_REGTEST: ChainParams = ChainParams {
@@ -181,6 +201,8 @@ pub const BTC_REGTEST: ChainParams = ChainParams {
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
     dust_floor_sat: 0,
+    locktime_skew_secs: 0,
+    default_confirmations: 0,
 };
 
 impl ChainParams {

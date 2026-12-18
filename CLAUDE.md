@@ -19,8 +19,8 @@ Anleitung für Claude. pep-dex ist ein Fork von PoC-Consortium/satchel (MIT) mit
 Siehe `docs/PEP-PLAN.md`.
 
 ## Bauen und testen
-- Rust-Engine: `cd pact && cargo test -p libswap --lib` (Stand 18.12.2026: 197 Tests grün, inkl. P2SH und PEP-Gebühren).
+- Rust-Engine: `cd pact && cargo test -p libswap --lib` (Stand 18.12.2026: 199 Tests grün).
 - btcx-Crates: `cd vendor/btcx && cargo test --workspace` (Stand 18.12.2026: 36 Tests grün). Upstream-Updates aus PoC-Consortium/btcx von Hand übernehmen.
 - Tests mit echten Nodes: `tools/pep-regtest/` (siehe README dort). `cargo build -p libswap --example htlc-spend` vorher bauen, dann prüft `run.sh` auch die echten libswap-Transaktionen.
-- GitHub Actions: `ci.yml` (Upstream-Satchel-CI, unverändert) und `pep.yml` (btcx-Tests + PEP↔LTC-regtest-Swap). Nach jedem Push die Ergebnisse prüfen.
+- GitHub Actions: `ci.yml` (Upstream-Satchel-CI) und `pep.yml` (btcx-Tests, PEP↔LTC-regtest-Swap mit echten libswap-Transaktionen, End-to-End-Swap durch pactd mit ElectrumX). Nach jedem Push die Ergebnisse prüfen.
 - Upstream-Updates von PoC-Consortium/satchel regelmäßig übernehmen (merge), Konflikte sorgfältig lösen.

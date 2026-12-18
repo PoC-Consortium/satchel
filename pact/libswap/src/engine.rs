@@ -497,6 +497,21 @@ pub(crate) fn action_margins(network: Network) -> (u64, u64, u64) {
     }
 }
 
+/// pep-dex: [`action_margins`] for a deadline against a timelock on `chain`,
+/// widened by the chain's `locktime_skew_secs` (Pepecoin/Dogecoin: 2 h — no
+/// BIP113, so a miner can confirm a time-locked refund up to 2 h before its
+/// locktime by stamping the block in the future). Regtest stays exempt.
+pub(crate) fn action_margins_for(chain: &ChainRef) -> (u64, u64, u64) {
+    let (fund, reveal, redeem_a) = action_margins(chain.network);
+    if chain.network == Network::Regtest {
+        return (fund, reveal, redeem_a);
+    }
+    let skew = chain_params(chain)
+        .map(|p| p.locktime_skew_secs)
+        .unwrap_or(0);
+    (fund + skew, reveal + skew, redeem_a + skew)
+}
+
 /// The conservative "now" for a §7.4 action-deadline gate against a timelock
 /// on one chain: the later of our NTP-synced wall clock and that chain's MTP.
 /// MTP *lags* wall-clock (§7.2), so for a "stop acting in time" deadline,
@@ -564,24 +579,53 @@ pub(crate) fn action_safe(clock: u64, margin: u64, deadline: u32) -> bool {
 /// would reject — or one that leaves no room for the §7.4 action margins.
 /// Regtest is exempt (§7.5). The UI's Short/Medium/Long presets all satisfy
 /// this; this guards the CLI and any future caller.
+#[cfg(test)]
 fn validate_offer_offsets(network: Network, t1_secs: u32, t2_secs: u32) -> Result<()> {
+    validate_offer_offsets_skewed(network, t1_secs, t2_secs, 0, 0)
+}
+
+/// pep-dex: [`validate_offer_offsets`] with each chain's lock-time skew
+/// (`ChainParams::locktime_skew_secs`; Pepecoin/Dogecoin 2 h). Bob's fund
+/// deadline moves earlier by chain B's skew, and the T1 − T2 gap grows by how
+/// much more chain A is skewed than chain B, so the participant keeps the
+/// same redeem window as on BIP113 chains.
+fn validate_offer_offsets_skewed(
+    network: Network,
+    t1_secs: u32,
+    t2_secs: u32,
+    skew_a: u64,
+    skew_b: u64,
+) -> Result<()> {
     ensure!(t2_secs < t1_secs, "spec §7.1: T2 must be < T1");
     if network == Network::Regtest {
         return Ok(());
     }
     let (fund_margin, _, _) = action_margins(network);
+    let fund_margin = fund_margin + skew_b;
     ensure!(
         u64::from(t2_secs) >= fund_margin,
         "T2 must be ≥ {}h out so Bob can fund before the §7.4 deadline (got {}h)",
         fund_margin / 3600,
         t2_secs / 3600
     );
+    let min_gap = 4 * 3600 + skew_a.saturating_sub(skew_b);
     ensure!(
-        t1_secs - t2_secs >= 4 * 3600,
-        "spec §7.3: T1 − T2 must be ≥ 4h (got {}h)",
+        u64::from(t1_secs - t2_secs) >= min_gap,
+        "spec §7.3: T1 − T2 must be ≥ {}h (got {}h)",
+        min_gap / 3600,
         (t1_secs - t2_secs) / 3600
     );
     Ok(())
+}
+
+/// The lock-time skew of a coin on a network (0 if unknown) — pep-dex.
+fn locktime_skew(coin_id: &str, network: Network) -> u64 {
+    chain_params(&ChainRef {
+        coin_id: coin_id.to_string(),
+        network,
+    })
+    .map(|p| p.locktime_skew_secs)
+    .unwrap_or(0)
 }
 
 /// Min-relay floor (sat/vB) for the cooperative-redeem feerate negotiated into
@@ -697,6 +741,11 @@ pub(crate) fn htlc_vout_in(tx: &bitcoin::Transaction, spk: &ScriptBuf, amount: u
 /// fast chains (<5-min blocks, e.g. BTCX's 2-min spacing) → 10; slower chains
 /// (≥5-min blocks, e.g. Bitcoin's 10-min) → 6, the classic Bitcoin finality rule.
 pub fn default_confirmations(chain: &ChainParams) -> u32 {
+    // pep-dex: a per-chain default from coins.toml wins (Pepecoin/Dogecoin:
+    // 1-minute blocks on small/merged-mined chains need far more than 10).
+    if chain.network != Network::Regtest && chain.default_confirmations > 0 {
+        return chain.default_confirmations;
+    }
     match (chain.network, chain.target_spacing_secs < 300) {
         (Network::Regtest, _) => 1,
         (_, true) => 10,
@@ -2882,7 +2931,7 @@ impl Engine {
             return Ok(None); // pre-accept: nobody to relay to yet
         };
         let net = chain.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(chain);
         if let Ok(mtp) = self.backend(chain)?.tip_median_time() {
             if !action_safe(deadline_clock(net, local_now(), mtp), fund_margin, deadline) {
                 return Ok(None); // §7.4: too late to commit this leg — let it age out
@@ -3383,7 +3432,7 @@ impl Engine {
                 // MUST keep fee-bumping it to confirmation.
                 if rec.state == AdaptorState::Signed {
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let mtp = self.backend(&rec.chain_b)?.tip_median_time()?;
                     let now = deadline_clock(net, local_now(), mtp);
                     ensure!(
@@ -4052,7 +4101,7 @@ impl Engine {
                 if rec.state == Signed && both_funded && self.v2_owns_redeem_payout(rec)? {
                     let backend_b = self.backend(&rec.chain_b)?;
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let now = deadline_clock(net, local_now(), backend_b.tip_median_time()?);
                     if action_safe(now, reveal_margin, rec.t2) {
                         let op_b = outpoint(&rec.funding_b_txid, rec.funding_b_vout)?;
@@ -4134,7 +4183,7 @@ impl Engine {
                     && rec.funding_b_txid.is_none()
                 {
                     let net = rec.chain_b.network;
-                    let (fund_margin, _, _) = action_margins(net);
+                    let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
                     let fundable = match self.backend(&rec.chain_b)?.tip_median_time() {
                         Ok(mtp) => {
                             action_safe(deadline_clock(net, local_now(), mtp), fund_margin, rec.t2)
@@ -4163,7 +4212,7 @@ impl Engine {
                         // Bob's funds. Conservative: an unreadable clock does not
                         // gate (a transient node hiccup must not strand a swap).
                         let net = rec.chain_b.network;
-                        let (fund_margin, _, _) = action_margins(net);
+                        let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
                         if let Ok(mtp) = self.backend(&rec.chain_b)?.tip_median_time() {
                             let now = deadline_clock(net, local_now(), mtp);
                             if !action_safe(now, fund_margin, rec.t2) {
@@ -4385,7 +4434,7 @@ impl Engine {
             let deadline = if chain.coin_id == rec.chain_b.coin_id {
                 u64::from(rec.t2)
             } else {
-                u64::from(rec.t1).saturating_sub(action_margins(chain.network).2)
+                u64::from(rec.t1).saturating_sub(action_margins_for(chain).2)
             };
             let now = deadline_clock(chain.network, local_now(), backend.tip_median_time()?);
             Some(deadline.saturating_sub(now))
@@ -4588,7 +4637,7 @@ impl Engine {
         // → T2) with the fund margin; past it, let it stall → refund.
         let deadline = if leg == "a" { rec.t1 } else { rec.t2 };
         let net = chain.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(chain);
         let now = deadline_clock(net, local_now(), backend.tip_median_time()?);
         if !action_safe(now, fund_margin, deadline) {
             return Ok(None);
@@ -5026,7 +5075,7 @@ impl Engine {
             // Funding later shrinks Alice's redeem window to nothing and just
             // wastes fees — she would abort and both would refund.
             let net = rec.chain_b.network;
-            let (fund_margin, _, _) = action_margins(net);
+            let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
             let mtp = self.backend(&rec.chain_b)?.tip_median_time()?;
             let now = deadline_clock(net, local_now(), mtp);
             ensure!(
@@ -5274,7 +5323,7 @@ impl Engine {
                 // chain B — he could then take *both* legs. Past the deadline we
                 // refuse and fall back to the T1 refund of our own leg.
                 let net = rec.chain_b.network;
-                let (_, reveal_margin, _) = action_margins(net);
+                let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                 let mtp = backend.tip_median_time()?;
                 let now = deadline_clock(net, local_now(), mtp);
                 ensure!(
@@ -5647,7 +5696,7 @@ impl Engine {
     /// node hiccup never aborts a still-fundable swap.
     fn fund_deadline_passed(&self, rec: &SwapRecord) -> bool {
         let net = rec.chain_b.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
         let Ok(backend) = self.backend(&rec.chain_b) else {
             return false;
         };
@@ -5665,7 +5714,7 @@ impl Engine {
     /// handling.
     fn fund_deadline_passed_a(&self, rec: &SwapRecord) -> bool {
         let net = rec.chain_a.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(&rec.chain_a);
         let Ok(backend) = self.backend(&rec.chain_a) else {
             return false;
         };
@@ -9108,7 +9157,7 @@ impl Engine {
                     // Only auto-redeem (reveal s) while we are still inside the §7.4
                     // reveal deadline (T2 − 2h); past it, fall through to the refund.
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let now = deadline_clock(net, local_now(), backend_b.tip_median_time()?);
                     if action_safe(now, reveal_margin, rec.t2) {
                         match backend_b.get_txout(&outpoint_b, &htlc_b_spk)? {
@@ -9169,7 +9218,7 @@ impl Engine {
                     // safely (§7.4 reveal deadline T2 − 2h): fall back to the T1
                     // refund of chain A rather than chase a redeem we can't finish.
                     let net = rec.chain_b.network;
-                    let (_, reveal_margin, _) = action_margins(net);
+                    let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
                     let now = deadline_clock(net, local_now(), backend_b.tip_median_time()?);
                     if action_safe(now, reveal_margin, rec.t2) {
                         if let Some((outpoint, confs)) = self.locate_funding(rec, "b")? {
@@ -9687,7 +9736,7 @@ impl Engine {
         let remaining = if is_redeem {
             let deadline = match rec.role {
                 Role::Initiator => u64::from(rec.t2),
-                _ => u64::from(rec.t1).saturating_sub(action_margins(chain.network).2),
+                _ => u64::from(rec.t1).saturating_sub(action_margins_for(chain).2),
             };
             let now = deadline_clock(chain.network, local_now(), backend.tip_median_time()?);
             Some(deadline.saturating_sub(now))
@@ -10016,7 +10065,7 @@ impl Engine {
         // let it stall → refund.
         let deadline = if leg == "a" { rec.t1 } else { rec.t2 };
         let net = chain.network;
-        let (fund_margin, _, _) = action_margins(net);
+        let (fund_margin, _, _) = action_margins_for(chain);
         let now = deadline_clock(net, local_now(), backend.tip_median_time()?);
         if !action_safe(now, fund_margin, deadline) {
             return Ok(None);
@@ -10867,7 +10916,14 @@ impl Engine {
         protocol: Option<&str>,
     ) -> Result<String> {
         self.ensure_network_allowed(network)?;
-        validate_offer_offsets(network, t1_secs, t2_secs)?;
+        // pep-dex: the maker is the initiator — chain A is what they give.
+        validate_offer_offsets_skewed(
+            network,
+            t1_secs,
+            t2_secs,
+            locktime_skew(&give.0, network),
+            locktime_skew(&get.0, network),
+        )?;
         // Reject a swap that could fund but then strand, unspendable above dust
         // once fees are paid near its deadline — BEFORE it ever reaches a board.
         // pep-dex: each leg against its own chain's minimum.
@@ -11258,7 +11314,14 @@ impl Engine {
     ) -> Result<String> {
         self.ensure_network_allowed(network)?;
         ensure!(give.0 != get.0, "give and get must be different coins");
-        validate_offer_offsets(network, t1_secs, t2_secs)?;
+        // pep-dex: the maker is the initiator — chain A is what they give.
+        validate_offer_offsets_skewed(
+            network,
+            t1_secs,
+            t2_secs,
+            locktime_skew(&give.0, network),
+            locktime_skew(&get.0, network),
+        )?;
         // Reject unknown coins / unsupported pairs up front, exactly as a board
         // offer would be (so a slip never advertises a pair the engine can't run).
         let chain_a = ChainRef {
@@ -16352,5 +16415,50 @@ mod tests {
             .expect("downcast must see the marker");
         assert_eq!((q.needed_sat, q.total_spendable_sat), (50_000, 69_000));
         assert!(format!("{err:#}").contains("funding queued"));
+    }
+
+    /// pep-dex: chains without BIP113 (lock-time skew 2 h) push Bob's fund
+    /// deadline and the T1 − T2 gap; a per-chain confirmation default wins.
+    #[test]
+    fn locktime_skew_widens_offer_rules_and_conf_default_overrides() {
+        let h = 3600u32;
+        let s = 7200u64; // 2 h skew
+                         // BTC/LTC (no skew): upstream rules.
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 12 * h, 6 * h, 0, 0).is_ok());
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 7 * h, 3 * h, 0, 0).is_ok());
+        // PEP as chain B: Bob must fund >= 3 h + 2 h before T2.
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 9 * h, 4 * h, 0, s).is_err());
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 9 * h, 5 * h, 0, s).is_ok());
+        // PEP as chain A, LTC as B: T1 − T2 >= 4 h + 2 h.
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 11 * h, 6 * h, s, 0).is_err());
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 12 * h, 6 * h, s, 0).is_ok());
+        // Satchel's "short" preset (12 h / 6 h) still works for PEP<->LTC both ways
+        // and PEP<->DOGE.
+        for (a, b) in [(s, 0), (0, s), (s, s)] {
+            assert!(validate_offer_offsets_skewed(Network::Mainnet, 12 * h, 6 * h, a, b).is_ok());
+        }
+        // Regtest stays exempt.
+        assert!(validate_offer_offsets_skewed(Network::Regtest, 2, 1, s, s).is_ok());
+
+        let pep = ChainParams {
+            target_spacing_secs: 60,
+            default_confirmations: 60,
+            locktime_skew_secs: 7200,
+            ..crate::params::BTC_MAINNET
+        };
+        assert_eq!(default_confirmations(&pep), 60);
+        assert_eq!(confirmation_bounds(&pep), (2, 60));
+        // Without an override, the generic spacing rule (10 for fast chains).
+        let generic = ChainParams {
+            target_spacing_secs: 60,
+            ..crate::params::BTC_MAINNET
+        };
+        assert_eq!(default_confirmations(&generic), 10);
+        // Regtest ignores the override.
+        let pep_rt = ChainParams {
+            network: Network::Regtest,
+            ..pep
+        };
+        assert_eq!(default_confirmations(&pep_rt), 1);
     }
 }

@@ -37,7 +37,11 @@ Satchel:
 7. ~~**Coins eintragen**~~ erledigt 18.12.2026. `pep` (SLIP-44 3434) und `doge` (SLIP-44 3) in `satchel/coins.toml` für mainnet/testnet/regtest, Werte aus Pepecoin Core 1.1.0 bzw. Dogecoin Core 1.14.9; `segwit_v0 = false`, leeres `bech32_hrp` (nur base58-Adressen), `min_feerate_sat_vb = 1000`, `dust_floor_sat = 1000000`. Neutrale Icons `pep.svg`/`doge.svg`. Test `shipped_coins_toml_defines_pep_and_doge`. Electrum-Server noch leer (kommen von David).
    Hinweis Node-Modus: Pepecoin/Dogecoin Core basieren auf Bitcoin 0.14 und kennen u. a. `signrawtransactionwithwallet`, `getbalances`, `getaddressinfo`, `scantxoutset`, `gettxspendingprevout` nicht. Für PEP/DOGE ist daher der Electrum-Modus (ohne eigenen Node) der vorgesehene Weg; der Node-Modus ist für diese Coins nicht unterstützt.
 8. ~~**Electrum / AuxPoW**~~ geprüft 18.12.2026. Satchel prüft Blockköpfe nur über Hash und Zeit (keine PoW-Nachrechnung), ElectrumX liefert für AuxPoW-Coins 80-Byte-Köpfe (`AuxPowMixin.TRUNCATED_HEADER_SIZE`). Mit einem echten ElectrumX (Pepecoin-Coin-Klasse in `tools/pep-regtest/electrumx_pep.py`) läuft Wallet-Sync, Guthaben, Einzahlung, Einlösung und Rückerstattung. Für Pepecoin gibt es Community-ElectrumX-Server (Docker „emgi2/pepecoin-electrum“); Davids Server kommen in `coins.toml` (`electrum = [...]`).
-9. **Zeitpuffer / Bestätigungen** – offen (Paket 9): eigene Standard-Bestätigungen und Fristen-Puffer für PEP/DOGE festlegen.
+9. ~~**Zeitpuffer / Bestätigungen**~~ erledigt 18.12.2026.
+   - **Sicherheitsfund:** Pepecoin/Dogecoin haben BIP113 nie aktiviert (Pepecoin Core `validation.cpp`: `nLockTimeCutoff = block.GetBlockTime()`), Blockzeit darf bis 2 h in der Zukunft liegen. Eine zeitgesperrte Rückerstattung kann daher mit Miner-Hilfe bis zu 2 h vor Fristende bestätigt werden. Ohne Anpassung könnte ein Betrüger die Einlösung des Partners kurz vor Fristende ausstechen.
+   - Lösung: `ChainParams::locktime_skew_secs` (coins.toml, PEP/DOGE 7200). `action_margins_for(chain)` verbreitert alle Fristabstände (Einzahlen, Geheimnis aufdecken, Einlösen A) um den Skew der betroffenen Chain; `validate_offer_offsets_skewed` verlangt T2 ≥ 3 h + Skew(B) und T1 − T2 ≥ 4 h + max(0, Skew(A) − Skew(B)). Satchels Voreinstellung „kurz“ (12 h / 6 h) passt weiter für alle PEP/DOGE-Paare.
+   - `ChainParams::default_confirmations` (coins.toml): PEP 60, DOGE 40 (statt generisch 10 bei 1-Minuten-Blöcken). **Von David zu bestätigen.**
+   - Tests: `locktime_skew_widens_offer_rules_and_conf_default_overrides`, coins.toml-Test erweitert (199 Engine-Tests grün).
 10. ~~**End-to-End**~~ erledigt 18.12.2026. `tools/pep-regtest/e2e_swap.py`: kompletter Swap PEP↔LTC durch `pactd` (Corkboard, Autopilot, PEP ohne Node über ElectrumX) und automatische Rückerstattung – 15/15, auch in CI (`pep.yml`, Job „PEP <-> LTC Swap durch pactd“).
 4. **Malleability** – geprüft 18.12.2026: Eine veränderte Funding-TxID wirkt auf die Engine wie ein RBF-Ersatz; `maybe_resync_funding_v1` übernimmt das Schließfach über Adresse+Betrag neu und unterschreibt die Rückerstattung neu (Upstream-Szenario `FundingRbfPointerResync`). Ausgaben/Einlösungen werden über Outpoint/Script verfolgt (`classify_leg`, `find_spender`), nicht über TxIDs. Kein eigener Malleability-Angriffstest – Punkt für die externe Prüfung.
 11. **Builds:** GitHub Actions für Windows/Mac/Linux, Prüfsummen, Attestation.
@@ -52,6 +56,7 @@ Stand 18.12.2026: Alle Rust-Lockfiles und die UI ohne bekannte Schwachstellen (`
 - Noch offen (nur Warnungen, keine Schwachstellen): heapless 0.8 (unsound), chrono/unic/zvariant (unmaintained), glib 0.18 (unsound, über Tauri).
 
 ## Offen (Entscheidungen von David)
+- Bestätigungs-Voreinstellung PEP 60 / DOGE 40 bestätigen oder ändern.
 - Endgültiger Programmname (Repo heißt pep-dex).
 - Zeitpunkt der Electrum-Server.
 - Wer die rechtliche Prüfung macht.

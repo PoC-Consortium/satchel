@@ -139,6 +139,12 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = true }
 # 0.01 coin cost an extra 0.01 fee and below 0.001 are rejected ->
 # dust_floor_sat = 1000000.
 #
+# No BIP113: consensus checks locktimes against the block timestamp (up to
+# 2 h in the future), not the median time past, so a time-locked refund can
+# confirm up to 2 h early -> locktime_skew_secs = 7200 widens the engine's
+# deadlines. 1-minute blocks on small/merged-mined chains: default_confirmations
+# PEP 60 (~1 h), DOGE 40 (~40 min) instead of the generic 10.
+#
 # Electrum: no defaults yet. The operator's ElectrumX servers go into
 # `electrum = [...]` once they exist (check them first with
 # `cargo run -p libswap --example electrum_probe -- pep --all`).
@@ -156,18 +162,23 @@ capabilities = { cltv = true, segwit_v0 = false, taproot = false }
   [coin.mainnet]
   min_feerate_sat_vb = 1000
   dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 60
   consensus  = { header_format = "bitcoin", magic = "c0a0f0e0", default_p2p_port = 33874, p2pkh_prefix = 56, p2sh_prefix = 22, wif_prefix = 158, bech32_hrp = "", genesis_hash = "37981c0c48b8d48965376c8a42ece9a0838daadb93ff975cb091f57f8c2a5faa" }
   connection = { rpc_host = "127.0.0.1", rpc_port = 33873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = ".cookie", wallet = "" }
 
   [coin.testnet]
   min_feerate_sat_vb = 1000
   dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 60
   consensus  = { header_format = "bitcoin", magic = "fec1dbcc", default_p2p_port = 44874, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, bech32_hrp = "", genesis_hash = "f9f4ea4ae7f6ea4c55040ede2019ba0a53e262f46ec9bce3dcda2cb11f96fc52" }
   connection = { rpc_host = "127.0.0.1", rpc_port = 44873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
 
   [coin.regtest]
   min_feerate_sat_vb = 1000
   dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
   consensus  = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "", genesis_hash = "770975b0f98319520694563de107ff94fd501c0d1c16f3a405868faf36b51c28" }
   connection = { rpc_host = "127.0.0.1", rpc_port = 18601, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "regtest/.cookie", wallet = "" }
 
@@ -185,17 +196,22 @@ capabilities = { cltv = true, segwit_v0 = false, taproot = false }
   [coin.mainnet]
   min_feerate_sat_vb = 1000
   dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 40
   consensus  = { header_format = "bitcoin", magic = "c0c0c0c0", default_p2p_port = 22556, p2pkh_prefix = 30, p2sh_prefix = 22, wif_prefix = 158, bech32_hrp = "", genesis_hash = "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691" }
   connection = { rpc_host = "127.0.0.1", rpc_port = 22555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = ".cookie", wallet = "" }
 
   [coin.testnet]
   min_feerate_sat_vb = 1000
   dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
+  default_confirmations = 40
   consensus  = { header_format = "bitcoin", magic = "fcc1b7dc", default_p2p_port = 44556, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, bech32_hrp = "", genesis_hash = "bb0a78264637406b6360aad926284d544d7049f45189db5664f3c4d07350559e" }
   connection = { rpc_host = "127.0.0.1", rpc_port = 44555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
 
   [coin.regtest]
   min_feerate_sat_vb = 1000
   dust_floor_sat = 1000000
+  locktime_skew_secs = 7200
   consensus  = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "", genesis_hash = "3d2160a3b5dc4a9d62e7e66a295f70313ac808440ef7400d6c0772171ce973a5" }
   connection = { rpc_host = "127.0.0.1", rpc_port = 18801, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "regtest/.cookie", wallet = "" }

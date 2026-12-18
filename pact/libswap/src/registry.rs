@@ -322,8 +322,18 @@ mod tests {
                 assert_eq!(p.min_feerate_sat_kvb, 1_000_000, "{} {net:?}", d.id);
                 assert_eq!(p.dust_floor_sat, 1_000_000, "{} {net:?}", d.id);
                 assert!(p.bech32_hrp.is_empty());
+                assert_eq!(p.locktime_skew_secs, 7200, "{} {net:?}", d.id);
             }
         }
+        assert_eq!(
+            pep.params(Network::Mainnet).unwrap().default_confirmations,
+            60
+        );
+        assert_eq!(
+            doge.params(Network::Mainnet).unwrap().default_confirmations,
+            40
+        );
+        assert_eq!(ltc.params(Network::Mainnet).unwrap().locktime_skew_secs, 0);
         assert_eq!(pep.bip32_coin_type, 3434);
         assert_eq!(doge.bip32_coin_type, 3);
         let pep_main = pep.params(Network::Mainnet).unwrap();

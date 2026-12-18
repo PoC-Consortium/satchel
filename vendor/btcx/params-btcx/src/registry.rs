@@ -136,6 +136,8 @@ fn leak_params(p: BuiltParams) -> &'static ChainParams {
         target_spacing_secs: p.target_spacing_secs,
         min_feerate_sat_kvb: p.min_feerate_sat_kvb,
         dust_floor_sat: p.dust_floor_sat,
+        locktime_skew_secs: p.locktime_skew_secs,
+        default_confirmations: p.default_confirmations,
     }))
 }
 

@@ -77,6 +77,12 @@ pub struct NetEntry {
     /// `ChainParams::dust_floor_sat`). Optional; 0 = Bitcoin Core rule only.
     #[serde(default)]
     pub dust_floor_sat: Option<u64>,
+    /// pep-dex: see `ChainParams::locktime_skew_secs`. Optional; default 0.
+    #[serde(default)]
+    pub locktime_skew_secs: Option<u64>,
+    /// pep-dex: see `ChainParams::default_confirmations`. Optional; 0 = rule.
+    #[serde(default)]
+    pub default_confirmations: Option<u32>,
     pub consensus: ConsensusEntry,
 }
 
@@ -143,6 +149,8 @@ pub struct BuiltParams {
     pub target_spacing_secs: u32,
     pub min_feerate_sat_kvb: u64,
     pub dust_floor_sat: u64,
+    pub locktime_skew_secs: u64,
+    pub default_confirmations: u32,
 }
 
 /// Parse + validate a `coins.toml` document into owned [`BuiltCoin`]s.
@@ -269,6 +277,8 @@ fn build_params(
         target_spacing_secs,
         min_feerate_sat_kvb,
         dust_floor_sat: entry.dust_floor_sat.unwrap_or(0),
+        locktime_skew_secs: entry.locktime_skew_secs.unwrap_or(0),
+        default_confirmations: entry.default_confirmations.unwrap_or(0),
     }))
 }
 
