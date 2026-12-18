@@ -5894,7 +5894,6 @@ impl Engine {
     /// on chain A. Once the follow evaluator has cached a spend the swap is
     /// settling toward its purge — no line (better silent than stale).
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-    #[allow(clippy::too_many_arguments)]
     fn swap_progress_followed(
         &self,
         swap_id: &str,

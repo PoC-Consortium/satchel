@@ -48,8 +48,8 @@ jobs:
         with:
           path: tools/pep-regtest/bin
           key: pep-nodes-${{ runner.os }}-${{ hashFiles('tools/pep-regtest/fetch-nodes.sh') }}
-      - name: Build-Abhängigkeiten
-        if: steps.nodes.outputs.cache-hit != 'true'
+      # Auch bei Cache-Treffer nötig: pepecoind braucht die Boost-/libevent-/BDB-Laufzeitbibliotheken.
+      - name: Build- und Laufzeit-Abhängigkeiten
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential libtool autotools-dev automake pkg-config \
