@@ -18,8 +18,7 @@ use crate::params::Network;
 // BTCX/BTC built-ins, coins.toml loading, and the id/network lookups.
 pub use params_btcx::registry::{
     all, bip32_coin_type, build_defs_from_str, get, init_from_path, init_from_str, is_disabled,
-    lookup,
-    Capabilities, ChainDef, BTC, BTCX,
+    lookup, Capabilities, ChainDef, BTC, BTCX,
 };
 
 /// A swap protocol the engine can run for a pair of chains.

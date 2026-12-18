@@ -348,7 +348,10 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = false }
         let disabled = coins_file::parse_disabled(&toml).unwrap();
         assert_eq!(disabled, vec!["btcx".to_string()]);
         let (merged, _) = merge(build_defs_from_str(&toml).unwrap());
-        let ids: Vec<_> = without_disabled(merged, &disabled).iter().map(|c| c.id).collect();
+        let ids: Vec<_> = without_disabled(merged, &disabled)
+            .iter()
+            .map(|c| c.id)
+            .collect();
         assert_eq!(ids, vec!["btc", "doge"]);
         // No key at all: nothing is disabled.
         assert!(coins_file::parse_disabled(DOGE_TOML).unwrap().is_empty());
