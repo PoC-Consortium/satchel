@@ -300,4 +300,57 @@ mod tests {
             "\"adaptor\""
         );
     }
+    /// pep-dex: the shipped satchel/coins.toml defines Pepecoin and Dogecoin
+    /// as P2SH-HTLC chains with their fee/dust rules and base58-only
+    /// addresses, swappable against Litecoin via HTLC.
+    #[test]
+    fn shipped_coins_toml_defines_pep_and_doge() {
+        use crate::htlc::HtlcWrap;
+        use bitcoin::hashes::Hash;
+        let defs = build_defs_from_str(include_str!("../../../satchel/coins.toml")).unwrap();
+        let def = |id: &str| *defs.iter().find(|d| d.id == id).unwrap();
+        let (pep, doge, ltc) = (def("pep"), def("doge"), def("ltc"));
+        for d in [pep, doge] {
+            assert!(d.capabilities.cltv && !d.capabilities.segwit_v0 && !d.capabilities.taproot);
+            assert_eq!(htlc_wrap(d.capabilities), HtlcWrap::P2sh);
+            assert_eq!(
+                select_protocol(d.capabilities, ltc.capabilities),
+                Some(Protocol::Htlc)
+            );
+            for net in [Network::Mainnet, Network::Testnet, Network::Regtest] {
+                let p = d.params(net).unwrap();
+                assert_eq!(p.min_feerate_sat_kvb, 1_000_000, "{} {net:?}", d.id);
+                assert_eq!(p.dust_floor_sat, 1_000_000, "{} {net:?}", d.id);
+                assert!(p.bech32_hrp.is_empty());
+            }
+        }
+        assert_eq!(pep.bip32_coin_type, 3434);
+        assert_eq!(doge.bip32_coin_type, 3);
+        let pep_main = pep.params(Network::Mainnet).unwrap();
+        assert_eq!(
+            pep_main.genesis_hash,
+            "37981c0c48b8d48965376c8a42ece9a0838daadb93ff975cb091f57f8c2a5faa"
+        );
+        assert_eq!(pep_main.p2pkh_prefix, 56); // "P..."
+        assert_eq!(
+            pep.params(Network::Regtest).unwrap().genesis_hash,
+            "770975b0f98319520694563de107ff94fd501c0d1c16f3a405868faf36b51c28"
+        );
+        // Base58 only: a bech32 string is refused, a P2PKH address parses.
+        let pkh = bitcoin::PubkeyHash::from_byte_array([7u8; 20]);
+        let addr = pep_main.p2pkh_address(&pkh);
+        assert!(addr.starts_with('P'), "{addr}");
+        assert_eq!(
+            pep_main.parse_address(&addr).unwrap(),
+            bitcoin::ScriptBuf::new_p2pkh(&pkh)
+        );
+        assert!(pep_main
+            .parse_address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4")
+            .is_err());
+        // Dogecoin mainnet addresses start with "D".
+        let doge_main = doge.params(Network::Mainnet).unwrap();
+        assert!(doge_main.p2pkh_address(&pkh).starts_with('D'));
+        // LTC keeps P2WSH.
+        assert_eq!(htlc_wrap(ltc.capabilities), HtlcWrap::P2wsh);
+    }
 }

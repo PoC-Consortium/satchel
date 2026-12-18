@@ -248,8 +248,12 @@ fn build_params(
     );
 
     let hrp = c.bech32_hrp.trim().to_string();
-    bech32::Hrp::parse(&hrp)
-        .with_context(|| format!("coin {coin_id:?} {network:?}: invalid bech32_hrp {hrp:?}"))?;
+    // pep-dex: an empty HRP marks a chain without SegWit addresses
+    // (Pepecoin, Dogecoin) — base58 only, see `ChainParams::parse_address`.
+    if !hrp.is_empty() {
+        bech32::Hrp::parse(&hrp)
+            .with_context(|| format!("coin {coin_id:?} {network:?}: invalid bech32_hrp {hrp:?}"))?;
+    }
 
     Ok(Some(BuiltParams {
         coin_id: coin_id.to_string(),

@@ -304,6 +304,17 @@ impl ChainParams {
     /// not a legacy address, and is reported as such; only strings that are
     /// not bech32 at all fall through to the base58 path.
     pub fn parse_address(&self, address: &str) -> Result<ScriptBuf> {
+        // pep-dex: a chain without SegWit (empty HRP) accepts base58 only —
+        // a bech32 string can never be a valid destination there.
+        if self.bech32_hrp.is_empty() {
+            return self.parse_base58_address(address).with_context(|| {
+                format!(
+                    "not a valid {} {:?} address: {address} (this chain has no SegWit; \
+                     use a legacy base58 address)",
+                    self.coin_id, self.network
+                )
+            });
+        }
         let (hrp, version, program) = match bech32::segwit::decode(address) {
             Ok(decoded) => decoded,
             Err(bech32_err) => {
