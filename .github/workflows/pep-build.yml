@@ -102,7 +102,9 @@ jobs:
           set -euo pipefail
           ver="$(jq -r .version satchel/tauri.conf.json)"
           mkdir -p dist
-          echo "$ARTIFACTS" | jq -r '.[]' | while read -r art; do
+          # tr: jq on Windows ends lines with CRLF; cygpath: D:\... -> /d/...
+          echo "$ARTIFACTS" | jq -r '.[]' | tr -d '\r' | while read -r art; do
+            if command -v cygpath >/dev/null; then art="$(cygpath -u "$art")"; fi
             [ -f "$art" ] || continue   # .app bundles are directories; the .dmg/.tar.gz carry them
             name="$(basename "$art")"
             case "$name" in
@@ -118,6 +120,7 @@ jobs:
             cp "$art" "dist/$out"
           done
           cd dist
+          ls PEP-DEX-* >/dev/null 2>&1 || { echo "::error::no installers collected"; exit 1; }
           if command -v sha256sum >/dev/null; then sha256sum * > "SHA256SUMS-${LABEL}.txt"
           else shasum -a 256 * > "SHA256SUMS-${LABEL}.txt"; fi
           cat "SHA256SUMS-${LABEL}.txt"
