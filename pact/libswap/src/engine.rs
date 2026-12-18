@@ -22,7 +22,7 @@ use std::sync::Mutex;
 
 use crate::adaptor_swap::AdaptorState;
 use crate::chain::{ChainBackend, MultiBackend, SendFee};
-use crate::htlc::extract_preimage;
+use crate::htlc::{extract_preimage, spend_items};
 use crate::keys::{hash_preimage, swap_id, DeriveScope, PactSeed};
 use crate::messages::{self, AbortBody, AcceptBody, ChainRef, Envelope, FundedBody, InitBody};
 use crate::params::{ChainParams, Network};
@@ -7696,10 +7696,8 @@ impl Engine {
                 Ok(None) => {
                     let ws = htlc.witness_script();
                     let probe = |tx: &bitcoin::Transaction, idx: usize| {
-                        tx.input[idx]
-                            .witness
-                            .last()
-                            .map(|w| w == ws.as_bytes())
+                        spend_items(&tx.input[idx])
+                            .and_then(|items| items.last().map(|w| w == ws.as_bytes()))
                             .unwrap_or(false)
                     };
                     let wallet_class = self
@@ -8605,10 +8603,8 @@ impl Engine {
             let created_at = rec.created_at;
             move || {
                 let probe = |tx: &bitcoin::Transaction, idx: usize| {
-                    tx.input[idx]
-                        .witness
-                        .last()
-                        .map(|w| w == ws.as_bytes())
+                    spend_items(&tx.input[idx])
+                        .and_then(|items| items.last().map(|w| w == ws.as_bytes()))
                         .unwrap_or(false)
                 };
                 self.wallet_leg_evidence(&chain, &spk, amount, created_at, &classify, &probe)
@@ -8946,11 +8942,7 @@ impl Engine {
         let Some(index) = tx.input.iter().position(|i| i.previous_output == op) else {
             return Ok(None);
         };
-        let witness = tx.input[index]
-            .witness
-            .iter()
-            .map(|v| v.to_vec())
-            .collect::<Vec<_>>();
+        let witness = spend_items(&tx.input[index]).unwrap_or_default();
         let Some(secret) = extract_preimage(&witness, &p.hash_h) else {
             return Ok(None);
         };
@@ -9747,7 +9739,7 @@ impl Engine {
         let outpoint = old_tx
             .input
             .iter()
-            .find(|input| input.witness.last() == Some(script.as_bytes()))
+            .find(|input| spends_script(input, &script))
             .context("settlement has no matching HTLC input")?
             .previous_output;
         let seed = self.store.seed()?;
@@ -9884,7 +9876,7 @@ impl Engine {
             old_tx
                 .input
                 .iter()
-                .find(|input| input.witness.last() == Some(script.as_bytes()))
+                .find(|input| spends_script(input, &script))
                 .map(|input| input.previous_output),
             old_tx
                 .output
@@ -12645,8 +12637,16 @@ fn settlement_spend_is_ours(
     if !is_redeem {
         return false;
     }
-    let witness: Vec<Vec<u8>> = input.witness.iter().map(|w| w.to_vec()).collect();
+    let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
     extract_preimage(&witness, hash_h).is_some()
+}
+
+/// Does this input reveal `script` as its last spend item — the witness
+/// script of a P2WSH spend or the redeem script of a P2SH spend (pep-dex)?
+fn spends_script(input: &bitcoin::TxIn, script: &bitcoin::Script) -> bool {
+    spend_items(input)
+        .and_then(|items| items.last().map(|w| w.as_slice() == script.as_bytes()))
+        .unwrap_or(false)
 }
 
 /// The first-output scriptPubKey of a serialized tx (our HTLC spends are 1-out),

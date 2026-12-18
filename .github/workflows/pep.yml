@@ -5,7 +5,8 @@
 #
 # - btcx:        Tests der übernommenen btcx-Crates (vendor/btcx)
 # - pep-regtest: echter Swap PEP (P2SH) <-> LTC (P2WSH) auf zwei privaten
-#                regtest-Ketten (tools/pep-regtest). Die Node-Programme werden
+#                regtest-Ketten (tools/pep-regtest), dazu die echten
+#                libswap-Transaktionen (htlc-spend) gegen beide Nodes. Die Node-Programme werden
 #                gecacht (Schlüssel = Hash von fetch-nodes.sh); der erste Lauf
 #                baut Pepecoin aus dem Quellcode (~10-15 Min.), danach geht es
 #                in Sekunden.
@@ -57,8 +58,13 @@ jobs:
             libboost-chrono-dev libboost-program-options-dev libboost-thread-dev libdb++-dev
       - name: Node-Programme besorgen
         run: bash tools/pep-regtest/fetch-nodes.sh
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - name: Rust-Hilfsprogramm htlc-spend bauen (echter libswap-Code)
+        run: cargo build --locked --manifest-path pact/Cargo.toml -p libswap --example htlc-spend
       - name: Python-Pakete
         # systemweit, weil run.sh Python mit -I (ohne Benutzer-Pakete) startet
         run: sudo python3 -m pip install --break-system-packages coincurve==21.0.0 base58==2.1.1
-      - name: Swap-Test
+      - name: Swap-Test + Rust-libswap gegen die Nodes
+        env:
+          REQUIRE_RUST_CHECK: "1"
         run: sh tools/pep-regtest/run.sh

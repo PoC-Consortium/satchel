@@ -53,17 +53,34 @@ pub fn adaptor_allowed(network: Network) -> bool {
 /// ignores build flags (so taproot-only pairs report `Adaptor` even though
 /// the engine cannot run it yet — see [`select_protocol`]).
 ///
-/// - classic **HTLC** needs `cltv && segwit_v0` on both,
+/// - classic **HTLC** needs `cltv` on both (pep-dex: a leg without
+///   `segwit_v0` is wrapped as P2SH instead of P2WSH, see [`htlc_wrap`]),
 /// - **adaptor / MuSig2** needs `taproot` on both.
 pub fn protocols_for(a: Capabilities, b: Capabilities) -> Vec<Protocol> {
     let mut out = Vec::new();
-    if a.cltv && a.segwit_v0 && b.cltv && b.segwit_v0 {
+    if a.cltv && b.cltv {
         out.push(Protocol::Htlc);
     }
     if a.taproot && b.taproot {
         out.push(Protocol::Adaptor);
     }
     out
+}
+
+/// The v1 HTLC output wrap for a chain (pep-dex): P2WSH where the chain has
+/// SegWit v0, classic P2SH otherwise (Pepecoin, Dogecoin).
+pub fn htlc_wrap(caps: Capabilities) -> crate::htlc::HtlcWrap {
+    if caps.segwit_v0 {
+        crate::htlc::HtlcWrap::P2wsh
+    } else {
+        crate::htlc::HtlcWrap::P2sh
+    }
+}
+
+/// [`htlc_wrap`] for a registered coin id. Errors if the coin is unknown.
+pub fn htlc_wrap_for(coin_id: &str) -> Result<crate::htlc::HtlcWrap> {
+    let def = get(coin_id).with_context(|| format!("unknown coin {coin_id:?}"))?;
+    Ok(htlc_wrap(def.capabilities))
 }
 
 /// Capability-derived protocols between two *shipped* coins. Errors if
@@ -173,8 +190,14 @@ mod tests {
         // No taproot on one leg: HTLC only.
         assert_eq!(protocols_for(full, no_taproot), vec![Protocol::Htlc]);
         assert_eq!(protocols_for(no_taproot, no_taproot), vec![Protocol::Htlc]);
-        // Missing segwit on one leg kills HTLC; taproot may still allow adaptor.
-        assert_eq!(protocols_for(full, no_segwit), vec![Protocol::Adaptor]);
+        // pep-dex: missing segwit no longer kills HTLC — that leg is wrapped
+        // as P2SH instead (see `htlc_wrap`); taproot still allows adaptor.
+        assert_eq!(
+            protocols_for(full, no_segwit),
+            vec![Protocol::Htlc, Protocol::Adaptor]
+        );
+        assert_eq!(htlc_wrap(full), crate::htlc::HtlcWrap::P2wsh);
+        assert_eq!(htlc_wrap(no_segwit), crate::htlc::HtlcWrap::P2sh);
         // A pure-taproot pair reports adaptor only (no UTXO HTLC).
         assert_eq!(
             protocols_for(taproot_only, taproot_only),
@@ -221,7 +244,10 @@ mod tests {
             select_protocol(taproot_only, taproot_only),
             Some(Protocol::Adaptor)
         );
-        assert_eq!(select_protocol(no_segwit, full), Some(Protocol::Adaptor));
+        // pep-dex: a cltv leg without segwit now selects HTLC (P2SH wrap).
+        assert_eq!(select_protocol(no_segwit, full), Some(Protocol::Htlc));
+        // Without cltv on one leg, HTLC is impossible; taproot -> adaptor.
+        assert_eq!(select_protocol(taproot_only, full), Some(Protocol::Adaptor));
 
         // The shipped pair still selects HTLC by default.
         assert_eq!(

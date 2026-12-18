@@ -9,7 +9,7 @@ use bitcoin::transaction::Version;
 use bitcoin::{Amount, OutPoint, Script, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Witness};
 use serde::{Deserialize, Serialize};
 
-use crate::htlc::Htlc;
+use crate::htlc::{script_sig_from_items, Htlc, HtlcWrap};
 use crate::params::ChainParams;
 
 /// Both redeem and refund signal RBF and keep locktime enforceable
@@ -157,24 +157,28 @@ impl SwapParams {
         Ok(())
     }
 
-    /// The chain-A HTLC: Bob redeems with `s`, Alice refunds at T1.
+    /// The chain-A HTLC: Bob redeems with `s`, Alice refunds at T1. Wrapped
+    /// as P2WSH or P2SH according to chain A's capabilities (pep-dex).
     pub fn htlc_a(&self) -> Result<Htlc> {
-        Htlc::new(
+        Ok(Htlc::new(
             self.hash_h,
             self.bob_redeem_pubkey_a,
             self.alice_refund_pubkey_a,
             self.t1,
-        )
+        )?
+        .with_wrap(crate::registry::htlc_wrap_for(self.chain_a.coin_id)?))
     }
 
-    /// The chain-B HTLC: Alice redeems with `s`, Bob refunds at T2.
+    /// The chain-B HTLC: Alice redeems with `s`, Bob refunds at T2. Wrapped
+    /// as P2WSH or P2SH according to chain B's capabilities (pep-dex).
     pub fn htlc_b(&self) -> Result<Htlc> {
-        Htlc::new(
+        Ok(Htlc::new(
             self.hash_h,
             self.alice_redeem_pubkey_b,
             self.bob_refund_pubkey_b,
             self.t2,
-        )
+        )?
+        .with_wrap(crate::registry::htlc_wrap_for(self.chain_b.coin_id)?))
     }
 }
 
@@ -210,21 +214,38 @@ fn signed_htlc_spend(
         }],
     };
 
-    let sighash = SighashCache::new(&tx)
-        .p2wsh_signature_hash(
-            0,
-            &witness_script,
-            Amount::from_sat(htlc_value_sat),
-            EcdsaSighashType::All,
-        )
-        .context("sighash computation")?;
+    // pep-dex: P2SH legs sign the legacy sighash (scriptCode = the redeem
+    // script) and carry the same items in the scriptSig instead of the
+    // witness.
+    let digest: [u8; 32] = match htlc.wrap {
+        HtlcWrap::P2wsh => SighashCache::new(&tx)
+            .p2wsh_signature_hash(
+                0,
+                &witness_script,
+                Amount::from_sat(htlc_value_sat),
+                EcdsaSighashType::All,
+            )
+            .context("sighash computation")?
+            .to_byte_array(),
+        HtlcWrap::P2sh => SighashCache::new(&tx)
+            .legacy_signature_hash(0, &witness_script, EcdsaSighashType::All.to_u32())
+            .context("legacy sighash computation")?
+            .to_byte_array(),
+    };
     let secp = Secp256k1::new();
-    let signature = secp.sign_ecdsa(&Message::from_digest(sighash.to_byte_array()), key);
+    let signature = secp.sign_ecdsa(&Message::from_digest(digest), key);
     let mut sig_with_hashtype = signature.serialize_der().to_vec();
     sig_with_hashtype.push(EcdsaSighashType::All as u8);
     let pubkey = key.public_key(&secp).serialize().to_vec();
 
-    tx.input[0].witness = build_witness(sig_with_hashtype, pubkey, &witness_script);
+    let witness = build_witness(sig_with_hashtype, pubkey, &witness_script);
+    match htlc.wrap {
+        HtlcWrap::P2wsh => tx.input[0].witness = witness,
+        HtlcWrap::P2sh => {
+            let items: Vec<Vec<u8>> = witness.iter().map(|w| w.to_vec()).collect();
+            tx.input[0].script_sig = script_sig_from_items(&items)?;
+        }
+    }
     Ok(tx)
 }
 
@@ -472,5 +493,136 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(get_err.contains("get leg"), "{get_err}");
+    }
+    // ---- pep-dex: P2SH legs ----------------------------------------------
+
+    #[test]
+    fn p2sh_redeem_and_refund_are_authentic_with_items_in_script_sig() {
+        use crate::reconstruct::{classify_v1_spend, witness_authentic, SpendKind};
+        use bitcoin::hashes::Hash;
+        use bitcoin::PubkeyHash;
+        let (params, alice, bob, s) = test_params();
+        let htlc = params.htlc_b().unwrap().with_wrap(HtlcWrap::P2sh);
+        let spk = htlc.script_pubkey();
+        assert!(spk.is_p2sh());
+        let outpoint = OutPoint {
+            txid: bitcoin::Txid::from_str(
+                "3333333333333333333333333333333333333333333333333333333333333333",
+            )
+            .unwrap(),
+            vout: 0,
+        };
+        let dest = ScriptBuf::new_p2pkh(&PubkeyHash::from_byte_array([9u8; 20]));
+        let alice_key = alice
+            .swap_secret_key(COIN_BTC, DeriveScope::LEGACY, 0)
+            .unwrap();
+        let bob_key = bob
+            .swap_secret_key(COIN_BTC, DeriveScope::LEGACY, 0)
+            .unwrap();
+
+        // Redeem: no witness, items in the scriptSig, same order as P2WSH.
+        let redeem = build_redeem_tx(
+            &htlc,
+            outpoint,
+            params.amount_b,
+            dest.clone(),
+            FLAT_FEE_SAT,
+            &s,
+            &alice_key,
+        )
+        .unwrap();
+        assert!(redeem.input[0].witness.is_empty());
+        assert!(redeem.input[0].script_sig.is_push_only());
+        let items = crate::htlc::spend_items(&redeem.input[0]).unwrap();
+        assert_eq!(items.len(), 5);
+        assert_eq!(items[2], s.to_vec());
+        assert_eq!(items[3], vec![0x01]);
+        assert_eq!(items[4], htlc.witness_script().as_bytes().to_vec());
+        assert_eq!(
+            crate::htlc::extract_preimage_from_input(&redeem.input[0], &params.hash_h),
+            Some(s)
+        );
+        assert_eq!(classify_v1_spend(&items, &params.hash_h), SpendKind::Redeem);
+        assert!(witness_authentic(&spk, params.amount_b, &redeem, 0));
+
+        // Refund: OP_0 selector, nLockTime = T, also authentic.
+        let refund = build_refund_tx(
+            &htlc,
+            outpoint,
+            params.amount_b,
+            dest.clone(),
+            FLAT_FEE_SAT,
+            &bob_key,
+        )
+        .unwrap();
+        assert_eq!(refund.lock_time.to_consensus_u32(), params.t2);
+        assert!(refund.input[0].witness.is_empty());
+        let items = crate::htlc::spend_items(&refund.input[0]).unwrap();
+        assert_eq!(items.len(), 4);
+        assert!(items[2].is_empty());
+        assert_eq!(classify_v1_spend(&items, &params.hash_h), SpendKind::Refund);
+        assert!(witness_authentic(&spk, params.amount_b, &refund, 0));
+
+        // Tampering breaks the legacy signature.
+        let mut tampered = redeem.clone();
+        tampered.output[0].value = Amount::from_sat(tampered.output[0].value.to_sat() - 1);
+        assert!(!witness_authentic(&spk, params.amount_b, &tampered, 0));
+        // The refund key cannot take the redeem branch (and vice versa).
+        let wrong_branch = build_redeem_tx(
+            &htlc,
+            outpoint,
+            params.amount_b,
+            dest.clone(),
+            FLAT_FEE_SAT,
+            &s,
+            &bob_key,
+        )
+        .unwrap();
+        assert!(!witness_authentic(&spk, params.amount_b, &wrong_branch, 0));
+        let wrong_refund = build_refund_tx(
+            &htlc,
+            outpoint,
+            params.amount_b,
+            dest,
+            FLAT_FEE_SAT,
+            &alice_key,
+        )
+        .unwrap();
+        assert!(!witness_authentic(&spk, params.amount_b, &wrong_refund, 0));
+        // A P2SH spend does not authenticate against the P2WSH output of the
+        // same script (and the P2WSH spend not against the P2SH output).
+        let p2wsh = params.htlc_b().unwrap();
+        assert!(!witness_authentic(
+            &p2wsh.script_pubkey(),
+            params.amount_b,
+            &redeem,
+            0
+        ));
+        let segwit_redeem = build_redeem_tx(
+            &p2wsh,
+            outpoint,
+            params.amount_b,
+            ScriptBuf::new_p2pkh(&PubkeyHash::from_byte_array([9u8; 20])),
+            FLAT_FEE_SAT,
+            &s,
+            &alice_key,
+        )
+        .unwrap();
+        assert!(witness_authentic(
+            &p2wsh.script_pubkey(),
+            params.amount_b,
+            &segwit_redeem,
+            0
+        ));
+        assert!(!witness_authentic(&spk, params.amount_b, &segwit_redeem, 0));
+    }
+
+    #[test]
+    fn swap_params_wrap_follows_chain_capabilities() {
+        // Both shipped built-ins have segwit: upstream P2WSH unchanged.
+        let (params, ..) = test_params();
+        assert_eq!(params.htlc_a().unwrap().wrap, HtlcWrap::P2wsh);
+        assert_eq!(params.htlc_b().unwrap().wrap, HtlcWrap::P2wsh);
+        assert!(params.htlc_a().unwrap().script_pubkey().is_p2wsh());
     }
 }

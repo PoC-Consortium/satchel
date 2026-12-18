@@ -182,6 +182,25 @@ impl ChainParams {
         Ok(bech32::segwit::encode_v0(hrp, program.as_ref())?)
     }
 
+    /// Base58check legacy P2SH address (`p2sh_prefix || hash160(script)`)
+    /// for a redeem script. pep-dex: the HTLC address on chains without
+    /// SegWit (Pepecoin, Dogecoin).
+    pub fn p2sh_address(&self, redeem_script: &ScriptBuf) -> String {
+        let mut payload = Vec::with_capacity(21);
+        payload.push(self.p2sh_prefix);
+        payload.extend_from_slice(redeem_script.script_hash().as_byte_array());
+        bitcoin::base58::encode_check(&payload)
+    }
+
+    /// Base58check legacy P2PKH address (`p2pkh_prefix || hash160(pubkey)`).
+    /// pep-dex: wallet addresses on chains without SegWit.
+    pub fn p2pkh_address(&self, pubkey_hash: &PubkeyHash) -> String {
+        let mut payload = Vec::with_capacity(21);
+        payload.push(self.p2pkh_prefix);
+        payload.extend_from_slice(pubkey_hash.as_byte_array());
+        bitcoin::base58::encode_check(&payload)
+    }
+
     /// bech32m (witness v1 / Taproot) address for an x-only output key.
     /// Encoded directly via `bech32` for the same custom-HRP reason as
     /// [`Self::p2wsh_address`].

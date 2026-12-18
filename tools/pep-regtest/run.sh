@@ -30,3 +30,14 @@ trap stop_nodes EXIT
 sleep 8
 
 python3 -I "$HERE/swap_test.py" http://t:t@127.0.0.1:18601 http://t:t@127.0.0.1:18701
+
+# Paket 2: echte libswap-Transaktionen (Rust) gegen die Nodes, wenn das
+# Hilfsprogramm gebaut ist (cargo build -p libswap --example htlc-spend).
+HTLC_SPEND=${HTLC_SPEND:-$HERE/../../pact/target/debug/examples/htlc-spend}
+if [ -x "$HTLC_SPEND" ]; then
+    python3 -I "$HERE/rust_htlc_check.py" "$HTLC_SPEND" \
+        http://t:t@127.0.0.1:18601 http://t:t@127.0.0.1:18701
+else
+    echo "Hinweis: $HTLC_SPEND fehlt - Rust-Prüfung übersprungen" >&2
+    [ -z "${REQUIRE_RUST_CHECK:-}" ] || exit 1
+fi

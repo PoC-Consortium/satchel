@@ -33,14 +33,14 @@ use bitcoin::hashes::{sha256, Hash};
 use bitcoin::opcodes::all::OP_CLTV;
 use bitcoin::script::Instruction;
 use bitcoin::secp256k1::{Message, PublicKey, Secp256k1, XOnlyPublicKey};
-use bitcoin::sighash::{Prevouts, SighashCache};
+use bitcoin::sighash::{EcdsaSighashType, Prevouts, SighashCache};
 use bitcoin::taproot::{ControlBlock, TapLeafHash};
 use bitcoin::{Amount, OutPoint, Script, ScriptBuf, Sequence, Transaction, TxOut};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 use crate::chain::ChainBackend;
-use crate::htlc::extract_preimage;
+use crate::htlc::{extract_preimage, spend_items};
 use crate::params::Network;
 
 /// How a swap-leg funding output was spent, judged from the spending
@@ -134,6 +134,64 @@ pub fn classify_v2_spend(witness: &[Vec<u8>], refund_script: &Script) -> SpendKi
     }
 }
 
+/// The v1 HTLC checks shared by the P2WSH and P2SH wraps (pep-dex split
+/// this out of [`witness_authentic`] unchanged): `items` are the spend items
+/// `[sig, pubkey, …, selector, script]`; the taken branch's CHECKSIG key must
+/// be the given pubkey, a refund must satisfy CLTV, and the ECDSA signature
+/// must verify over `sighash(sighash_type)` — BIP143 for P2WSH, legacy for
+/// P2SH.
+fn v1_items_authentic(
+    items: &[&[u8]],
+    script: &Script,
+    tx: &Transaction,
+    sequence: bitcoin::Sequence,
+    sighash: impl Fn(EcdsaSighashType) -> Option<[u8; 32]>,
+) -> bool {
+    let secp = Secp256k1::verification_only();
+    let (Some(sig_bytes), Some(pk_bytes)) = (items.first(), items.get(1)) else {
+        return false;
+    };
+    let Ok(pubkey) = PublicKey::from_slice(pk_bytes) else {
+        return false;
+    };
+    // Which branch does this spend take? The item before the script is the
+    // OP_IF selector: non-empty = hash branch (redeem), empty = CLTV branch
+    // (refund). Each branch CHECKSIGs exactly ONE key, named by hash160 in
+    // script order `[redeem, refund]` — the OTHER key's signature satisfies
+    // nothing (review 2026-09-10 B).
+    if items.len() < 3 {
+        return false;
+    }
+    let selector = items[items.len() - 2];
+    let hashes: Vec<&[u8]> = script
+        .instructions()
+        .filter_map(|ins| match ins {
+            Ok(Instruction::PushBytes(push)) if push.len() == 20 => Some(push.as_bytes()),
+            _ => None,
+        })
+        .collect();
+    if hashes.len() != 2 {
+        return false; // not the v1 HTLC template
+    }
+    let pk_hash = bitcoin::hashes::hash160::Hash::hash(pk_bytes);
+    let is_refund = selector.is_empty();
+    let required = if is_refund { hashes[1] } else { hashes[0] };
+    if pk_hash.as_byte_array() != required {
+        return false;
+    }
+    if is_refund && !cltv_satisfied(script, tx, sequence) {
+        return false;
+    }
+    let Ok(sig) = bitcoin::ecdsa::Signature::from_slice(sig_bytes) else {
+        return false;
+    };
+    let Some(digest) = sighash(sig.sighash_type) else {
+        return false;
+    };
+    secp.verify_ecdsa(&Message::from_digest(digest), &sig.signature, &pubkey)
+        .is_ok()
+}
+
 /// Is input `index` of `tx` a signature-valid spend of a funding output
 /// `(prev_spk, prev_value_sat)`? This is the trust boundary between a
 /// history provider's claims and our terminal decisions: the provider can
@@ -181,58 +239,45 @@ pub fn witness_authentic(
             return false;
         }
         let script = Script::from_bytes(script_bytes);
-        let (Some(sig_bytes), Some(pk_bytes)) = (witness.first(), witness.get(1)) else {
-            return false;
-        };
-        let Ok(pubkey) = PublicKey::from_slice(pk_bytes) else {
-            return false;
-        };
-        // Which branch does this witness take? The item before the script
-        // is the OP_IF selector: non-empty = hash branch (redeem), empty =
-        // CLTV branch (refund). Each branch CHECKSIGs exactly ONE key, named
-        // by hash160 in script order `[redeem, refund]` — the OTHER key's
-        // signature satisfies nothing (review 2026-09-10 B).
-        if witness.len() < 3 {
-            return false;
-        }
-        let selector = witness[witness.len() - 2];
-        let hashes: Vec<&[u8]> = script
-            .instructions()
-            .filter_map(|ins| match ins {
-                Ok(Instruction::PushBytes(push)) if push.len() == 20 => Some(push.as_bytes()),
-                _ => None,
-            })
-            .collect();
-        if hashes.len() != 2 {
-            return false; // not the v1 HTLC template
-        }
-        let pk_hash = bitcoin::hashes::hash160::Hash::hash(pk_bytes);
-        let is_refund = selector.is_empty();
-        let required = if is_refund { hashes[1] } else { hashes[0] };
-        if pk_hash.as_byte_array() != required {
+        return v1_items_authentic(&witness, script, tx, input.sequence, |sighash_type| {
+            SighashCache::new(tx)
+                .p2wsh_signature_hash(
+                    index,
+                    script,
+                    Amount::from_sat(prev_value_sat),
+                    sighash_type,
+                )
+                .ok()
+                .map(|h| h.to_byte_array())
+        });
+    }
+    if prev_spk.is_p2sh() {
+        // pep-dex: v1 HTLC as classic P2SH (chains without SegWit). Same
+        // items as the P2WSH witness, carried as scriptSig pushes; the last
+        // push is the redeem script and must hash160 to the output's hash.
+        // A non-empty witness means P2SH-wrapped SegWit — never ours.
+        if !input.witness.is_empty() {
             return false;
         }
-        if is_refund && !cltv_satisfied(script, tx, input.sequence) {
+        let Some(items) = crate::htlc::script_sig_items(&input.script_sig) else {
+            return false; // non-push scriptSig: not our template
+        };
+        let items: Vec<&[u8]> = items.iter().map(|i| i.as_slice()).collect();
+        let Some(script_bytes) = items.last() else {
+            return false;
+        };
+        if bitcoin::hashes::hash160::Hash::hash(script_bytes).as_byte_array()
+            != &prev_spk.as_bytes()[2..22]
+        {
             return false;
         }
-        let Ok(sig) = bitcoin::ecdsa::Signature::from_slice(sig_bytes) else {
-            return false;
-        };
-        let Ok(sighash) = SighashCache::new(tx).p2wsh_signature_hash(
-            index,
-            script,
-            Amount::from_sat(prev_value_sat),
-            sig.sighash_type,
-        ) else {
-            return false;
-        };
-        return secp
-            .verify_ecdsa(
-                &Message::from_digest(sighash.to_byte_array()),
-                &sig.signature,
-                &pubkey,
-            )
-            .is_ok();
+        let script = Script::from_bytes(script_bytes);
+        return v1_items_authentic(&items, script, tx, input.sequence, |sighash_type| {
+            SighashCache::new(tx)
+                .legacy_signature_hash(index, script, sighash_type.to_u32())
+                .ok()
+                .map(|h| h.to_byte_array())
+        });
     }
     if prev_spk.is_p2tr() {
         let Ok(output_key) = XOnlyPublicKey::from_slice(&prev_spk.as_bytes()[2..]) else {
@@ -453,8 +498,8 @@ pub fn classify_leg(
         for (txid, height, tx) in &txs {
             for (index, input) in tx.input.iter().enumerate() {
                 if input.previous_output == *op {
-                    let witness: Vec<Vec<u8>> =
-                        input.witness.iter().map(|item| item.to_vec()).collect();
+                    // pep-dex: witness or P2SH scriptSig items alike.
+                    let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
                     return Some(SpendHit {
                         txid,
                         height: *height,
@@ -523,11 +568,7 @@ pub fn classify_spent_by_scan(
     let Some(index) = tx.input.iter().position(|i| i.previous_output == *outpoint) else {
         return Ok(None); // a hit that doesn't spend our outpoint is not evidence
     };
-    let witness: Vec<Vec<u8>> = tx.input[index]
-        .witness
-        .iter()
-        .map(|item| item.to_vec())
-        .collect();
+    let witness: Vec<Vec<u8>> = spend_items(&tx.input[index]).unwrap_or_default();
     // Same trust boundary as `classify_leg`: an unsigned/mis-signed spend
     // is not evidence (the scan result may come from an untrusted view).
     let kind = if witness_authentic(watch_spk, funding_value_sat, &tx, index) {
@@ -646,7 +687,7 @@ pub fn classify_leg_wallet(
     for (tx, height) in wallet_txs {
         for input in &tx.input {
             if let Some((op, fh)) = fundings.iter().find(|(op, _)| input.previous_output == *op) {
-                let witness: Vec<Vec<u8>> = input.witness.iter().map(|i| i.to_vec()).collect();
+                let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
                 return Some(spent_leg(*op, *fh, tx, *height, witness));
             }
         }
@@ -657,7 +698,7 @@ pub fn classify_leg_wallet(
     for (tx, height) in wallet_txs {
         for (idx, input) in tx.input.iter().enumerate() {
             if claim_probe(tx, idx) {
-                let witness: Vec<Vec<u8>> = input.witness.iter().map(|i| i.to_vec()).collect();
+                let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
                 return Some(spent_leg(input.previous_output, 0, tx, *height, witness));
             }
         }

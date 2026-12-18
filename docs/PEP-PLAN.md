@@ -24,8 +24,10 @@ Satchel:
 
 ## Arbeitspakete
 1. ~~**btcx-Crates einbinden**~~ erledigt 18.12.2026 (Entscheidung David: ins Repo übernehmen). `vendor/btcx/` enthält params-btcx, keys-btcx, seedstore, wallet-btcx aus PoC-Consortium/btcx Rev 6907bac; electrum-btcx bleibt die bereits angepasste Kopie in `vendor/electrum-btcx/`. Eingebunden über `[patch]` in `pact/Cargo.toml`. Hinweis: Das btcx-Repo hat keine LICENSE-Datei, erklärt aber in Cargo.toml `license = "MIT"`.
-2. **Neue Fähigkeit „HTLC über P2SH“:** Protokoll v1 bekommt eine zweite Verpackung pro Seite (`P2wsh` / `P2sh`). Skript identisch. Auswahl: `cltv` reicht; `segwit_v0` entscheidet nur die Verpackung.
-3. **Signieren/Prüfen für Legacy:** `swap.rs`, `reconstruct.rs`: Legacy-Sighash, scriptSig statt Witness, Geheimnis aus scriptSig lesen.
+2. ~~**Neue Fähigkeit „HTLC über P2SH“**~~ erledigt 18.12.2026. `htlc::HtlcWrap` (P2wsh/P2sh) am `Htlc`; `registry::protocols_for` verlangt für HTLC nur noch `cltv` auf beiden Seiten, `registry::htlc_wrap` wählt die Verpackung aus `segwit_v0`; `SwapParams::htlc_a/htlc_b` setzen sie automatisch. Skript unverändert (inkl. `OP_SIZE 32`). `ChainParams::p2sh_address`/`p2pkh_address` neu (vendor/btcx/params-btcx).
+3. ~~**Signieren/Prüfen für Legacy**~~ erledigt 18.12.2026. `swap.rs`: P2SH-Spends signieren den Legacy-Sighash und tragen dieselben Items als minimale Pushes im scriptSig (`htlc::script_sig_from_items`). `htlc::spend_items` liest Witness oder scriptSig in Witness-Form; alle v1-Stellen in reconstruct/engine/chain nutzen es (Geheimnis-Extraktion, Klassifizierung, Sonden, RBF-Ersatz). `reconstruct::witness_authentic` prüft P2SH mit denselben Regeln wie P2WSH (gemeinsames `v1_items_authentic`).
+   Tests: 6 neue Unit-Tests (194 gesamt). Gegen echte Nodes: `tools/pep-regtest/rust_htlc_check.py` schickt mit `htlc-spend` (pact/libswap/examples) gebaute Einlösungen/Rückerstattungen an pepecoind (P2SH) und litecoind (P2WSH) – 8/8 bestanden, auch auf GitHub (`pep.yml`).
+   **Noch offen aus diesem Bereich:** Größen-/Gebührenkonstanten (`REDEEM_TX_VSIZE` 155 / `REFUND_TX_VSIZE` 146 gelten für P2WSH; ein P2SH-Spend ist ca. 325 / 292 vB groß) und Dust-Regeln → Paket 5. Mit einer echten PEP-Coin im Engine-Ablauf erst testbar nach Paket 6/7.
 4. **Malleability:** Alle Stellen prüfen, die TxIDs als Identität verwenden. PEP/DOGE nur über Outpoints verfolgen.
 5. **Gebühren:** Doge-Stil (pro kB, Mindestgebühr, Dust 0,01). In `fee_policy.rs` pro Coin einstellbar.
 6. **Wallet:** BIP-44 `pkh` als dritte Art im Wallet; Adressen mit PEP-/DOGE-Präfixen.
