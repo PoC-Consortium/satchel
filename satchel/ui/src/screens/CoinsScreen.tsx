@@ -5,6 +5,7 @@ import { useConfirm } from "../ui/ConfirmProvider";
 import { useT } from "../i18n";
 import { errMsg, getCoinIcon, listCoinConfig, listCoinTemplates, removeCoin, rpc } from "../api/tauri";
 import CoinGlyph from "../components/CoinGlyph";
+import UnofficialChip from "../components/UnofficialChip";
 import NetworkStamp from "../components/NetworkStamp";
 import CoinSetup from "../dialogs/CoinSetup";
 import { commas, isMainnet } from "../format";
@@ -338,6 +339,7 @@ function CoinCard({
           <Cap label="SegWit" on={caps.segwit_v0} />
           <Cap label="Taproot" on={caps.taproot} />
           {saved && <ConnKindChip saved={saved} />}
+          {c.official === false && <UnofficialChip />}
         </Box>
         {saved && (
           <Typography sx={{ fontSize: 12, color: "text.secondary", fontFamily: C.mono, wordBreak: "break-all" }}>

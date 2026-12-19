@@ -457,10 +457,14 @@ export const lt: Bundle = {
     switchHidesBody:
       "Jūsų Pact sėklos piniginėje šioje monetoje vis dar yra {balance} {sym}. Perjungus į mazgo ryšį ji paslepiama — monetos lieka saugios jūsų sėkloje ir vėl pasirodys vos tik perjungsite atgal į Electrum, bet iki tol jos nebus rodomos ir nefinansuos mainų. Apsvarstykite galimybę pirmiausia jas kur nors išsiųsti.",
     switchHidesConfirm: "Vis tiek perjungti",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Nepalaikoma",
     unsupportedByEngineTip:
-      "Ši moneta apibrėžta coins.toml faile, bet neįtraukta į šią variklio versiją, todėl ja prekiauti negalima.",
+      "Variklis neįkėlė šios monetos paketo, todėl ja prekiauti negalima. Pridėję monetos paketą, paleiskite {app} iš naujo; jei ji lieka nepalaikoma, paketas netinkamas.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Neoficiali",
+    unofficialTip:
+      "Ši moneta yra iš monetos paketo, pridėto šiame kompiuteryje, o ne iš pateikto su {app}. Prekiaukite ja tik tada, jei pasitikite paketo šaltiniu.",
   },
   coinWizard: {
     title: "Prijunkite savo monetas",

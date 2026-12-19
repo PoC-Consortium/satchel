@@ -457,10 +457,14 @@ export const nl: Bundle = {
     switchHidesBody:
       "Je Pact-seed-wallet op deze munt bevat nog {balance} {sym}. Overschakelen naar een node-verbinding verbergt hem — de munten blijven veilig op je seed en verschijnen weer zodra je terugschakelt naar Electrum, maar tot die tijd zijn ze niet zichtbaar en funden ze geen swaps. Overweeg ze eerst ergens anders heen te sturen.",
     switchHidesConfirm: "Toch overschakelen",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Niet ondersteund",
     unsupportedByEngineTip:
-      "Deze munt is gedefinieerd in coins.toml maar niet ingebouwd in deze versie van de engine, dus hij kan niet verhandeld worden.",
+      "De engine heeft het pakket van deze munt niet geladen, dus hij kan niet verhandeld worden. Herstart {app} na het toevoegen van een muntpakket; blijft de munt niet ondersteund, dan is het pakket ongeldig.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Onofficieel",
+    unofficialTip:
+      "Deze munt komt uit een muntpakket dat op deze computer is toegevoegd, niet uit een pakket dat met {app} is meegeleverd. Handel er alleen in als je de herkomst van het pakket vertrouwt.",
   },
   coinWizard: {
     title: "Verbind je munten",

@@ -1,0 +1,23 @@
+pack_version = 1
+coin_id = "btcx"
+display_name = "Bitcoin PoCX"
+symbol = "BTCX"
+decimals = 8
+bip32_coin_type = 1347371864  # 0x504F4358 = ASCII "POCX"
+target_spacing_secs = 120
+icon = "icon.svg"
+capabilities = { cltv = true, segwit_v0 = true, taproot = true }
+
+[mainnet]
+consensus  = { header_format = "pocx", magic = "a73c915e", default_p2p_port = 8338, p2pkh_prefix = 85, p2sh_prefix = 90, wif_prefix = 128, bech32_hrp = "pocx", genesis_hash = "6ab422073e327d42a0e5dfaaa26564324ddb225e53c64da89283cd4e3dfb7ac6" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 8332, auth_method = "cookie", datadir = "%NODEDIR%/Bitcoin-PoCX", cookie_subpath = ".cookie", wallet = "" }
+
+[testnet]
+consensus  = { header_format = "pocx", magic = "6df248b4", default_p2p_port = 18338, p2pkh_prefix = 127, p2sh_prefix = 132, wif_prefix = 239, bech32_hrp = "tpocx", genesis_hash = "181c51a172fe20c203e463f6f203b7d9be388fa0f1282e507192f94d24a57e81" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 18332, auth_method = "cookie", datadir = "%NODEDIR%/Bitcoin-PoCX", cookie_subpath = "testnet/.cookie", wallet = "" }
+
+# TODO(nodeless): add `electrum = [...]` defaults to mainnet/testnet once the
+# project's public PoCX Electrum servers are live (mainnet needs >= 2).
+[regtest]
+consensus  = { header_format = "pocx", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "rpocx", genesis_hash = "2a98a52253aeff06093948b00568d380b7634621bc606403127973c9acbbfde0" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 19443, auth_method = "cookie", datadir = "%NODEDIR%/Bitcoin-PoCX", cookie_subpath = "regtest/.cookie", wallet = "", electrum = ["tcp://127.0.0.1:19750"] }

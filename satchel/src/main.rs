@@ -39,8 +39,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::Manager;
 
-mod coins_file;
 mod compose;
+mod packs;
 
 /// One configured coin (Phase C). Machine-level, shared across merchants: a
 /// coin's chain-data backend + funding wallet is a property of this host, not
@@ -94,7 +94,7 @@ struct CoinConn {
     /// after the primary Core-RPC URL.
     #[serde(default)]
     extra_backends: Vec<String>,
-    /// Fingerprint of the shipped `coins.toml` default Electrum set this
+    /// Fingerprint of the shipped coin-pack default Electrum set this
     /// nodeless coin was last reconciled against (see [`electrum_fp`]). Drives
     /// the "new default servers available" prompt: when the shipped defaults
     /// change, the fingerprint no longer matches and the delta is offered.
@@ -530,12 +530,13 @@ fn spawn_pactd(config: &Config, data_dir: &Path) -> anyhow::Result<Child> {
         .arg("--merchants")
         .arg("--tick-secs")
         .arg(config.tick_secs.to_string());
-    // Hand pactd the same coin templates Satchel's picker uses, so the engine
-    // knows about any file-added coins. `<config_dir>/pactd` is `data_dir`, so
-    // its parent is the config dir where the file is resolved.
+    // Hand pactd the folder of user coin packs the picker reads, so the
+    // engine and the app know the same coins (shipped packs are embedded in
+    // both). `<config_dir>/pactd` is `data_dir`, so its parent is the config
+    // dir holding `coins/`.
     if let Some(config_dir) = data_dir.parent() {
-        let coins_file = coins_file::resolve_coins_file(config_dir);
-        cmd.arg("--coins-file").arg(&coins_file);
+        cmd.arg("--coins-dir")
+            .arg(packs::user_packs_dir(config_dir));
     }
     let mut coin_arguments = Vec::<String>::new();
     for coin in &config.coins {
@@ -874,16 +875,16 @@ fn compose_coin_url(coin_id: String, conn: CoinConnInput) -> Result<String, Stri
 #[tauri::command]
 fn list_coin_templates(state: tauri::State<AppState>) -> serde_json::Value {
     let config_dir = state.config_dir.clone();
-    coins_file::templates_json(&config_dir, active_network())
+    packs::templates_json(&config_dir, active_network())
 }
 
-/// A coin's icon (from the file next to `coins.toml`) as a `data:` URL, or null
+/// A coin's icon (from its coin pack) as a `data:` URL, or null
 /// when the coin has no icon / it can't be read (the UI falls back to a bundled
 /// glyph for the built-ins).
 #[tauri::command]
 fn get_coin_icon(state: tauri::State<AppState>, coin_id: String) -> Option<String> {
     let config_dir = state.config_dir.clone();
-    coins_file::icon_data_url(&config_dir, &coin_id)
+    packs::icon_data_url(&config_dir, &coin_id)
 }
 
 /// Remove a coin's connection and relaunch the managed pactd without it.
@@ -1016,7 +1017,7 @@ fn electrum_fp(servers: &[String]) -> String {
 }
 
 /// Force nodeless coins' Electrum server lists into sync with the shipped
-/// `coins.toml` defaults, IN PLACE, before pactd launches — so pactd starts once
+/// coin-pack defaults, IN PLACE, before pactd launches — so pactd starts once
 /// with the final list (no prompt, no relaunch). For each nodeless coin with a
 /// non-empty shipped default set, using the stored `default_seen` fingerprint
 /// (the set we last wrote) vs the current defaults' fingerprint:
@@ -1039,7 +1040,7 @@ fn reconcile_defaults(config: &mut Config, config_dir: &Path) -> bool {
         .iter_mut()
         .filter(|c| c.funding_wallet == "pact-seed")
     {
-        let defaults = coins_file::default_electrum(config_dir, &c.coin_id, net);
+        let defaults = packs::default_electrum(config_dir, &c.coin_id, net);
         if defaults.is_empty() {
             continue;
         }
@@ -1759,22 +1760,6 @@ fn main() {
             update::check_app_update
         ])
         .setup(|app| {
-            // #160: record where Tauri unpacked the bundled resources FIRST —
-            // before the mode branches (external returns early) and before any
-            // template read or pactd spawn — so coins-file resolution can find
-            // the shipped coins.toml on Linux, where .deb/AppImage put the exe
-            // in usr/bin/ but resources in usr/lib/<app>/ and the exe-sibling
-            // lookup misses. On Windows (NSIS) the resource dir IS the exe dir,
-            // so behavior there is unchanged. NON-fatal: without it the
-            // config-dir copy / baked-in defaults still apply.
-            match app.path().resource_dir() {
-                Ok(dir) => coins_file::set_resource_dir(dir),
-                Err(e) => eprintln!(
-                    "satchel: resource dir unavailable ({e}); coin templates fall \
-                     back to the config-dir copy or baked-in defaults"
-                ),
-            }
-
             // Tray presence (issue #55) — before the pactd mode branches so
             // every mode (external returns early below) gets it. NON-fatal: a
             // desktop without a tray host (minimal Linux WMs) must not stop a

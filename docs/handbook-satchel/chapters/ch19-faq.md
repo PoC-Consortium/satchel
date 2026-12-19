@@ -70,9 +70,11 @@ reviewed and running on real mainnet today.
 ## What coins are supported?
 
 The first supported pair is **BTCX ↔ BTC** (BTCX is Bitcoin-PoCX). **Litecoin
-(LTC)** was the first added third coin. The list grows over time: coins are defined
-in a plain text file (`coins.toml`) that ships beside the app, so new ones can be
-added without rebuilding Satchel. **Settings → Coins** shows what's available and
+(LTC)** was the first added third coin. The list grows over time: each coin is
+defined by a small *coin pack* (a folder with a text file and an icon). The packs
+for the supported coins are built into the app; a pack you add yourself, in the
+`coins` folder next to `satchel.json`, shows up after a restart labelled
+**Unofficial** — trade such a coin only if you trust where its pack came from. **Settings → Coins** shows what's available and
 which pairs are ready to trade.
 
 ## Where are my keys and seed stored?

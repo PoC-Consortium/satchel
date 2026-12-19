@@ -476,10 +476,14 @@ export const en = {
     electrumNeedUrl: "Enter at least one Electrum server URL (tcp:// or ssl://).",
     electrumBadUrl: "Electrum URLs must start with tcp:// or ssl:// — got: {url}",
     validateServers: "Validate servers",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Unsupported",
     unsupportedByEngineTip:
-      "This coin is defined in coins.toml but not built into this version of the engine, so it can't be traded.",
+      "The engine did not load this coin's pack, so it can't be traded. Restart {app} after adding a coin pack; if it stays unsupported, the pack is invalid.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Unofficial",
+    unofficialTip:
+      "This coin comes from a coin pack added on this computer, not one shipped with {app}. Only trade it if you trust where the pack came from.",
   },
   coinWizard: {
     title: "Connect your coins",

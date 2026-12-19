@@ -457,10 +457,14 @@ export const bg: Bundle = {
     switchHidesBody:
       "Портфейлът ви на Pact seed за тази монета все още държи {balance} {sym}. Превключването към връзка с възел го скрива — монетите остават на сигурно на вашия seed и се появяват отново в мига, в който се върнете на Electrum, но дотогава няма да се показват и няма да финансират суапове. Помислете първо да ги изпратите някъде.",
     switchHidesConfirm: "Превключи въпреки това",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Неподдържана",
     unsupportedByEngineTip:
-      "Тази монета е дефинирана в coins.toml, но не е вградена в тази версия на машината, така че не може да се търгува.",
+      "Енджинът не зареди пакета на тази монета, затова тя не може да се търгува. Рестартирайте {app} след добавяне на пакет за монета; ако остане неподдържана, пакетът е невалиден.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Неофициална",
+    unofficialTip:
+      "Тази монета идва от пакет за монета, добавен на този компютър, а не от доставен с {app}. Търгувайте с нея само ако имате доверие на източника на пакета.",
   },
   coinWizard: {
     title: "Свържете монетите си",

@@ -457,10 +457,14 @@ export const ja: Bundle = {
     switchHidesBody:
       "このコインの pact シードウォレットにはまだ {balance} {sym} が残っています。ノード接続に切り替えるとウォレットは非表示になります — コインはあなたのシード上に安全に保たれ、Electrum に戻した瞬間に再び表示されますが、それまでは表示されず、スワップの資金にもなりません。先にどこかへ送金することを検討してください。",
     switchHidesConfirm: "それでも切り替える",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "非対応",
     unsupportedByEngineTip:
-      "このコインは coins.toml で定義されていますが、このバージョンのエンジンには組み込まれていないため、取引できません。",
+      "エンジンがこのコインのパックを読み込まなかったため、取引できません。コインパックを追加したら {app} を再起動してください。それでも未対応のままなら、パックが無効です。",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "非公式",
+    unofficialTip:
+      "このコインは、{app} に同梱されたものではなく、このコンピューターに追加されたコインパックのものです。パックの入手元を信頼できる場合にのみ取引してください。",
   },
   coinWizard: {
     title: "コインを接続",

@@ -456,10 +456,14 @@ export const ca: Bundle = {
     switchHidesBody:
       "La teva cartera de llavor Pact en aquesta moneda encara conté {balance} {sym}. Canviar a una connexió de node l'amaga — les monedes es mantenen segures a la teva llavor i reapareixen tan bon punt tornis a Electrum, però fins llavors no es mostraran ni finançaran intercanvis. Considera enviar-les a un altre lloc primer.",
     switchHidesConfirm: "Canvia igualment",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "No compatible",
     unsupportedByEngineTip:
-      "Aquesta moneda està definida a coins.toml però no està integrada en aquesta versió del motor, per tant no es pot negociar.",
+      "El motor no ha carregat el paquet d'aquesta moneda, així que no es pot intercanviar. Reinicia {app} després d'afegir un paquet de moneda; si continua sense suport, el paquet no és vàlid.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "No oficial",
+    unofficialTip:
+      "Aquesta moneda prové d'un paquet de moneda afegit en aquest ordinador, no d'un inclòs amb {app}. Opera-hi només si confies en l'origen del paquet.",
   },
   coinWizard: {
     title: "Connecta les teves monedes",

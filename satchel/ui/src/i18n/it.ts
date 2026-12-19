@@ -456,10 +456,14 @@ export const it: Bundle = {
     switchHidesBody:
       "Il tuo wallet del seed Pact su questa coin contiene ancora {balance} {sym}. Passare a una connessione al nodo lo nasconde — le coin restano al sicuro sul tuo seed e ricompaiono appena torni a Electrum, ma fino ad allora non compariranno e non finanzieranno swap. Valuta di inviarle altrove prima.",
     switchHidesConfirm: "Cambia comunque",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Non supportata",
     unsupportedByEngineTip:
-      "Questa coin è definita in coins.toml ma non è integrata in questa versione dell'engine, quindi non può essere scambiata.",
+      "L'engine non ha caricato il pacchetto di questa coin, quindi non può essere scambiata. Riavvia {app} dopo aver aggiunto un pacchetto coin; se resta non supportata, il pacchetto non è valido.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Non ufficiale",
+    unofficialTip:
+      "Questa coin proviene da un pacchetto coin aggiunto su questo computer, non da uno fornito con {app}. Scambiala solo se ti fidi dell'origine del pacchetto.",
   },
   coinWizard: {
     title: "Collega le tue coin",

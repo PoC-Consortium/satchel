@@ -457,10 +457,14 @@ export const zhCn: Bundle = {
     switchHidesBody:
       "你在此币种上的 pact 种子钱包仍持有 {balance} {sym}。切换到节点连接会将其隐藏 — 这些币仍安全地保存在你的种子上，并会在你切换回 Electrum 的那一刻重新出现，但在此之前它们不会显示，也无法为交换注资。建议先将它们发送到别处。",
     switchHidesConfirm: "仍然切换",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "不支持",
     unsupportedByEngineTip:
-      "此币种在 coins.toml 中已定义，但未编译进此版本的引擎，因此无法交易。",
+      "引擎未加载此币种的包，因此无法交易。添加币种包后请重启 {app}；如果仍不受支持，说明该包无效。",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "非官方",
+    unofficialTip:
+      "此币种来自在这台电脑上添加的币种包，而非随 {app} 附带的币种包。仅在你信任该包的来源时才进行交易。",
   },
   coinWizard: {
     title: "连接你的币种",

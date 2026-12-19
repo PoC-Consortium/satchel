@@ -457,10 +457,14 @@ export const sr: Bundle = {
     switchHidesBody:
       "Ваш новчаник на Pact семену за овај новчић и даље држи {balance} {sym}. Прелазак на везу са чвором га скрива — новчићи остају безбедни на вашем семену и поново се појављују чим се вратите на Electrum, али до тада се неће приказивати нити уплаћивати свопове. Размислите да их прво негде пошаљете.",
     switchHidesConfirm: "Ипак пређи",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Неподржан",
     unsupportedByEngineTip:
-      "Овај новчић је дефинисан у coins.toml али није уграђен у ову верзију engine-а, па се њиме не може трговати.",
+      "Енџин није учитао пакет овог новчића, па се њиме не може трговати. Поново покрените {app} након додавања пакета новчића; ако остане неподржан, пакет није исправан.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Незванично",
+    unofficialTip:
+      "Овај новчић потиче из пакета новчића додатог на овом рачунару, а не из пакета испорученог уз {app}. Тргујте њиме само ако верујете извору пакета.",
   },
   coinWizard: {
     title: "Повежите своје новчиће",

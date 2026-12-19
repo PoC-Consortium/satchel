@@ -3,9 +3,10 @@ name = "pact-coins"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Satchel's coin registry: coin definitions, swap capability flags and the coins.toml loader, on top of the shared chain-params / params-btcx crates"
+description = "Satchel's coin registry: coin definitions, swap capability flags and the coin-pack reader, on top of the shared chain-params / params-btcx crates"
 
 [dependencies]
+coin-packs = { path = "../../coin-packs" }
 chain-params = { workspace = true }
 params-btcx = { workspace = true }
 anyhow = { workspace = true }

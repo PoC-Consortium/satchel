@@ -170,7 +170,7 @@ network = "mainnet"                # offers on other networks ignored
 relays  = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net",
            "wss://nostr.mom", "wss://nostr-pub.wellorder.net", "wss://offchain.pub"]
            # default = RECOMMENDED_NOSTR_RELAYS (satchel/src/main.rs)
-coins_file = "../satchel/coins.toml"   # symbols/decimals for rendering; optional,
+coins_dir = "../coins"                 # symbols/decimals for rendering; optional,
                                        # falls back to built-in btcx/btc/ltc/doge table
 
 [discord]
@@ -202,8 +202,8 @@ any size. Sizes render in base-coin units (BTCX). Internal book math is
 unchanged (exact rational price keys); only rendering flips.
 
 Relays are duplicated from Satchel's defaults on purpose — they live in
-`satchel.json` (per-user state), not in any shared config; `coins.toml` is the
-only shared artifact and carries no relay info.
+`satchel.json` (per-user state), not in any shared config; the coin packs (`coins/`) are the
+only shared artifact and carry no relay info.
 
 ## 6. Verification & hardening
 

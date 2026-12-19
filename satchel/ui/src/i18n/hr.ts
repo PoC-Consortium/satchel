@@ -457,10 +457,14 @@ export const hr: Bundle = {
     switchHidesBody:
       "Vaš novčanik na Pact seedu za ovu kovanicu još uvijek drži {balance} {sym}. Prebacivanje na vezu s čvorom ga skriva — kovanice ostaju sigurne na vašem seedu i ponovno se pojavljuju čim se vratite na Electrum, no do tada se neće prikazivati niti financirati swapove. Razmislite da ih prvo nekamo pošaljete.",
     switchHidesConfirm: "Svejedno prebaci",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Nepodržano",
     unsupportedByEngineTip:
-      "Ova kovanica je definirana u coins.toml, ali nije ugrađena u ovu verziju enginea, pa se njome ne može trgovati.",
+      "Engine nije učitao paket ove kovanice, pa se njome ne može trgovati. Ponovno pokrenite {app} nakon dodavanja paketa kovanice; ako ostane nepodržana, paket nije valjan.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Neslužbeno",
+    unofficialTip:
+      "Ova kovanica dolazi iz paketa kovanice dodanog na ovom računalu, a ne iz paketa isporučenog uz {app}. Trgujte njome samo ako vjerujete izvoru paketa.",
   },
   coinWizard: {
     title: "Povežite svoje kovanice",

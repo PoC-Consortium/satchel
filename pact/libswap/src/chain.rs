@@ -809,7 +809,7 @@ impl<T: ChainBackend + ?Sized> ChainBackend for std::sync::Arc<T> {
 ///
 /// Node data-dir name: the coin's registry display name with spaces
 /// hyphenated ("Bitcoin PoCX" → "Bitcoin-PoCX"), matching the shipped
-/// coins.toml `%NODEDIR%/<Name>` defaults — %LOCALAPPDATA%\<Name> (modern
+/// coin-pack `%NODEDIR%/<Name>` defaults — %LOCALAPPDATA%\<Name> (modern
 /// Core + bitcoin-pocx) or the older %APPDATA%\<Name> on Windows,
 /// ~/Library/Application Support/<Name> on macOS, ~/.<name lowercased>
 /// elsewhere. Testnet subdir naming differs per coin family (Bitcoin
@@ -950,7 +950,7 @@ impl CoreRpcBackend {
         // returns an estimate (Core src/rpc/fees.cpp), but some wallets reject
         // anything below a higher baked-in `-mintxfee` that no RPC exposes
         // (Litecoin's is ~10 sat/vB), giving -6 "lower than the minimum fee rate
-        // setting". `min_feerate_sat_kvb` carries that per-coin floor (coins.toml
+        // setting". `min_feerate_sat_kvb` carries that per-coin floor (coin pack
         // for file coins), raised to the ESTIMATOR floor (1 sat/vB — two-floor
         // policy: only an EXPLICIT user rate may go below that, and it never
         // passes through here); applied AFTER the sanity clamp so the effective

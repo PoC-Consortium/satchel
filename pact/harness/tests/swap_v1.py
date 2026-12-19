@@ -15,9 +15,9 @@ import time
 sys.path.insert(0, os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
 
+from framework import binaries  # noqa: E402
 from framework.daemon import Party  # noqa: E402
 from framework.services import Corkboard, NostrRelay  # noqa: E402
-from framework.stack import COINS_TOML  # noqa: E402
 from framework.testbase import PactTestFramework, run_scenarios  # noqa: E402
 from framework.util import (  # noqa: E402
     FEE_SLACK,
@@ -336,10 +336,8 @@ def test_v1_swap_ltc_leg_b(h):
     h.ltc.generate(110, "bob_ltc")  # >100 for coinbase maturity
 
     alice = Party("v1ltc-alice", h, h.workdir, "alice_btcx", "alice_btc",
-                  coins_file=COINS_TOML,
                   extra_coins=[("ltc", h.ltc.rpc_url(wallet="alice_ltc"))]).start()
     bob = Party("v1ltc-bob", h, h.workdir, "bob_btcx", "bob_btc",
-                coins_file=COINS_TOML,
                 extra_coins=[("ltc", h.ltc.rpc_url(wallet="bob_ltc"))]).start()
     try:
         t2, t1 = regtest_timelocks(h)
@@ -762,12 +760,16 @@ def test_coin_setup(h):
     and rejecting a cross-wired one."""
     alice = Party("alice7", h, h.workdir, "alice_btcx", "alice_btc").start()
     try:
-        # listcoins: both shipped coins, both configured (the harness launches
-        # pactd with --coin btcx=.../--coin btc=...), both connected to the right chain.
+        # listcoins: every shipped coin pack, all official; btcx + btc are
+        # configured (the harness launches pactd with --coin btcx=.../--coin
+        # btc=...) and connected to the right chain, ltc is merely offered.
         info = alice.rpc("listcoins")
         assert info["network"] == "regtest", info
         by_id = {c["id"]: c for c in info["coins"]}
-        assert set(by_id) == {"btcx", "btc"}, by_id
+        assert set(by_id) == {"btcx", "btc", "ltc"}, by_id
+        assert all(c["official"] is True for c in by_id.values()), by_id
+        assert by_id["ltc"]["configured"] is False, by_id["ltc"]
+        assert by_id["ltc"]["status"] == "unconfigured", by_id["ltc"]
         for cid in ("btcx", "btc"):
             c = by_id[cid]
             assert c["configured"] is True, c
@@ -801,9 +803,44 @@ def test_coin_setup(h):
             assert "wrong chain" in str(exc).lower() or "genesis" in str(exc).lower(), exc
             print("[e2e] correctly rejected: btcx pointed at the BTC node")
 
-        print("[e2e] coin-setup scenario OK")
     finally:
         alice.stop()
+
+    # User coin packs: a folder dropped into --coins-dir becomes an UNOFFICIAL
+    # coin; a broken pack is skipped; a pack named like a shipped coin can
+    # never replace it.
+    packs = os.path.join(h.workdir, "user-coins")
+    ltc_pack = open(os.path.join(binaries.REPO_DIR, "coins", "ltc", "coin.toml"),
+                    encoding="utf-8").read()
+    user_packs = {
+        "ltcu": ltc_pack.replace('coin_id = "ltc"', 'coin_id = "ltcu"'),
+        "broken": "this is not a coin pack = [",
+        "btc": ltc_pack.replace('coin_id = "ltc"', 'coin_id = "btc"'),
+    }
+    for folder, body in user_packs.items():
+        os.makedirs(os.path.join(packs, folder))
+        with open(os.path.join(packs, folder, "coin.toml"), "w", encoding="utf-8") as f:
+            f.write(body)
+    carol = Party("alice7-packs", h, h.workdir, "alice_btcx", "alice_btc",
+                  coins_dir=packs).start()
+    try:
+        by_id = {c["id"]: c for c in carol.rpc("listcoins")["coins"]}
+        assert set(by_id) == {"btcx", "btc", "ltc", "ltcu"}, by_id
+        assert by_id["ltcu"]["official"] is False, by_id["ltcu"]
+        assert by_id["ltcu"]["bech32_hrp"] == "rltc", by_id["ltcu"]
+        # The shipped btc survived the impostor folder: still official, still
+        # Bitcoin's regtest chain, still live.
+        assert by_id["btc"]["official"] is True, by_id["btc"]
+        assert by_id["btc"]["bech32_hrp"] == "bcrt", by_id["btc"]
+        assert by_id["btc"]["status"] == "ok", by_id["btc"]
+        # The unofficial coin joins pair resolution like any other.
+        pairs = carol.rpc("listpairs")["pairs"]
+        assert any({p["coin_a"], p["coin_b"]} == {"btc", "ltcu"} for p in pairs), pairs
+        print("[e2e] user coin pack OK (unofficial; shipped ids protected)")
+
+        print("[e2e] coin-setup scenario OK")
+    finally:
+        carol.stop()
 
 
 def _drive_board_swap(h, maker, taker, want_completed):

@@ -1,0 +1,10 @@
+[package]
+name = "coin-packs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The coin packs under coins/: the shipped ones embedded at compile time, plus the loader for user-dropped packs"
+build = "build.rs"
+
+[build-dependencies]
+toml = "1"

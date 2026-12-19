@@ -1,16 +1,18 @@
 # Configuring Coins
 
-A *coin* in Pact is a chain the engine can swap on. Two coins are built in — **btcx** (Bitcoin-PoCX) and **btc** (Bitcoin) — and more can be added without recompiling. To trade you connect each coin either to **your own node** (Core RPC) or to **Electrum servers** (nodeless: the wallet lives on the Pact seed), and tradeable *pairs* are derived automatically from which coins are live and what they support.
+A *coin* in Pact is a chain the engine can swap on. Three coins ship with the build — **btcx** (Bitcoin-PoCX), **btc** (Bitcoin) and **ltc** (Litecoin) — and more can be added without recompiling. To trade you connect each coin either to **your own node** (Core RPC) or to **Electrum servers** (nodeless: the wallet lives on the Pact seed), and tradeable *pairs* are derived automatically from which coins are live and what they support.
 
 For the full details see both handbooks: **Pact** <https://github.com/PoC-Consortium/satchel/tree/master/docs/handbook-pact> and **Satchel** <https://github.com/PoC-Consortium/satchel/tree/master/docs/handbook-satchel>.
 
-## Built-ins and `coins.toml`
+## Coin packs
 
-The engine ships with `btcx` and `btc` compiled in. Additional coins are declared in a **`coins.toml`** file that sits next to the executable — add a `[[coin]]` block plus an icon and the coin appears, no recompile. The bundled file ships three: **btcx**, **btc**, and **ltc** (Litecoin, the first added third coin). A file-coin whose id collides with a built-in is dropped.
+Every coin is a **coin pack**: a folder `coins/<coin_id>/` with a `coin.toml` and an icon. The packs for **btcx**, **btc** and **ltc** ship with the build — they are embedded in both pactd and Satchel, so every client of a release holds identical definitions.
 
-`coins.toml` is read by both pactd (consensus parameters) and Satchel (connection defaults + icon). Satchel resolves `<exe>/coins.toml` first, then a user-editable copy under the config dir, falling back to a baked-in default if parsing fails.
+To add another Bitcoin-Core-compatible coin without a new build, drop a pack folder into the `coins` folder next to Satchel's `satchel.json` (hand-run engine: `pactd --coins-dir <folder>`) and restart. The coin appears labelled **Unofficial**: only you vouch for its definition, and you can only trade it with someone who added the same pack. A pack whose id collides with a shipped coin is ignored, and a pack that does not parse is skipped.
 
-> **Per-coin minimum feerate** — each `[coin.<network>]` block takes an optional **`min_feerate_sat_vb`** (decimal sat/vB, e.g. `0.1`; default `1` for file coins). pactd floors every feerate at it, so chains with a higher wallet floor still fund. The bundled **ltc** ships `10` on all networks (litecoind's `-mintxfee`, exposed by no RPC); the built-in **btc**/**btcx** floor at `0.1` (Core 30+ relays it). Estimator/preset-driven rates additionally never go below `1` sat/vB (the miner-revenue floor) — only an explicitly user-chosen Custom rate may price between the coin floor and `1`.
+A pack is read by both pactd (chain facts) and Satchel (connection defaults + icon). The format is described in [`coins/README.md`](https://github.com/PoC-Consortium/satchel/blob/master/coins/README.md).
+
+> **Per-coin minimum feerate** — each `[<network>]` table takes an optional **`min_feerate_sat_vb`** (decimal sat/vB, e.g. `0.1`; default `0.1`). pactd floors every feerate at it, so chains with a higher wallet floor still fund. The bundled **ltc** ships `10` on all networks (litecoind's `-mintxfee`, exposed by no RPC); the built-in **btc**/**btcx** floor at `0.1` (Core 30+ relays it). Estimator/preset-driven rates additionally never go below `1` sat/vB (the miner-revenue floor) — only an explicitly user-chosen Custom rate may price between the coin floor and `1`.
 
 ## Connecting a coin
 

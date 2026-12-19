@@ -490,6 +490,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "coin-packs"
+version = "0.1.0"
+dependencies = [
+ "toml",
+]
+
+[[package]]
 name = "combine"
 version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2901,6 +2908,7 @@ version = "1.0.1"
 dependencies = [
  "anyhow",
  "brand",
+ "coin-packs",
  "dirs",
  "reqwest",
  "serde",

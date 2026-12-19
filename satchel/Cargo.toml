@@ -19,6 +19,7 @@ tauri-plugin-single-instance = "2.4.4"
 serde_json = "1.0.151"
 serde = { version = "1.0.229", features = ["derive"] }
 toml = "1.1.6"
+coin-packs = { path = "../coin-packs" }
 dirs = "7.0.0"
 anyhow = "1.0.104"
 # Update-check (GitHub releases) — rustls so cross-compiling the release matrix

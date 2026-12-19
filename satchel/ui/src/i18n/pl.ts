@@ -457,10 +457,14 @@ export const pl: Bundle = {
     switchHidesBody:
       "Twój portfel na seedzie Pact wciąż trzyma na tej monecie {balance} {sym}. Przełączenie na połączenie z węzłem go ukryje — monety pozostają bezpieczne na Twoim seedzie i pojawią się z powrotem, gdy tylko wrócisz do Electrum, ale do tego czasu nie będą widoczne ani nie sfinansują swapów. Rozważ najpierw wysłanie ich gdzie indziej.",
     switchHidesConfirm: "Przełącz mimo to",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Nieobsługiwane",
     unsupportedByEngineTip:
-      "Ta moneta jest zdefiniowana w coins.toml, ale nie wbudowana w tę wersję silnika, więc nie można nią handlować.",
+      "Silnik nie załadował pakietu tej monety, więc nie można nią handlować. Po dodaniu pakietu monety uruchom {app} ponownie; jeśli nadal nie jest obsługiwana, pakiet jest nieprawidłowy.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Nieoficjalna",
+    unofficialTip:
+      "Ta moneta pochodzi z pakietu monety dodanego na tym komputerze, a nie z pakietu dostarczonego z {app}. Handluj nią tylko wtedy, gdy ufasz źródłu pakietu.",
   },
   coinWizard: {
     title: "Połącz swoje monety",

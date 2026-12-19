@@ -5,7 +5,7 @@ import { C } from "../theme";
 
 // The square coin badge, shared by the Coins + Wallet cards. Icon resolution:
 // a bundled logo asset (COIN_ICON, for the built-ins) → a `iconUrl` (a data:
-// URL from a coins.toml template's icon file, for added coins) → the generated
+// URL from the coin pack's icon file, for coins without a bundled asset) → the generated
 // text glyph (₿ / ◈ / first letter). Gold-bordered when the coin is configured.
 export default function CoinGlyph({
   coin,
@@ -14,7 +14,7 @@ export default function CoinGlyph({
 }: {
   coin: { id: string; symbol?: string };
   configured?: boolean;
-  /** A data: URL for a coin added via coins.toml (no bundled asset). */
+  /** A data: URL from the coin's pack (no bundled asset). */
   iconUrl?: string | null;
 }) {
   const icon = COIN_ICON[coin.id] ?? iconUrl ?? undefined;

@@ -456,10 +456,14 @@ export const es: Bundle = {
     switchHidesBody:
       "Tu cartera de semilla Pact en esta moneda todavía contiene {balance} {sym}. Cambiar a una conexión de nodo la oculta — las monedas siguen a salvo en tu semilla y reaparecen en cuanto vuelvas a Electrum, pero hasta entonces no se mostrarán ni financiarán swaps. Considera enviarlas a otro sitio primero.",
     switchHidesConfirm: "Cambiar igualmente",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "No soportada",
     unsupportedByEngineTip:
-      "Esta moneda está definida en coins.toml pero no está integrada en esta versión del motor, así que no se puede operar.",
+      "El motor no cargó el paquete de esta moneda, así que no se puede intercambiar. Reinicia {app} después de añadir un paquete de moneda; si sigue sin soporte, el paquete no es válido.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "No oficial",
+    unofficialTip:
+      "Esta moneda proviene de un paquete de moneda añadido en este ordenador, no de uno incluido con {app}. Opera con ella solo si confías en el origen del paquete.",
   },
   coinWizard: {
     title: "Conecta tus monedas",

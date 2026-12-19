@@ -56,7 +56,7 @@ class Pactd:
     def __init__(self, name, harness, workdir, pocx_wallet, btc_wallet,
                  duplicate_backends=False, board_url=None, auto_fund=False,
                  tick_secs=0, auto_init=True, coin_confs=None, nostr_relays=None,
-                 extra_coins=None, coins_file=None,
+                 extra_coins=None, coins_dir=None,
                  pocx_url=None, btc_url=None, extra_env=None, pactd_bin=None):
         self.name = name
         self.auto_init = auto_init
@@ -69,11 +69,12 @@ class Pactd:
         # Merged over the inherited env at start(), so it never leaks to the
         # shared harness process or the other parties.
         self.extra_env = extra_env or {}
-        # Additional coins beyond the built-in btcx/btc legs, as a list of
+        # Additional coins beyond the default btcx/btc legs, as a list of
         # (coin_id, rpc_url) — e.g. [("ltc", node.rpc_url(wallet="bob_ltc"))].
-        # Requires coins_file so pactd's registry knows the file coin.
+        # A shipped coin (ltc) needs nothing else; a coin from a user pack
+        # also needs coins_dir (the folder holding <coin_id>/coin.toml).
         self.extra_coins = extra_coins or []
-        self.coins_file = coins_file
+        self.coins_dir = coins_dir
         # Optional per-coin confirmation-depth overrides: {"btc": 2, ...} →
         # `--coin-confs btc=2` (reorg-safety/finality gate).
         self.coin_confs = coin_confs or {}
@@ -99,15 +100,15 @@ class Pactd:
 
     def start(self):
         # Every coin is attached the same generic way (`--coin id=url`); there
-        # are no per-coin aliases. btcx/btc are the built-in legs; extra_coins
-        # carries any file-added coin (ltc), which also needs --coins-file.
+        # are no per-coin aliases. btcx/btc are the default legs; extra_coins
+        # carries any further coin (ltc).
         cmd = [self.pactd_bin or binaries.pactd(),
                "--data-dir", self.data_dir, "--network", "regtest",
                "--coin", f"btcx={self.pocx_url}", "--coin", f"btc={self.btc_url}",
                "--listen", f"127.0.0.1:{self.port}",
                "--tick-secs", str(self.tick_secs)]
-        if self.coins_file:
-            cmd += ["--coins-file", self.coins_file]
+        if self.coins_dir:
+            cmd += ["--coins-dir", self.coins_dir]
         for coin_id, url in self.extra_coins:
             cmd += ["--coin", f"{coin_id}={url}"]
         for coin_id, n in self.coin_confs.items():
