@@ -1,49 +1,43 @@
-//! Coin templates as data — load extra coins from a TOML file at startup.
+//! Coin packs — the engine's reader for `coins/<id>/coin.toml`.
 //!
-//! The [`registry`](crate::registry) ships two trusted coins in code
-//! (`btcx`, `btc`). A `coins.toml` next to the executables can add **more**
-//! coins purely as data, so a new Bitcoin-Core-compatible chain is usable
-//! with no recompile. This module owns the file *schema* and parsing/validation
-//! into owned [`BuiltCoin`]s; `registry` does the `'static` leak and the merge.
+//! A coin pack is one folder per coin holding a `coin.toml` (and an icon).
+//! The packs listed in `coins/index.toml` are embedded into every build (see
+//! the `coin-packs` crate), so a new Bitcoin-Core-compatible chain becomes
+//! tradable by adding a folder. A user can also drop a pack folder into the
+//! app's `coins/` directory; such a coin is loaded as *unofficial*.
 //!
-//! Only the **consensus** fields are read here (what a consumer needs to verify
-//! genesis, build/parse addresses, and derive keys). Each per-network table may
-//! also carry a `connection` sub-table (RPC host/port/auth/datadir defaults) —
-//! that is Satchel's concern and is ignored here (serde drops unknown keys).
+//! This module owns the file *schema* and parsing/validation into an owned
+//! [`BuiltCoin`]; `registry` does the `'static` leak and the merge.
 //!
-//! Trust model: consensus values are trusted-by-whoever-edits-the-file. A
-//! consumer still validates each coin's genesis against the live node before
-//! any funds move, and a coin id that collides with a built-in is **rejected**
-//! so a stray file cannot redirect `btc`/`btcx`.
+//! Only the chain facts are read here (what the engine needs to verify
+//! genesis, build/parse addresses, and derive keys). Each per-network table
+//! may also carry a `connection` sub-table (RPC host/port/auth/datadir and
+//! Electrum defaults) — that is the app's concern and is ignored here (serde
+//! drops unknown keys).
+//!
+//! Trust model: a shipped pack is trusted like code. A user pack is trusted
+//! by whoever dropped it. Either way the engine validates each coin's genesis
+//! against the live backend before any funds move, and a user pack can never
+//! take a shipped coin's id.
 
 use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
-use std::collections::HashSet;
 
 use crate::params::{HeaderFormat, Network};
 use crate::registry::Capabilities;
 
-/// The top-level `coins.toml` document.
-#[derive(Debug, Deserialize)]
-pub struct CoinFile {
-    /// Schema version for forward-compat (currently 1). Optional.
-    #[serde(default)]
-    pub schema_version: u32,
-    /// `[[coin]]` array.
-    #[serde(default, rename = "coin")]
-    pub coins: Vec<CoinEntry>,
-}
-
-/// One `[[coin]]` entry.
+/// The `coin.toml` document of one pack.
 #[derive(Debug, Deserialize)]
 pub struct CoinEntry {
+    /// Pack format version (currently 1).
+    pub pack_version: u32,
     pub coin_id: String,
     pub display_name: String,
     pub symbol: String,
     pub decimals: u8,
     pub bip32_coin_type: u32,
     pub target_spacing_secs: u32,
-    /// Icon file (relative to the coins file) — read by Satchel, ignored here.
+    /// Icon file (relative to the pack folder) — read by the app, ignored here.
     #[serde(default)]
     pub icon: Option<String>,
     pub capabilities: CapsEntry,
@@ -62,7 +56,7 @@ pub struct CapsEntry {
     pub taproot: bool,
 }
 
-/// One `[coin.<network>]` table. The `connection` sub-table (Satchel's RPC
+/// One `[<network>]` table. The `connection` sub-table (the app's connection
 /// defaults) is intentionally absent here — serde ignores it.
 #[derive(Debug, Deserialize)]
 pub struct NetEntry {
@@ -76,7 +70,7 @@ pub struct NetEntry {
     pub consensus: ConsensusEntry,
 }
 
-/// `[coin.<network>.consensus]` — the consumer-relevant chain params.
+/// `[<network>].consensus` — the chain facts.
 #[derive(Debug, Deserialize)]
 pub struct ConsensusEntry {
     /// The two fields a Core-RPC coin actually needs at runtime: the chain's
@@ -140,66 +134,54 @@ pub struct BuiltParams {
     pub min_feerate_sat_kvb: u64,
 }
 
-/// Parse + validate a `coins.toml` document into owned [`BuiltCoin`]s.
-/// Validates: lowercase coin id, no in-file duplicates, ≥1 network defined,
-/// known header format, 4-byte magic, 32-byte genesis hash, parseable HRP.
-pub fn parse_and_validate(toml_str: &str) -> Result<Vec<BuiltCoin>> {
-    let file: CoinFile = toml::from_str(toml_str).context("parsing coins.toml")?;
-    let mut out = Vec::new();
-    let mut seen = HashSet::new();
-    for c in &file.coins {
-        let id = c.coin_id.to_ascii_lowercase();
-        ensure!(!id.is_empty(), "coin_id must not be empty");
-        ensure!(
-            id.chars()
-                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit()),
-            "coin_id {id:?} must be lowercase ascii letters/digits"
-        );
-        ensure!(
-            seen.insert(id.clone()),
-            "duplicate coin_id {id:?} in coins file"
-        );
-        let capabilities = Capabilities {
-            cltv: c.capabilities.cltv,
-            segwit_v0: c.capabilities.segwit_v0,
-            taproot: c.capabilities.taproot,
-        };
-        let mainnet = build_params(
-            &id,
-            Network::Mainnet,
-            c.mainnet.as_ref(),
-            c.target_spacing_secs,
-        )?;
-        let testnet = build_params(
-            &id,
-            Network::Testnet,
-            c.testnet.as_ref(),
-            c.target_spacing_secs,
-        )?;
-        let regtest = build_params(
-            &id,
-            Network::Regtest,
-            c.regtest.as_ref(),
-            c.target_spacing_secs,
-        )?;
-        ensure!(
-            mainnet.is_some() || testnet.is_some() || regtest.is_some(),
-            "coin {id:?} defines no networks (need at least one of [coin.mainnet|testnet|regtest])"
-        );
-        out.push(BuiltCoin {
-            id,
-            display_name: c.display_name.clone(),
-            symbol: c.symbol.clone(),
-            decimals: c.decimals,
-            bip32_coin_type: c.bip32_coin_type,
-            target_spacing_secs: c.target_spacing_secs,
-            capabilities,
-            mainnet,
-            testnet,
-            regtest,
-        });
-    }
-    Ok(out)
+/// The pack format this engine reads.
+pub const PACK_VERSION: u32 = 1;
+
+/// Parse + validate one `coin.toml` document into an owned [`BuiltCoin`].
+/// Validates: pack version, lowercase coin id, ≥1 network defined, known
+/// header format, 4-byte magic, 32-byte genesis hash, parseable HRP.
+pub fn parse_pack(toml_str: &str) -> Result<BuiltCoin> {
+    let c: CoinEntry = toml::from_str(toml_str).context("parsing coin.toml")?;
+    ensure!(
+        c.pack_version == PACK_VERSION,
+        "coin pack {:?} has pack_version {}, this engine reads version {PACK_VERSION}",
+        c.coin_id,
+        c.pack_version
+    );
+    let id = c.coin_id.clone();
+    ensure!(!id.is_empty(), "coin_id must not be empty");
+    ensure!(
+        id.chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit()),
+        "coin_id {id:?} must be lowercase ascii letters/digits"
+    );
+    let capabilities = Capabilities {
+        cltv: c.capabilities.cltv,
+        segwit_v0: c.capabilities.segwit_v0,
+        taproot: c.capabilities.taproot,
+    };
+    let net = |network, entry: &Option<NetEntry>| {
+        build_params(&id, network, entry.as_ref(), c.target_spacing_secs)
+    };
+    let mainnet = net(Network::Mainnet, &c.mainnet)?;
+    let testnet = net(Network::Testnet, &c.testnet)?;
+    let regtest = net(Network::Regtest, &c.regtest)?;
+    ensure!(
+        mainnet.is_some() || testnet.is_some() || regtest.is_some(),
+        "coin {id:?} defines no networks (need at least one of [mainnet], [testnet], [regtest])"
+    );
+    Ok(BuiltCoin {
+        id,
+        display_name: c.display_name.clone(),
+        symbol: c.symbol.clone(),
+        decimals: c.decimals,
+        bip32_coin_type: c.bip32_coin_type,
+        target_spacing_secs: c.target_spacing_secs,
+        capabilities,
+        mainnet,
+        testnet,
+        regtest,
+    })
 }
 
 fn build_params(
@@ -267,25 +249,23 @@ mod tests {
     use super::*;
 
     const DOGE: &str = r#"
-schema_version = 1
-[[coin]]
+pack_version = 1
 coin_id = "doge"
 display_name = "Dogecoin"
 symbol = "DOGE"
 decimals = 8
 bip32_coin_type = 3
 target_spacing_secs = 60
-icon = "doge.svg"
+icon = "icon.svg"
 capabilities = { cltv = true, segwit_v0 = true, taproot = false }
-  [coin.regtest]
-  consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "dcrt", genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206" }
+[regtest]
+consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "dcrt", genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 18332 }
 "#;
 
     #[test]
     fn parses_a_new_coin() {
-        let coins = parse_and_validate(DOGE).unwrap();
-        assert_eq!(coins.len(), 1);
-        let c = &coins[0];
+        let c = parse_pack(DOGE).unwrap();
         assert_eq!(c.id, "doge");
         assert_eq!(c.bip32_coin_type, 3);
         assert!(!c.capabilities.taproot);
@@ -301,7 +281,7 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = false }
     #[test]
     fn minimal_consensus_parses() {
         let toml = r#"
-[[coin]]
+pack_version = 1
 coin_id = "min"
 display_name = "Minimal"
 symbol = "MIN"
@@ -309,11 +289,11 @@ decimals = 8
 bip32_coin_type = 9
 target_spacing_secs = 600
 capabilities = { cltv = true, segwit_v0 = true, taproot = false }
-  [coin.regtest]
-  consensus = { genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206", bech32_hrp = "mcrt" }
+[regtest]
+consensus = { genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206", bech32_hrp = "mcrt" }
 "#;
-        let coins = parse_and_validate(toml).unwrap();
-        let rt = coins[0].regtest.as_ref().unwrap();
+        let coin = parse_pack(toml).unwrap();
+        let rt = coin.regtest.as_ref().unwrap();
         assert_eq!(rt.header_format, HeaderFormat::Bitcoin); // defaulted
         assert_eq!(rt.magic, [0, 0, 0, 0]); // unused, zeroed
         assert_eq!(rt.bech32_hrp, "mcrt");
@@ -322,21 +302,42 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = false }
     #[test]
     fn rejects_bad_inputs() {
         let bad_header = DOGE.replace("header_format = \"bitcoin\"", "header_format = \"scrypt\"");
-        assert!(parse_and_validate(&bad_header).is_err());
+        assert!(parse_pack(&bad_header).is_err());
 
         let bad_magic = DOGE.replace("magic = \"fabfb5da\"", "magic = \"fabf\"");
-        assert!(parse_and_validate(&bad_magic).is_err());
+        assert!(parse_pack(&bad_magic).is_err());
 
         let bad_genesis = DOGE.replace(
             "genesis_hash = \"0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206\"",
             "genesis_hash = \"deadbeef\"",
         );
-        assert!(parse_and_validate(&bad_genesis).is_err());
+        assert!(parse_pack(&bad_genesis).is_err());
 
-        let dup = format!("{DOGE}{DOGE}");
-        assert!(parse_and_validate(&dup).is_err(), "duplicate ids rejected");
+        let upper = DOGE.replace("coin_id = \"doge\"", "coin_id = \"Doge\"");
+        assert!(parse_pack(&upper).is_err(), "ids are lowercase");
 
-        let no_net = "[[coin]]\ncoin_id=\"x\"\ndisplay_name=\"X\"\nsymbol=\"X\"\ndecimals=8\nbip32_coin_type=1\ntarget_spacing_secs=60\ncapabilities={cltv=true,segwit_v0=true,taproot=false}\n";
-        assert!(parse_and_validate(no_net).is_err(), "no networks rejected");
+        let future = DOGE.replace("pack_version = 1", "pack_version = 2");
+        assert!(
+            parse_pack(&future).is_err(),
+            "unknown pack version rejected"
+        );
+
+        let unversioned = DOGE.replace("pack_version = 1\n", "");
+        assert!(
+            parse_pack(&unversioned).is_err(),
+            "pack_version is required"
+        );
+
+        let no_net = "pack_version=1\ncoin_id=\"x\"\ndisplay_name=\"X\"\nsymbol=\"X\"\ndecimals=8\nbip32_coin_type=1\ntarget_spacing_secs=60\ncapabilities={cltv=true,segwit_v0=true,taproot=false}\n";
+        assert!(parse_pack(no_net).is_err(), "no networks rejected");
+    }
+
+    /// Every shipped pack parses with this engine's reader.
+    #[test]
+    fn shipped_packs_parse() {
+        for pack in coin_packs::SHIPPED {
+            let coin = parse_pack(pack.toml).unwrap_or_else(|e| panic!("{}: {e:#}", pack.id));
+            assert_eq!(coin.id, pack.id);
+        }
     }
 }

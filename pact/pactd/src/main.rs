@@ -123,12 +123,13 @@ struct Args {
     /// network (mainnet at the root, testnet/regtest beneath), bitcoind-style.
     #[arg(long)]
     data_dir: Option<PathBuf>,
-    /// Optional coin-templates file (`coins.toml`) that adds coins beyond the
-    /// two built-ins (btcx, btc). Loaded at startup and merged with the
-    /// built-ins (a file coin that collides with a built-in id is dropped).
-    /// Satchel passes the file it ships next to the executables.
+    /// Optional folder of user coin packs (`<DIR>/<coin_id>/coin.toml`) that
+    /// adds coins beyond the ones shipped with this build. Loaded at startup;
+    /// such coins are listed as unofficial (`official: false`) — whoever
+    /// dropped the pack vouches for it. A pack can never replace a shipped
+    /// coin. The app passes the `coins` folder of its config dir.
     #[arg(long)]
-    coins_file: Option<PathBuf>,
+    coins_dir: Option<PathBuf>,
     /// Per-coin chain-data backend, repeatable: `--coin <coin_id>=<url[,url]>`
     /// (e.g. `--coin btcx=http://user:pass@host:port/wallet/x`). The first URL
     /// is the wallet-qualified Core-RPC primary (funds swaps); the rest may be
@@ -1228,8 +1229,8 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             let configured = blocking(app, |e| Ok(e.configured_coins())).await?;
             let mut coins = Vec::new();
             for def in libswap::registry::all().iter().copied() {
-                // Skip coins not defined on the active network (a file coin may
-                // ship e.g. regtest only).
+                // Skip coins not defined on the active network (a pack may
+                // define e.g. regtest only).
                 let Some(params) = def.params(net) else {
                     continue;
                 };
@@ -1297,6 +1298,9 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                     "symbol": def.symbol,
                     "decimals": def.decimals,
                     "capabilities": def.capabilities,
+                    // false = from a pack the user dropped in, not shipped
+                    // with this build (the UI labels it).
+                    "official": def.official,
                     "configured": is_conf,
                     "status": status,
                     "tip_height": tip,
@@ -2280,21 +2284,27 @@ async fn main() -> Result<()> {
     let _log_guard = init_logging(&data_dir);
     let passphrase = std::env::var("PACT_PASSPHRASE").ok();
 
-    // Load extra coins from coins.toml (if any) BEFORE anything touches the
-    // registry — `--coin` arg parsing validates ids against it. A bad file logs
-    // and falls back to the built-ins rather than refusing to boot.
-    if let Some(path) = &args.coins_file {
-        match libswap::registry::init_from_path(path) {
-            Ok(dropped) => {
-                tracing::info!(coins_file = %path.display(), "loaded coin templates");
-                for id in dropped {
+    // Load the user's coin packs (if any) BEFORE anything touches the
+    // registry — `--coin` arg parsing validates ids against it. Each pack
+    // stands alone: a bad one is logged and skipped, never refusing to boot.
+    if let Some(dir) = &args.coins_dir {
+        match libswap::registry::init_from_dir(dir) {
+            Ok(report) => {
+                for id in &report.loaded {
                     tracing::warn!(
-                        "coins.toml entry {id:?} dropped: collides with a built-in coin id"
+                        coins_dir = %dir.display(),
+                        "loaded UNOFFICIAL coin pack {id:?} (not shipped with this build)"
                     );
+                }
+                for id in &report.shadowed {
+                    tracing::warn!("coin pack {id:?} ignored: a shipped coin has that id");
+                }
+                for (id, why) in &report.rejected {
+                    tracing::error!("coin pack {id:?} rejected: {why}");
                 }
             }
             Err(err) => {
-                tracing::error!("coins.toml load failed ({err:#}); using built-in coins only");
+                tracing::error!("coin packs not loaded ({err:#}); using shipped coins only");
             }
         }
     }
@@ -2753,7 +2763,7 @@ mod tests {
     fn args_with(coins: Vec<&str>) -> Args {
         Args {
             data_dir: Some(PathBuf::from(".")),
-            coins_file: None,
+            coins_dir: None,
             coins: coins.into_iter().map(String::from).collect(),
             coin_config_file: None,
             delete_coin_config_file: false,

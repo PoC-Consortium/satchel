@@ -1,0 +1,3 @@
+# The coin packs shipped with every build, in display order. A folder under
+# coins/ that is not listed here is not shipped.
+shipped = ["btcx", "btc", "ltc"]

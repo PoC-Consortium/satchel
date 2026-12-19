@@ -101,7 +101,7 @@ export const saveCoin = (coinId: string, conn: CoinConnInput, confirmations: num
 export const composeCoinUrl = (coinId: string, conn: CoinConnInput) =>
   invoke("compose_coin_url", { coinId, conn }) as Promise<string>;
 
-/** A coin's icon (from the file next to coins.toml) as a data: URL, or null. */
+/** A coin's icon (from its coin pack) as a data: URL, or null. */
 export const getCoinIcon = (coinId: string) =>
   invoke("get_coin_icon", { coinId }) as Promise<string | null>;
 

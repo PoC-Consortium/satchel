@@ -7,7 +7,7 @@ description = "Pact swap engine library: HTLC construction/verification, key + p
 
 [dependencies]
 pact-proto = { path = "../../pact-proto" }
-# Satchel's coin registry, capability flags, coins.toml loader and the
+# Satchel's coin registry, capability flags, coin-pack reader and the
 # non-BTCX coin definitions.
 pact-coins = { workspace = true }
 # The shared wallet stack (github.com/PoC-Consortium/btcx): wallet key
@@ -29,7 +29,7 @@ thiserror = { workspace = true }
 hex = { workspace = true }
 
 [dev-dependencies]
-# examples/electrum_probe.rs parses satchel/coins.toml's connection table.
+# examples/electrum_probe.rs parses the coin packs' connection tables.
 toml = { workspace = true }
 
 [[example]]

@@ -15,6 +15,7 @@ import { useApp } from "../AppContext";
 import { useT } from "../i18n";
 import { getCoinIcon, listCoinTemplates } from "../api/tauri";
 import CoinGlyph from "../components/CoinGlyph";
+import UnofficialChip from "../components/UnofficialChip";
 import CoinSetup from "./CoinSetup";
 import { C } from "../theme";
 import type { CoinInfo, CoinTemplate, NetConnDefaults } from "../api/types";
@@ -26,7 +27,7 @@ const MIN_COINS = 2;
 
 // First-run coin-setup dialog: shown once (onboarded flag), after the merchant
 // + seed steps. Lists every coin the engine supports (from listcoins) joined
-// with the connection templates (coins.toml); picking one opens the structured
+// with the connection templates (coin packs); picking one opens the structured
 // CoinSetup pre-filled from its template. A template whose coin the engine
 // doesn't know is shown as unsupported. Unlike the old hard coin wall, this
 // never blocks: you can set up two coins now or click "Later" and do it in
@@ -166,6 +167,7 @@ function CoinRow({
           {coin.symbol}
         </Typography>
       </Box>
+      {coin.official === false && <UnofficialChip />}
       <Box sx={{ ml: "auto", display: "flex", alignItems: "center", gap: 1 }}>
         {live ? (
           <Chip

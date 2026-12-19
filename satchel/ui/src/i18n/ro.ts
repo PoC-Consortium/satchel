@@ -457,10 +457,14 @@ export const ro: Bundle = {
     switchHidesBody:
       "Portofelul tău pe seed-ul Pact pe această monedă încă deține {balance} {sym}. Trecerea la o conexiune de nod îl ascunde — monedele rămân în siguranță pe seed-ul tău și reapar în clipa în care revii la Electrum, dar până atunci nu vor apărea și nu vor finanța swap-uri. Ia în calcul să le trimiți mai întâi altundeva.",
     switchHidesConfirm: "Treci oricum",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Nesuportat",
     unsupportedByEngineTip:
-      "Această monedă este definită în coins.toml dar nu este integrată în această versiune a engine-ului, deci nu poate fi tranzacționată.",
+      "Engine-ul nu a încărcat pachetul acestei monede, deci nu poate fi tranzacționată. Reporniți {app} după ce adăugați un pachet de monedă; dacă rămâne nesuportată, pachetul este invalid.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Neoficială",
+    unofficialTip:
+      "Această monedă provine dintr-un pachet de monedă adăugat pe acest computer, nu dintr-unul livrat cu {app}. Tranzacționați-o doar dacă aveți încredere în sursa pachetului.",
   },
   coinWizard: {
     title: "Conectează-ți monedele",

@@ -33,7 +33,7 @@ v1 (HTLC) — yes. v2 (Taproot) — not across rc9/rc10: rc10 changes how the co
 Yes. Both v1 (HTLC) and v2 (Taproot/MuSig2 adaptor) run on mainnet, reviewed. You alone hold your keys — safeguard your recovery phrase.
 
 **Which coins are supported?**
-The first pair is **BTCX ↔ BTC**. Litecoin (LTC) is the first added third coin. More coins can be added via `coins.toml` without recompiling — see [Configuring Coins](Configuring-Coins).
+The first pair is **BTCX ↔ BTC**. Litecoin (LTC) is the first added third coin. More coins can be added as coin packs without recompiling — see [Configuring Coins](Configuring-Coins).
 
 **What are the default ports?**
 `pactd` JSON-RPC listens on **127.0.0.1:9737**; a Corkboard listens on **127.0.0.1:9780** by default. The RPC is loopback-only and refuses non-loopback addresses.
@@ -42,7 +42,7 @@ The first pair is **BTCX ↔ BTC**. Litecoin (LTC) is the first added third coin
 Coordination messages are sealed to the recipient (`PACTSEALED1`; gift-wrapped on Nostr), so boards and relays see only ciphertext. **Offers themselves are public and signed** by design. There is no plaintext downgrade. See [Transports](Transports).
 
 **How do I add a coin?**
-Drop a `[[coin]]` block (and an icon) into `coins.toml` next to the executable — no recompile. Satchel reads it for connection defaults and the engine reads it for chain params. Walkthrough in [Configuring Coins](Configuring-Coins).
+Drop a coin pack (a folder with a `coin.toml` and an icon) into the `coins` folder next to `satchel.json` and restart — no recompile. It loads as an **Unofficial** coin; Satchel reads the pack for connection defaults and the engine reads it for chain facts. Walkthrough in [Configuring Coins](Configuring-Coins).
 
 **Where do my keys live?**
 In the engine (`pactd`), on your machine only — derived from your BIP39 seed. Satchel stores no seed or passphrase. An encrypted seed is unlocked into engine memory per session. See [Security Model](Security-Model).

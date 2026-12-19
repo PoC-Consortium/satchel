@@ -456,10 +456,14 @@ export const fr: Bundle = {
     switchHidesBody:
       "Votre portefeuille de seed Pact sur ce coin contient encore {balance} {sym}. Passer à une connexion à un nœud le masque — les coins restent en sécurité sur votre seed et réapparaissent dès que vous revenez à Electrum, mais d'ici là ils n'apparaîtront pas et ne financeront pas de swaps. Pensez à les envoyer ailleurs d'abord.",
     switchHidesConfirm: "Changer quand même",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Non pris en charge",
     unsupportedByEngineTip:
-      "Ce coin est défini dans coins.toml mais n'est pas intégré dans cette version du moteur, il ne peut donc pas être tradé.",
+      "Le moteur n'a pas chargé le pack de ce coin, il ne peut donc pas être échangé. Redémarrez {app} après avoir ajouté un pack de coin ; s'il reste non pris en charge, le pack est invalide.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Non officiel",
+    unofficialTip:
+      "Ce coin provient d'un pack de coin ajouté sur cet ordinateur, et non d'un pack fourni avec {app}. Ne l'échangez que si vous faites confiance à l'origine du pack.",
   },
   coinWizard: {
     title: "Connectez vos coins",

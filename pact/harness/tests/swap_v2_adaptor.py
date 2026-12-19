@@ -14,7 +14,6 @@ sys.path.insert(0, os.path.normpath(
 
 from framework.daemon import Party  # noqa: E402
 from framework.services import Corkboard  # noqa: E402
-from framework.stack import COINS_TOML  # noqa: E402
 from framework.testbase import PactTestFramework, run_scenarios  # noqa: E402
 from framework.util import drive_until, regtest_timelocks  # noqa: E402
 
@@ -363,9 +362,9 @@ def test_adaptor_redeem_cpfp_ltc(h):
     h.ltc.generate(110, "bob_ltc")  # >100 for coinbase maturity
 
     alice = Party("adcpl-alice", h, h.workdir, "alice_btcx", "alice_btc", auto_init=False,
-                  coins_file=COINS_TOML, extra_coins=[("ltc", h.ltc.rpc_url(wallet="alice_ltc"))]).start()
+                  extra_coins=[("ltc", h.ltc.rpc_url(wallet="alice_ltc"))]).start()
     bob = Party("adcpl-bob", h, h.workdir, "bob_btcx", "bob_btc", auto_init=False,
-                coins_file=COINS_TOML, extra_coins=[("ltc", h.ltc.rpc_url(wallet="bob_ltc"))]).start()
+                extra_coins=[("ltc", h.ltc.rpc_url(wallet="bob_ltc"))]).start()
     try:
         alice.setup_seed()
         bob.setup_seed()

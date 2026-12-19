@@ -7,7 +7,7 @@ This page is a quick reference. For the full flag table, RPC-auth details, and d
 ## Synopsis
 
 ```text
-pactd [--data-dir <DIR>] [--coins-file <coins.toml>] [--coin <id>=<url[,url]> ...]
+pactd [--data-dir <DIR>] [--coins-dir <DIR>] [--coin <id>=<url[,url]> ...]
       [--coin-confs <id>=<N> ...] [--listen <addr:port>] [--network <net>]
       [--board-url <url[,url]>] [--nostr-relay <wss://…[,…]>] [--auto-fund]
       [--tick-secs <s>] [--once] [--auto-init] [--merchants]

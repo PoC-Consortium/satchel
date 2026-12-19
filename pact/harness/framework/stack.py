@@ -12,11 +12,6 @@ import time
 
 from framework import binaries
 
-# The shipped coin-templates file (consensus params for file-added coins like
-# ltc). A Pactd that trades a file coin passes this so its registry knows the
-# coin's genesis + HRP.
-COINS_TOML = os.path.join(binaries.REPO_DIR, "satchel", "coins.toml")
-
 # The on-demand datadir cache (gitignored). Per-scenario isolation would
 # re-mine 110 funding blocks per chain per scenario; instead the funded
 # datadirs are built ONCE here and copied into each scenario's tmpdir

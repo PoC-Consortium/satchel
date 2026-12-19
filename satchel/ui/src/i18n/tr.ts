@@ -457,10 +457,14 @@ export const tr: Bundle = {
     switchHidesBody:
       "Bu coindeki pact seed cüzdanınızda hâlâ {balance} {sym} var. Bir düğüm bağlantısına geçmek onu gizler — coin'ler seed'inizde güvende kalır ve Electrum'a geri döndüğünüz anda yeniden görünür, ama o zamana kadar görünmezler ve takasları fonlayamazlar. Önce onları başka bir yere göndermeyi düşünün.",
     switchHidesConfirm: "Yine de geç",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Desteklenmiyor",
     unsupportedByEngineTip:
-      "Bu coin coins.toml içinde tanımlı ancak motorun bu sürümünde yerleşik değil, bu yüzden işlem yapılamaz.",
+      "Motor bu coinin paketini yüklemedi, bu yüzden işlem yapılamaz. Bir coin paketi ekledikten sonra {app} uygulamasını yeniden başlatın; hâlâ desteklenmiyorsa paket geçersizdir.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Resmi değil",
+    unofficialTip:
+      "Bu coin, {app} ile birlikte gelen bir paketten değil, bu bilgisayara eklenen bir coin paketinden geliyor. Yalnızca paketin kaynağına güveniyorsanız işlem yapın.",
   },
   coinWizard: {
     title: "Coin'lerinizi bağlayın",

@@ -456,10 +456,14 @@ export const gl: Bundle = {
     switchHidesBody:
       "A túa carteira de semente Pact nesta moeda aínda contén {balance} {sym}. Cambiar a unha conexión de nodo agóchaa — as moedas seguen a salvo na túa semente e reaparecen en canto volvas a Electrum, pero ata entón non se mostrarán nin financiarán intercambios. Considera envialas a outro sitio primeiro.",
     switchHidesConfirm: "Cambiar igualmente",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Non admitida",
     unsupportedByEngineTip:
-      "Esta moeda está definida en coins.toml pero non está incorporada nesta versión do motor, polo que non se pode negociar.",
+      "O motor non cargou o paquete desta moeda, polo que non se pode intercambiar. Reinicia {app} despois de engadir un paquete de moeda; se segue sen soporte, o paquete non é válido.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Non oficial",
+    unofficialTip:
+      "Esta moeda provén dun paquete de moeda engadido neste ordenador, non dun incluído con {app}. Opera con ela só se confías na orixe do paquete.",
   },
   coinWizard: {
     title: "Conecta as túas moedas",

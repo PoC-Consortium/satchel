@@ -169,7 +169,7 @@ struct Raw {
     relays: Option<Vec<String>>,
     poll_secs: Option<u64>,
     state_file: Option<String>,
-    coins_file: Option<String>,
+    coins_dir: Option<String>,
     #[serde(default)]
     discord: RawDiscord,
     #[serde(default)]
@@ -241,25 +241,29 @@ fn builtin_coins() -> HashMap<String, CoinInfo> {
     m
 }
 
-/// Merge symbols/decimals from a Satchel `coins.toml` (its `[[coin]]` blocks)
-/// over the builtin table. Only `coin_id`/`symbol`/`decimals` are read.
-fn merge_coins_file(coins: &mut HashMap<String, CoinInfo>, path: &Path) -> Result<()> {
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("read coins_file {}", path.display()))?;
-    let value: toml::Value = toml::from_str(&text).context("parse coins_file")?;
-    let Some(entries) = value.get("coin").and_then(|v| v.as_array()) else {
-        return Ok(());
-    };
-    for entry in entries {
-        let Some(id) = entry.get("coin_id").and_then(|v| v.as_str()) else {
+/// Merge symbols/decimals from a folder of coin packs (the repo's `coins/`:
+/// one `<coin_id>/coin.toml` each) over the builtin table. Only
+/// `coin_id`/`symbol`/`decimals` are read; folders without a pack file are
+/// skipped.
+fn merge_coins_dir(coins: &mut HashMap<String, CoinInfo>, dir: &Path) -> Result<()> {
+    let entries =
+        std::fs::read_dir(dir).with_context(|| format!("read coins_dir {}", dir.display()))?;
+    for entry in entries.flatten() {
+        let pack = entry.path().join("coin.toml");
+        let Ok(text) = std::fs::read_to_string(&pack) else {
             continue;
         };
-        let symbol = entry
+        let value: toml::Value =
+            toml::from_str(&text).with_context(|| format!("parse {}", pack.display()))?;
+        let Some(id) = value.get("coin_id").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let symbol = value
             .get("symbol")
             .and_then(|v| v.as_str())
             .unwrap_or(id)
             .to_string();
-        let decimals = entry
+        let decimals = value
             .get("decimals")
             .and_then(|v| v.as_integer())
             .unwrap_or(8) as u32;
@@ -284,13 +288,13 @@ impl Config {
         };
 
         let mut coins = builtin_coins();
-        if let Some(cf) = &raw.coins_file {
-            let cf_path = if Path::new(cf).is_absolute() {
-                PathBuf::from(cf)
+        if let Some(cd) = &raw.coins_dir {
+            let cd_path = if Path::new(cd).is_absolute() {
+                PathBuf::from(cd)
             } else {
-                path.parent().unwrap_or(Path::new(".")).join(cf)
+                path.parent().unwrap_or(Path::new(".")).join(cd)
             };
-            merge_coins_file(&mut coins, &cf_path)?;
+            merge_coins_dir(&mut coins, &cd_path)?;
         }
 
         let network = raw.network.unwrap_or_else(|| "mainnet".to_string());
@@ -311,7 +315,7 @@ impl Config {
                 if !coins.contains_key(coin) {
                     bail!(
                         "announce pair coin '{coin}' is not a known coin id \
-                         (builtin: btcx, btc, ltc, doge — or add it via coins_file)"
+                         (builtin: btcx, btc, ltc, doge — or add it via coins_dir)"
                     );
                 }
             }
@@ -384,18 +388,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn coins_file_loads_document_and_overrides_builtin_metadata() {
+    fn coins_dir_loads_packs_and_overrides_builtin_metadata() {
         let dir = std::env::temp_dir().join(format!("crier-coins-cfg-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("crier.toml");
-        std::fs::write(
-            dir.join("coins.toml"),
-            "[[coin]]\ncoin_id = \"btc\"\nsymbol = \"CUSTOM\"\ndecimals = 6\n\n[[coin]]\ncoin_id = \"new\"\nsymbol = \"NEW\"\ndecimals = 4\n",
-        )
-        .unwrap();
+        for (id, body) in [
+            (
+                "btc",
+                "coin_id = \"btc\"\nsymbol = \"CUSTOM\"\ndecimals = 6\n",
+            ),
+            ("new", "coin_id = \"new\"\nsymbol = \"NEW\"\ndecimals = 4\n"),
+        ] {
+            std::fs::create_dir_all(dir.join("coins").join(id)).unwrap();
+            std::fs::write(dir.join("coins").join(id).join("coin.toml"), body).unwrap();
+        }
+        // A stray file next to the pack folders is ignored.
+        std::fs::write(dir.join("coins").join("index.toml"), "shipped = []\n").unwrap();
         std::fs::write(
             &path,
-            "coins_file = \"coins.toml\"\n[announce]\npairs = [\"new/btc\"]\n",
+            "coins_dir = \"coins\"\n[announce]\npairs = [\"new/btc\"]\n",
         )
         .unwrap();
         let cfg = Config::load(&path).unwrap();
@@ -403,9 +414,7 @@ mod tests {
         assert_eq!(cfg.coin("btc").decimals, 6);
         assert_eq!(cfg.coin("new").symbol, "NEW");
         assert_eq!(cfg.coin("new").decimals, 4);
-        std::fs::remove_file(dir.join("coins.toml")).unwrap();
-        std::fs::remove_file(path).unwrap();
-        std::fs::remove_dir(dir).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

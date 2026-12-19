@@ -8,52 +8,63 @@ chapter covers the built-in coins, adding coins as data, attaching backends with
 
 ## Built-in coins
 
-Two coins ship in the engine code itself, fully trusted: `btcx` (Bitcoin-PoCX)
-and `btc` (Bitcoin). These are the engine's *registry* coins — their consensus
-parameters are compiled in and cannot be redirected by a stray file.
+Three coins ship inside the engine, fully trusted: `btcx` (Bitcoin-PoCX),
+`btc` (Bitcoin) and `ltc` (Litecoin). Their parameters are compiled in and
+cannot be redirected by a stray file.
 
-## Adding coins with `coins.toml`
+## Coin packs
 
-Any Bitcoin-Core-compatible chain can be added **as data**, with no recompile,
-through a `coins.toml` passed with `--coins-file`. The file is loaded at startup
-and merged with the built-ins; a file coin whose id collides with a built-in is
-dropped (so a stray file can never redirect `btc` or `btcx`), and a malformed
-file logs an error and falls back to the built-ins rather than refusing to boot.
+Every coin is described by a **coin pack**: a folder `coins/<coin_id>/`
+holding a `coin.toml` and an icon. The packs listed in `coins/index.toml` ship
+with the build — they are embedded in `pactd` (and in Satchel), so every
+client of a release holds identical definitions. Today that is `btcx`, `btc`
+and `ltc` (Litecoin).
 
-Only the **consensus** fields the engine needs are read — enough to verify
-genesis, build and parse addresses, and derive keys. A minimal entry looks like:
+Any other Bitcoin-Core-compatible chain can be added **as data**, with no
+recompile: put a pack folder into a directory and pass it with `--coins-dir`
+(Satchel passes the `coins` folder next to its `satchel.json`). Such a coin is
+loaded as **unofficial** — `listcoins` reports `official: false` and Satchel
+labels it — because only the person who dropped the pack vouches for it. Each
+pack stands alone: a malformed one is logged and skipped, and a pack whose id
+collides with a shipped coin is ignored (so a stray folder can never redirect
+`btc` or `btcx`). The daemon never refuses to boot over a pack.
+
+Only the **chain facts** are read by the engine — enough to verify genesis,
+build and parse addresses, and derive keys. A minimal pack looks like:
 
 ```toml
-schema_version = 1
-
-[[coin]]
-coin_id        = "ltc"
+pack_version   = 1
+coin_id        = "ltc"        # must equal the folder name
 display_name   = "Litecoin"
 symbol         = "LTC"
 decimals       = 8
 bip32_coin_type = 2
 target_spacing_secs = 150
 
-[coin.capabilities]
+[capabilities]
 cltv      = true
 segwit_v0 = true
 taproot   = true
 
-[coin.mainnet.consensus]
+[mainnet.consensus]
 genesis_hash = "12a765e31ffd4059bada1e25190f6e98c99d9714d334efa41a195a7e7e04bfe2"
 bech32_hrp   = "ltc"
 
-[coin.regtest.consensus]
+[regtest.consensus]
 genesis_hash = "530827f38f93b43ed12af0b3ad25a288dc02ed74d6d7857862df51fc56c416f9"
 bech32_hrp   = "rltc"
 ```
 
-> **Note** — The consensus values in `coins.toml` are trusted by whoever edits
-> the file, but they are not taken on faith at runtime: before any funds move,
-> the engine validates each coin's `genesis_hash` against the live node
+> **Note** — The values in a pack are trusted by whoever ships or drops it,
+> but the chain identity is not taken on faith at runtime: before any funds
+> move, the engine validates each coin's `genesis_hash` against the live node
 > (`getblockhash 0`). A wrong genesis hash fails the chain check, not a swap.
-> A `coins.toml` entry may also carry a `connection` sub-table with RPC defaults;
-> that is Satchel's concern and is ignored by the engine.
+> The `capabilities` are different: they are claims about the chain's
+> consensus rules that the engine cannot verify, which is why a pack that did
+> not ship with the build is labelled unofficial.
+> A per-network table may also carry a `connection` sub-table with RPC and
+> Electrum defaults; that is the app's concern and is ignored by the engine.
+> The full field list is in `coins/README.md`.
 
 ### Nodeless (Electrum-only) coins
 
@@ -89,7 +100,7 @@ two-phase build, CPFP, RBF bump — are served by that wallet, and the
   the seed alone finds every coin, with no deep-rescan affordance needed.
 - A locked or absent seed degrades to **chain-reads-only** and surfaces as
   `wallet_locked` — exactly like an encrypted, locked Core wallet.
-- Default server lists ship per coin in `coins.toml`
+- Default server lists ship per coin in its coin pack
   (`connection.electrum = [...]`) and pre-fill Satchel's setup form.
 - An Electrum-FIRST list must be Electrum-only; with a Core-RPC primary,
   Electrum URLs remain plain chain-data views as before.
@@ -197,7 +208,7 @@ A coin in the registry is *configured* by attaching a chain backend with
 - A list with **no** `http://` URL at all runs the coin **nodeless** — see
   "Nodeless (Electrum-only) coins" above.
 
-The coin id must already be in the registry (built-in or `coins.toml`-added);
+The coin id must already be in the registry (shipped, or added as a coin pack);
 the flag is repeatable, once per coin, and the last `--coin` for a given id
 wins. This is the single, uniform way every coin is wired — there is no
 per-coin special-casing.

@@ -48,7 +48,8 @@ pub mod wallet_bdk;
 // under their old module paths so `crate::params::…` / `crate::server_health::…`
 // callers are unchanged.
 pub use chain_electrum::server_health;
-pub use pact_coins::coins_file;
+pub use pact_coins::coin_packs;
+pub use pact_coins::pack;
 pub use pact_coins::params;
 
 pub use fee_policy::FeeBumpPolicy;

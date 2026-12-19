@@ -457,10 +457,14 @@ export const fi: Bundle = {
     switchHidesBody:
       "Pact-seed-lompakossasi on tällä kolikolla yhä {balance} {sym}. Solmuyhteyteen vaihtaminen piilottaa sen — kolikot pysyvät turvassa seedilläsi ja ilmestyvät takaisin heti, kun vaihdat takaisin Electrumiin, mutta siihen asti ne eivät näy eivätkä rahoita swapeja. Harkitse niiden lähettämistä ensin muualle.",
     switchHidesConfirm: "Vaihda silti",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Ei tuettu",
     unsupportedByEngineTip:
-      "Tämä kolikko on määritelty coins.toml-tiedostossa, mutta sitä ei ole sisäänrakennettu tähän moottorin versioon, joten sillä ei voi käydä kauppaa.",
+      "Moottori ei ladannut tämän kolikon pakettia, joten sillä ei voi käydä kauppaa. Käynnistä {app} uudelleen kolikkopaketin lisäämisen jälkeen; jos kolikko pysyy tukemattomana, paketti on virheellinen.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Epävirallinen",
+    unofficialTip:
+      "Tämä kolikko on peräisin tälle tietokoneelle lisätystä kolikkopaketista, ei {app}-sovelluksen mukana toimitetusta. Käy sillä kauppaa vain, jos luotat paketin alkuperään.",
   },
   coinWizard: {
     title: "Yhdistä kolikkosi",

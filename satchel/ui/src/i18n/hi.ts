@@ -457,10 +457,14 @@ export const hi: Bundle = {
     switchHidesBody:
       "इस coin पर आपके pact-seed wallet में अभी भी {balance} {sym} है। Node कनेक्शन पर स्विच करने से यह छिप जाता है — coins आपकी seed पर सुरक्षित रहते हैं और जैसे ही आप Electrum पर वापस स्विच करते हैं, फिर दिखने लगते हैं, लेकिन तब तक वे न दिखेंगे और न स्वैप फंड कर पाएंगे। पहले उन्हें कहीं और भेजने पर विचार करें।",
     switchHidesConfirm: "फिर भी स्विच करें",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "असमर्थित",
     unsupportedByEngineTip:
-      "यह coin coins.toml में परिभाषित है पर engine के इस संस्करण में निर्मित नहीं है, इसलिए इसका व्यापार नहीं किया जा सकता।",
+      "engine ने इस coin का pack लोड नहीं किया, इसलिए इसे ट्रेड नहीं किया जा सकता। coin pack जोड़ने के बाद {app} को फिर से शुरू करें; अगर यह फिर भी असमर्थित रहे, तो pack अमान्य है।",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "अनौपचारिक",
+    unofficialTip:
+      "यह coin इस कंप्यूटर पर जोड़े गए coin pack से आया है, {app} के साथ आए pack से नहीं। इसे तभी ट्रेड करें जब आपको pack के स्रोत पर भरोसा हो।",
   },
   coinWizard: {
     title: "अपने coins कनेक्ट करें",

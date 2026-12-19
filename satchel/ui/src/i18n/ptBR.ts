@@ -457,10 +457,14 @@ export const ptBR: Bundle = {
     switchHidesBody:
       "Sua carteira da seed do Pact nesta moeda ainda guarda {balance} {sym}. Mudar para uma conexão de node a oculta — as moedas continuam seguras na sua seed e reaparecem no momento em que você voltar para o Electrum, mas até lá elas não vão aparecer nem financiar swaps. Considere enviá-las para outro lugar antes.",
     switchHidesConfirm: "Mudar mesmo assim",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Não suportada",
     unsupportedByEngineTip:
-      "Esta moeda está definida em coins.toml, mas não foi compilada nesta versão da engine, então não pode ser negociada.",
+      "A engine não carregou o pacote desta moeda, então ela não pode ser negociada. Reinicie {app} depois de adicionar um pacote de moeda; se continuar sem suporte, o pacote é inválido.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Não oficial",
+    unofficialTip:
+      "Esta moeda vem de um pacote de moeda adicionado neste computador, não de um fornecido com {app}. Negocie-a apenas se você confia na origem do pacote.",
   },
   coinWizard: {
     title: "Conecte suas moedas",

@@ -457,10 +457,14 @@ export const cs: Bundle = {
     switchHidesBody:
       "Vaše peněženka pact seedu na této minci stále drží {balance} {sym}. Přepnutím na připojení k uzlu ji skryjete — mince zůstávají v bezpečí na vašem seedu a znovu se objeví, jakmile se přepnete zpět na Electrum, ale do té doby se nezobrazí ani nebudou financovat swapy. Zvažte, zda je nejdřív někam neposlat.",
     switchHidesConfirm: "Přesto přepnout",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Nepodporováno",
     unsupportedByEngineTip:
-      "Tato mince je definována v coins.toml, ale není zabudována v této verzi enginu, takže ji nelze obchodovat.",
+      "Engine balíček této mince nenačetl, takže s ní nelze obchodovat. Po přidání balíčku mince restartujte {app}; pokud zůstane nepodporovaná, balíček je neplatný.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Neoficiální",
+    unofficialTip:
+      "Tato mince pochází z balíčku mince přidaného na tomto počítači, ne z balíčku dodaného s {app}. Obchodujte s ní jen tehdy, když důvěřujete původu balíčku.",
   },
   coinWizard: {
     title: "Připojte své mince",

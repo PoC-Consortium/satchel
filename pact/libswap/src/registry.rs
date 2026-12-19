@@ -1,7 +1,7 @@
 //! The trusted chain registry + the swap-pair resolver.
 //!
 //! The registry itself — [`ChainDef`], [`Capabilities`], the built-ins and
-//! the `coins.toml` merge — lives in Satchel's `pact-coins` crate and
+//! the coin-pack merge — lives in Satchel's `pact-coins` crate and
 //! is re-exported here unchanged. What stays local is the **pair
 //! resolver**: it derives which swap *protocols* two configured coins can
 //! run from the *intersection* of their capabilities — there is no curated
@@ -15,10 +15,10 @@ use serde::Serialize;
 use crate::params::Network;
 
 // The chain registry proper (pact-coins): ChainDef/Capabilities, the
-// BTCX/BTC built-ins, coins.toml loading, and the id/network lookups.
+// shipped coins, user coin-pack loading, and the id/network lookups.
 pub use pact_coins::registry::{
-    all, bip32_coin_type, build_defs_from_str, get, init_from_path, init_from_str, lookup,
-    Capabilities, ChainDef, BTC, BTCX,
+    all, bip32_coin_type, build_user_def, get, init_from_dir, lookup, Capabilities, ChainDef,
+    UserPackReport, BTC, BTCX,
 };
 
 /// A swap protocol the engine can run for a pair of chains.
@@ -242,9 +242,12 @@ mod tests {
 
     #[test]
     fn derive_pairs_reflects_configuration() {
-        // Nothing configured: the one shipped pair exists but is not tradable.
+        // Nothing configured: every unordered pair of shipped coins exists
+        // (btcx, btc, ltc → 3 pairs) but none is tradable. The flagship pair
+        // leads.
         let none = derive_pairs(&[]);
-        assert_eq!(none.len(), 1, "exactly one unordered pair (btcx, btc)");
+        assert_eq!(none.len(), 3, "one unordered pair per two shipped coins");
+        assert!(none.iter().all(|p| !p.both_configured && !p.available));
         let p = &none[0];
         assert_eq!((p.coin_a.as_str(), p.coin_b.as_str()), ("btcx", "btc"));
         assert_eq!(p.protocols, vec![Protocol::Htlc, Protocol::Adaptor]);
@@ -259,6 +262,8 @@ mod tests {
         let both = derive_pairs(&["btcx", "btc"]);
         assert!(both[0].both_configured && both[0].available);
         assert_eq!(both[0].selectable, Some(Protocol::Htlc));
+        // …and only that pair: the ltc pairs stay unavailable.
+        assert_eq!(both.iter().filter(|p| p.available).count(), 1);
 
         // Configuration order / unknown extras don't change the derivation.
         let messy = derive_pairs(&["btc", "doge", "btcx"]);

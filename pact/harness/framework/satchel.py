@@ -129,15 +129,6 @@ def wipe_pactd_state(net_dir):
     os.makedirs(net_dir, exist_ok=True)
 
 
-def copy_coin_templates(net_dir):
-    """coins.toml (consensus params for file-added coins like ltc) + the LTC
-    icon next to satchel.json, so Satchel AND its managed pactd resolve the
-    `ltc` template. Harmless when ltc is unused."""
-    src = os.path.join(binaries.REPO_DIR, "satchel")
-    shutil.copy2(os.path.join(src, "coins.toml"), os.path.join(net_dir, "coins.toml"))
-    shutil.copy2(os.path.join(src, "ltc.svg"), os.path.join(net_dir, "ltc.svg"))
-
-
 # ---------------------------------------------------------------------------
 # Builds + sidecars
 

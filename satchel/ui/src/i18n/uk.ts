@@ -457,10 +457,14 @@ export const uk: Bundle = {
     switchHidesBody:
       "Ваш гаманець на Pact seed для цієї монети досі тримає {balance} {sym}. Перемикання на підключення до вузла приховує його — монети залишаються в безпеці на вашому seed і з'являться знову, щойно ви повернетеся на Electrum, але доти вони не відображатимуться й не фінансуватимуть свопи. Можливо, варто спершу надіслати їх кудись.",
     switchHidesConfirm: "Все одно перемкнути",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Не підтримується",
     unsupportedByEngineTip:
-      "Ця монета визначена в coins.toml, але не вбудована в цю версію рушія, тож нею не можна торгувати.",
+      "Рушій не завантажив пакет цієї монети, тому нею не можна торгувати. Перезапустіть {app} після додавання пакета монети; якщо вона залишається непідтримуваною, пакет недійсний.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Неофіційна",
+    unofficialTip:
+      "Ця монета походить із пакета монети, доданого на цьому комп'ютері, а не з того, що постачається з {app}. Торгуйте нею, лише якщо довіряєте джерелу пакета.",
   },
   coinWizard: {
     title: "Підключіть свої монети",

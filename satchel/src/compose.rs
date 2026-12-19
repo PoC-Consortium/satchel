@@ -14,7 +14,7 @@
 
 use anyhow::{bail, Context, Result};
 
-use crate::{coins_file, CoinConn};
+use crate::{packs, CoinConn};
 
 /// Build the comma-separated backend URL list from a coin's structured fields.
 /// Errors with a clear message when cookie/creds are missing — the setup form
@@ -67,7 +67,7 @@ pub fn compose_chain_data(conn: &CoinConn, network: &str) -> Result<String> {
                         .as_deref()
                         .map(str::trim)
                         .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| coins_file::default_cookie_subpath(network));
+                        .unwrap_or_else(|| packs::default_cookie_subpath(network));
                     let path = std::path::Path::new(datadir).join(sub);
                     format!(
                         "__cookiefile__:{}",

@@ -9,19 +9,24 @@
 //! crate; everything else here — the other coins, the capability flags, the
 //! registry itself — is Satchel's.
 //!
-//! Two coins (BTCX, BTC) ship in-code and trusted as the always-present
-//! built-ins. A `coins.toml` next to the executables can add **more** coins
-//! purely as data (see [`coins_file`](crate::coins_file)): the daemon calls
-//! [`init_from_path`] at startup, which leaks the parsed defs into `'static`
-//! and merges them with the built-ins. A file coin whose id collides with a
-//! built-in is rejected, so the file can never redirect `btc`/`btcx`.
+//! The registry holds the **shipped** coins — the coin packs embedded in
+//! every build (`coins/index.toml`, via the `coin-packs` crate) — plus any
+//! **unofficial** coins a user dropped as pack folders (see
+//! [`pack`](crate::pack)): the daemon calls [`init_from_dir`] at startup,
+//! which leaks the parsed defs into `'static` and appends them. A user pack
+//! whose id collides with a shipped coin is rejected, so a dropped folder can
+//! never redirect `btc`/`btcx`/….
+//!
+//! Two shipped coins, BTCX and BTC, are also defined in code ([`BTCX`],
+//! [`BTC`]) because the engine and its tests name them; the tests below hold
+//! their packs to the same values.
 
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::OnceLock;
 
-use crate::coins_file::{self, BuiltCoin, BuiltParams};
+use crate::pack::{self, BuiltCoin, BuiltParams};
 use crate::params::{
     ChainParams, Network, BTCX_MAINNET, BTCX_REGTEST, BTCX_TESTNET, BTC_MAINNET, BTC_REGTEST,
     BTC_TESTNET, COIN_BTC, COIN_BTCX,
@@ -54,6 +59,9 @@ pub struct ChainDef {
     /// Coin-level target block spacing (mirrors each network's `ChainParams`).
     pub target_spacing_secs: u32,
     pub capabilities: Capabilities,
+    /// `true` for a coin shipped with the build; `false` for one loaded from
+    /// a pack the user dropped in (the user vouches for its definition).
+    pub official: bool,
     // Per-network params. `None` means the coin is not defined on that network
     // (a file coin may ship e.g. regtest only). Built-ins define all three.
     mainnet: Option<&'static ChainParams>,
@@ -86,6 +94,7 @@ pub const BTCX: ChainDef = ChainDef {
         segwit_v0: true,
         taproot: true,
     },
+    official: true,
     mainnet: Some(&BTCX_MAINNET),
     testnet: Some(&BTCX_TESTNET),
     regtest: Some(&BTCX_REGTEST),
@@ -103,28 +112,48 @@ pub const BTC: ChainDef = ChainDef {
         segwit_v0: true,
         taproot: true,
     },
+    official: true,
     mainnet: Some(&BTC_MAINNET),
     testnet: Some(&BTC_TESTNET),
     regtest: Some(&BTC_REGTEST),
 };
 
-/// The always-present, trusted built-in coins. Order is display order.
-fn builtins() -> Vec<&'static ChainDef> {
-    vec![&BTCX, &BTC]
+/// The shipped coins, in `coins/index.toml` order. BTCX and BTC resolve to
+/// the in-code definitions; every other shipped pack is parsed once.
+fn shipped() -> Vec<&'static ChainDef> {
+    static SHIPPED: OnceLock<Vec<&'static ChainDef>> = OnceLock::new();
+    SHIPPED
+        .get_or_init(|| {
+            coin_packs::SHIPPED
+                .iter()
+                .map(|p| match p.id {
+                    "btcx" => &BTCX,
+                    "btc" => &BTC,
+                    _ => {
+                        // A shipped pack is part of the build; one that does
+                        // not parse is a build defect (covered by tests).
+                        let coin = pack::parse_pack(p.toml)
+                            .unwrap_or_else(|e| panic!("shipped coin pack {:?}: {e:#}", p.id));
+                        leak_def(coin, true)
+                    }
+                })
+                .collect()
+        })
+        .clone()
 }
 
-/// The active registry: built-ins plus any coins loaded from `coins.toml`.
-/// Lazily initialized to the built-ins if [`init_from_path`]/[`init_from_str`]
-/// was never called (CLIs, harnesses, and library tests run this way).
+/// The active registry: shipped coins plus any unofficial coins loaded by
+/// [`init_from_dir`]. Lazily initialized to the shipped coins if that was
+/// never called (CLIs, harnesses, and library tests run this way).
 static REGISTRY: OnceLock<Vec<&'static ChainDef>> = OnceLock::new();
 
-/// All registered coins (built-ins + file coins), in display order.
+/// All registered coins (shipped + unofficial), in display order.
 pub fn all() -> &'static [&'static ChainDef] {
-    REGISTRY.get_or_init(builtins).as_slice()
+    REGISTRY.get_or_init(shipped).as_slice()
 }
 
 /// Leak an owned [`BuiltParams`] into a `'static` [`ChainParams`]. Called once
-/// per file coin/network at startup; the leak is intentional (registry lives
+/// per pack coin/network at startup; the leak is intentional (registry lives
 /// for the whole process).
 fn leak_params(p: BuiltParams, bip32_coin_type: u32) -> &'static ChainParams {
     Box::leak(Box::new(ChainParams {
@@ -145,8 +174,8 @@ fn leak_params(p: BuiltParams, bip32_coin_type: u32) -> &'static ChainParams {
 }
 
 /// Leak an owned [`BuiltCoin`] into a `'static` [`ChainDef`].
-fn leak_def(c: BuiltCoin) -> &'static ChainDef {
-    // A file coin's wallet derives at its one declared coin type on every
+fn leak_def(c: BuiltCoin, official: bool) -> &'static ChainDef {
+    // A pack coin's wallet derives at its one declared coin type on every
     // network it defines.
     let leak_params = |p| leak_params(p, c.bip32_coin_type);
     Box::leak(Box::new(ChainDef {
@@ -157,26 +186,35 @@ fn leak_def(c: BuiltCoin) -> &'static ChainDef {
         bip32_coin_type: c.bip32_coin_type,
         target_spacing_secs: c.target_spacing_secs,
         capabilities: c.capabilities,
+        official,
         mainnet: c.mainnet.map(leak_params),
         testnet: c.testnet.map(leak_params),
         regtest: c.regtest.map(leak_params),
     }))
 }
 
-/// Parse + validate + leak a `coins.toml` document into `'static` defs (no
-/// global state touched — used directly by tests).
-pub fn build_defs_from_str(toml_str: &str) -> Result<Vec<&'static ChainDef>> {
-    Ok(coins_file::parse_and_validate(toml_str)?
-        .into_iter()
-        .map(leak_def)
-        .collect())
+/// Parse + validate + leak one user pack into a `'static` **unofficial** def
+/// (no global state touched — used directly by tests).
+pub fn build_user_def(toml_str: &str) -> Result<&'static ChainDef> {
+    Ok(leak_def(pack::parse_pack(toml_str)?, false))
 }
 
-/// Built-ins + `extra`, where a built-in id always wins (file coins that
-/// collide with `btc`/`btcx` are dropped and reported). Order: built-ins first,
-/// then added coins in file order.
+/// What [`init_from_dir`] did with the user's pack folders.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct UserPackReport {
+    /// Coin ids now registered as unofficial.
+    pub loaded: Vec<String>,
+    /// Folders ignored because a shipped coin already has that id.
+    pub shadowed: Vec<String>,
+    /// Folders whose pack was refused, with the reason.
+    pub rejected: Vec<(String, String)>,
+}
+
+/// Shipped coins + `extra`, where a shipped id always wins (colliding user
+/// coins are dropped and reported). Order: shipped first, then the added
+/// coins in the given order.
 fn merge(extra: Vec<&'static ChainDef>) -> (Vec<&'static ChainDef>, Vec<String>) {
-    let mut coins = builtins();
+    let mut coins = shipped();
     let mut dropped = Vec::new();
     for e in extra {
         if coins.iter().any(|c| c.id == e.id) {
@@ -188,23 +226,43 @@ fn merge(extra: Vec<&'static ChainDef>) -> (Vec<&'static ChainDef>, Vec<String>)
     (coins, dropped)
 }
 
-/// Initialize the registry from a `coins.toml` string. Built-ins stay
-/// authoritative. Returns the ids of file coins dropped for colliding with a
-/// built-in (so the caller can warn). Errors if the registry was already
+/// Initialize the registry with the user's pack folders under `dir`
+/// (`<dir>/<coin_id>/coin.toml`); a missing directory adds nothing. Each pack
+/// stands alone: a bad one is reported in `rejected` and the rest still load.
+/// Shipped coins stay authoritative. Errors only if the registry was already
 /// initialized (call once, at startup, before any [`get`]/[`all`]).
-pub fn init_from_str(toml_str: &str) -> Result<Vec<String>> {
-    let (coins, dropped) = merge(build_defs_from_str(toml_str)?);
+pub fn init_from_dir(dir: &Path) -> Result<UserPackReport> {
+    let found = coin_packs::load_user_packs(dir);
+    let mut report = UserPackReport {
+        shadowed: found.shadowed,
+        ..Default::default()
+    };
+    let mut defs = Vec::new();
+    for p in found.packs {
+        let parsed = pack::parse_pack(&p.toml).and_then(|coin| {
+            anyhow::ensure!(
+                coin.id == p.id,
+                "coin_id {:?} must equal the folder name",
+                coin.id
+            );
+            Ok(coin)
+        });
+        match parsed {
+            Ok(coin) => defs.push(leak_def(coin, false)),
+            Err(e) => report.rejected.push((p.id, format!("{e:#}"))),
+        }
+    }
+    let (coins, dropped) = merge(defs);
+    report.shadowed.extend(dropped);
+    report.loaded = coins
+        .iter()
+        .filter(|c| !c.official)
+        .map(|c| c.id.to_string())
+        .collect();
     REGISTRY
         .set(coins)
         .map_err(|_| anyhow!("chain registry already initialized"))?;
-    Ok(dropped)
-}
-
-/// Initialize the registry from a `coins.toml` file path. See [`init_from_str`].
-pub fn init_from_path(path: &Path) -> Result<Vec<String>> {
-    let s = std::fs::read_to_string(path)
-        .with_context(|| format!("reading coins file {}", path.display()))?;
-    init_from_str(&s)
+    Ok(report)
 }
 
 /// The [`ChainDef`] for a coin id, if registered.
@@ -272,13 +330,18 @@ mod tests {
         assert_eq!(bip32_coin_type("btc").unwrap(), COIN_BTC);
         assert!(bip32_coin_type("doge").is_err());
 
-        // With no coins.toml loaded, the registry is exactly the two built-ins.
+        // With no user packs loaded, the registry is exactly the shipped
+        // coins, in index order, all official.
         let ids: Vec<_> = all().iter().map(|c| c.id).collect();
-        assert_eq!(ids, vec!["btcx", "btc"]);
+        let shipped_ids: Vec<_> = coin_packs::SHIPPED.iter().map(|p| p.id).collect();
+        assert_eq!(ids, shipped_ids);
+        assert_eq!(&ids[..3], ["btcx", "btc", "ltc"]);
+        assert!(all().iter().all(|c| c.official));
+        assert!(get("ltc").unwrap().params(Network::Mainnet).is_some());
     }
 
     const DOGE_TOML: &str = r#"
-[[coin]]
+pack_version = 1
 coin_id = "doge"
 display_name = "Dogecoin"
 symbol = "DOGE"
@@ -286,21 +349,23 @@ decimals = 8
 bip32_coin_type = 3
 target_spacing_secs = 60
 capabilities = { cltv = true, segwit_v0 = true, taproot = false }
-  [coin.regtest]
-  consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "dcrt", genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206" }
+[regtest]
+consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "dcrt", genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206" }
 "#;
 
     // Exercises the parse → leak → merge path without touching the process-wide
     // OnceLock (so it can't contaminate other tests that read `all()`).
     #[test]
-    fn file_coin_merges_and_resolves() {
-        let defs = build_defs_from_str(DOGE_TOML).unwrap();
-        let (merged, dropped) = merge(defs);
+    fn user_pack_merges_as_unofficial_and_resolves() {
+        let def = build_user_def(DOGE_TOML).unwrap();
+        let (merged, dropped) = merge(vec![def]);
         assert!(dropped.is_empty());
         let ids: Vec<_> = merged.iter().map(|c| c.id).collect();
-        assert_eq!(ids, vec!["btcx", "btc", "doge"]);
+        assert_eq!(ids.last(), Some(&"doge"));
+        assert_eq!(ids.len(), coin_packs::SHIPPED.len() + 1);
 
         let doge = merged.iter().copied().find(|c| c.id == "doge").unwrap();
+        assert!(!doge.official);
         assert_eq!(doge.bip32_coin_type, 3);
         assert!(!doge.capabilities.taproot);
         // regtest-only: mainnet/testnet absent, regtest resolves.
@@ -311,24 +376,86 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = false }
         assert_eq!(rt.bip32_coin_type, 3);
     }
 
-    // A file coin that reuses a built-in id is dropped — the file can never
-    // redirect btc/btcx to different consensus params.
+    // A user pack that reuses a shipped id is dropped — a dropped folder can
+    // never redirect a shipped coin to different consensus params.
     #[test]
-    fn builtin_id_collision_is_dropped() {
-        let evil = DOGE_TOML
-            .replace("coin_id = \"doge\"", "coin_id = \"btc\"")
-            .replace("bech32_hrp = \"dcrt\"", "bech32_hrp = \"evil\"");
-        let defs = build_defs_from_str(&evil).unwrap();
-        let (merged, dropped) = merge(defs);
-        assert_eq!(dropped, vec!["btc".to_string()]);
-        // The surviving `btc` is still the trusted built-in.
-        let btc = merged.iter().copied().find(|c| c.id == "btc").unwrap();
-        assert_eq!(btc.params(Network::Mainnet).unwrap().bech32_hrp, "bc");
+    fn shipped_id_collision_is_dropped() {
+        for id in ["btc", "ltc"] {
+            let evil = DOGE_TOML
+                .replace("coin_id = \"doge\"", &format!("coin_id = \"{id}\""))
+                .replace("bech32_hrp = \"dcrt\"", "bech32_hrp = \"evil\"");
+            let (merged, dropped) = merge(vec![build_user_def(&evil).unwrap()]);
+            assert_eq!(dropped, vec![id.to_string()]);
+            // The surviving coin is still the shipped one.
+            let coin = merged.iter().copied().find(|c| c.id == id).unwrap();
+            assert!(coin.official);
+            assert_ne!(coin.params(Network::Regtest).unwrap().bech32_hrp, "evil");
+        }
+    }
+
+    /// The BTCX and BTC packs must state exactly what the code defines: the
+    /// engine uses the in-code values, the app and the docs read the packs.
+    #[test]
+    fn btcx_and_btc_packs_match_the_in_code_definitions() {
+        for def in [&BTCX, &BTC] {
+            let pack = coin_packs::shipped(def.id).expect("shipped");
+            let built = pack::parse_pack(pack.toml).unwrap();
+            assert_eq!(built.display_name, def.display_name);
+            assert_eq!(built.symbol, def.symbol);
+            assert_eq!(built.decimals, def.decimals);
+            assert_eq!(built.bip32_coin_type, def.bip32_coin_type);
+            assert_eq!(built.target_spacing_secs, def.target_spacing_secs);
+            assert_eq!(built.capabilities, def.capabilities);
+            for (network, from_pack) in [
+                (Network::Mainnet, &built.mainnet),
+                (Network::Testnet, &built.testnet),
+                (Network::Regtest, &built.regtest),
+            ] {
+                let p = from_pack.as_ref().expect("all three networks");
+                let c = def.params(network).unwrap();
+                assert_eq!(p.header_format, c.header_format, "{} {network:?}", def.id);
+                assert_eq!(p.magic, c.magic, "{} {network:?}", def.id);
+                assert_eq!(p.default_p2p_port, c.default_p2p_port);
+                assert_eq!(p.p2pkh_prefix, c.p2pkh_prefix, "{} {network:?}", def.id);
+                assert_eq!(p.p2sh_prefix, c.p2sh_prefix, "{} {network:?}", def.id);
+                assert_eq!(p.wif_prefix, c.wif_prefix, "{} {network:?}", def.id);
+                assert_eq!(p.bech32_hrp, c.bech32_hrp);
+                assert_eq!(p.genesis_hash, c.genesis_hash);
+                assert_eq!(p.target_spacing_secs, c.target_spacing_secs);
+                assert_eq!(p.min_feerate_sat_kvb, c.min_feerate_sat_kvb);
+            }
+        }
+    }
+
+    #[test]
+    fn user_pack_folders_load_individually() {
+        let dir = std::env::temp_dir().join(format!("pact-coins-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let put = |folder: &str, body: &str| {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+            std::fs::write(dir.join(folder).join(coin_packs::PACK_FILE), body).unwrap();
+        };
+        put("doge", DOGE_TOML);
+        put("broken", "this is not toml = [");
+        put("mismatch", DOGE_TOML); // coin_id "doge" in a folder named "mismatch"
+        put("btc", &DOGE_TOML.replace("\"doge\"", "\"btc\""));
+
+        // Same steps as `init_from_dir`, minus the process-wide OnceLock.
+        let found = coin_packs::load_user_packs(&dir);
+        assert_eq!(found.shadowed, ["btc"]);
+        let ok: Vec<_> = found
+            .packs
+            .iter()
+            .filter(|p| pack::parse_pack(&p.toml).is_ok_and(|c| c.id == p.id))
+            .map(|p| p.id.as_str())
+            .collect();
+        assert_eq!(ok, ["doge"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn capability_flags() {
-        // Both shipped coins are full UTXO chains with Taproot.
+        // Both in-code coins are full UTXO chains with Taproot.
         for coin in [&BTCX, &BTC] {
             let c = coin.capabilities;
             assert!(c.cltv && c.segwit_v0 && c.taproot, "{} caps", coin.id);

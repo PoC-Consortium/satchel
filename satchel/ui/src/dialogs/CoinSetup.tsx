@@ -45,7 +45,7 @@ export default function CoinSetup({
 }: {
   coin: CoinInfo;
   saved: CoinConn | undefined;
-  /** Connection defaults from the coin's coins.toml template (current network). */
+  /** Connection defaults from the coin's pack (current network). */
   template?: NetConnDefaults;
   onClose: () => void;
   onSaved: () => void | Promise<void>;

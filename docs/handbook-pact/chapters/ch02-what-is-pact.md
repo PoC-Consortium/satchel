@@ -37,7 +37,7 @@ on-chain wallet — lives in the shared **`btcx`** workspace
 (`chain-params`, `chain-keys`, `seedstore`, `chain-electrum`, `chain-wallet`).
 Those crates define no coin. The BTCX values come from the same workspace's
 `params-btcx` crate; every other coin's definition, the coin registry, the
-capability flags and the `coins.toml` loader are Satchel's own, in the
+capability flags and the coin-pack reader are Satchel's own, in the
 `pact-coins` crate (`pact/coins`). All swap intelligence stays in `libswap`.
 
 ## The bitcoind analogy

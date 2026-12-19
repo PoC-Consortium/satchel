@@ -39,7 +39,7 @@ CAROL_OFFERS = [
 
 # Litecoin sub-book — a two-sided spread on BOTH LTC pairs so those boards
 # aren't near-empty next to BTCX<->BTC. Bob BUYS ltc (gives BTC or BTCX),
-# Carol SELLS ltc. LTC is a file-added coin; pinned to v1 HTLC.
+# Carol SELLS ltc. LTC is a pack-only coin (no in-code definition); pinned to v1 HTLC.
 BOB_LTC_OFFERS = [
     ("btc:0.0005", "ltc:1"),      # buy LTC with BTC: 1 LTC = 0.0005 BTC
     ("btc:0.001",  "ltc:2"),

@@ -60,7 +60,7 @@ BTC_REST_RPC_PORT = 18332
 BTC_ELECTRS_ELECTRUM_PORT = 19760
 BTC_ELECTRS_MONITORING_PORT = 19761
 # Litecoin RPC port matches the `ltc` regtest connection default in
-# satchel/coins.toml so the same port story holds end to end. Only used when a
+# coins/ltc/coin.toml so the same port story holds end to end. Only used when a
 # Harness is built with_ltc (the playground); the e2e suite never starts it.
 LTC_RPC_PORT = 19643
 
@@ -351,7 +351,7 @@ class Harness:
                         BTC_REST_RPC_PORT if btc_rest else BTC_RPC_PORT,
                         BTC_REGTEST_GENESIS,
                         extra_args=["-rest=1"] if btc_rest else None)
-        # Optional third chain (Litecoin) — a file-added coin, brought up only by
+        # Optional third chain (Litecoin) — a pack-only coin, brought up only by
         # callers that ask for it (the playground). The e2e suite leaves it off
         # so it never depends on a litecoind binary. Wallets/funding for this
         # node are the caller's job (mirrors how carol/alice extra wallets are

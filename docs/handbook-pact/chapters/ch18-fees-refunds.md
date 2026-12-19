@@ -278,7 +278,7 @@ Bitcoin (600 s) → **3**; Litecoin (150 s) → 12 clamped back to the standard
 **6** (6 blocks ≈ 15 min is already inside the budget); BTCX (120 s) → **6**. The
 30-min cap only ever pulls the target *faster* on slow chains — it never prices a
 fast chain below the historical `estimatesmartfee(6)` baseline, and it needs no
-per-coin config (block spacing is already in `coins.toml`). The redeem's relaxed
+per-coin config (block spacing is already in the coin pack). The redeem's relaxed
 baseline reuses this same funding class (see "Deadline-aware redeem escalation"
 above); refunds keep their flat 6.
 

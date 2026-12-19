@@ -457,10 +457,14 @@ export const de: Bundle = {
     switchHidesBody:
       "Deine Pact-Seed-Wallet auf diesem Coin hält noch {balance} {sym}. Beim Wechsel zu einer Node-Verbindung wird sie ausgeblendet — die Coins bleiben sicher auf deinem Seed und tauchen sofort wieder auf, sobald du zurück zu Electrum wechselst, aber bis dahin werden sie weder angezeigt noch finanzieren sie Swaps. Überlege, sie vorher woandershin zu senden.",
     switchHidesConfirm: "Trotzdem wechseln",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Nicht unterstützt",
     unsupportedByEngineTip:
-      "Dieser Coin ist in coins.toml definiert, aber nicht in diese Version der Engine eingebaut, daher kann er nicht gehandelt werden.",
+      "Die Engine hat das Paket dieses Coins nicht geladen, daher kann er nicht gehandelt werden. Starte {app} nach dem Hinzufügen eines Coin-Pakets neu; bleibt er nicht unterstützt, ist das Paket ungültig.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Inoffiziell",
+    unofficialTip:
+      "Dieser Coin stammt aus einem Coin-Paket, das auf diesem Computer hinzugefügt wurde, nicht aus einem mit {app} ausgelieferten. Handle ihn nur, wenn du der Quelle des Pakets vertraust.",
   },
   coinWizard: {
     title: "Verbinde deine Coins",

@@ -63,7 +63,6 @@ from framework.services import (  # noqa: E402
     Corkboard,
     NostrRelay,
 )
-from framework.stack import COINS_TOML  # noqa: E402
 
 # The multi-electrs drill's DEAD endpoint: nothing ever listens here, proving
 # a down server stays a cold standby (never dialed into a stall).
@@ -316,10 +315,10 @@ def run_regtest(args):
             bob_extra = [("ltc", h.ltc.rpc_url(wallet="bob_ltc"))] if h.ltc else []
             carol_extra = [("ltc", h.ltc.rpc_url(wallet="carol_ltc"))] if h.ltc else []
             bob = Party("bob", h, h.workdir, "bob_btcx", "bob_btc",
-                        auto_fund=True, tick_secs=2, coins_file=COINS_TOML,
+                        auto_fund=True, tick_secs=2,
                         coin_confs=confs, extra_coins=bob_extra, **conn).start()
             carol = Party("carol", h, h.workdir, "carol_btcx", "carol_btc",
-                          auto_fund=True, tick_secs=2, coins_file=COINS_TOML,
+                          auto_fund=True, tick_secs=2,
                           coin_confs=confs, extra_coins=carol_extra, **conn).start()
             bots = [bob, carol]
 
@@ -349,7 +348,6 @@ def run_regtest(args):
                     nostr_relays=[relay.ws_url] if relay else [],
                     listen_port=satchel.MANAGED_PORT, tick_secs=tick,
                     ui_extra={"onboarded": True} if observer else None)
-                satchel.copy_coin_templates(net)
                 satchel.stage_sidecars()
                 if observer:
                     obs_base = satchel.config_base("org.pocx.satchel-observer")

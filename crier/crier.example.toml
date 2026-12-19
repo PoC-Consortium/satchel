@@ -15,7 +15,7 @@ relays = [
 
 poll_secs = 30                     # relay poll cadence
 state_file = "crier-state.json"    # last-announced tops (restart hygiene)
-# coins_file = "../satchel/coins.toml"  # extra coin symbols/decimals; builtin
+# coins_dir = "../coins"                # extra coin symbols/decimals; builtin
                                         # table covers btcx/btc/ltc/doge
 
 [discord]

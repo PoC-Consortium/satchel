@@ -5,13 +5,13 @@
 //   cargo run -p libswap --example electrum_probe
 //     → the shipped BTC mainnet default servers (built-in coin).
 //   cargo run -p libswap --example electrum_probe -- ltc ssl://host:50002 [ssl://host2:50002 …]
-//     → a file-added coin (btcx/ltc from ../../satchel/coins.toml) against the
+//     → a shipped coin (the packs under ../../coins) against the
 //       given server(s). Proves whether a real LTC/etc. Electrum server
 //       negotiates protocol 1.4+ AND reports the coin's own genesis — the two
 //       things `verify_chain` gates a nodeless coin setup on.
 //   cargo run -p libswap --example electrum_probe -- ltc --all
 //   cargo run -p libswap --example electrum_probe -- --all
-//     → probe every mainnet `electrum = [...]` default shipped in coins.toml
+//     → probe every mainnet `electrum = [...]` default shipped in the coin packs
 //       (one coin / all coins) — the vetting gate to re-run before every
 //       change to the shipped server fleets (#102). Exits non-zero if any
 //       configured server fails, so it can gate scripts.
@@ -42,18 +42,13 @@ fn probe(params: &'static ChainParams, url: &str) -> bool {
 }
 
 /// The shipped mainnet `electrum = [...]` defaults per coin, straight from
-/// the raw coins.toml (the `connection` table is Satchel's — the engine's
-/// `coins_file` parser deliberately ignores it, so read it raw here).
-fn shipped_fleets(toml_str: &str) -> Vec<(String, Vec<String>)> {
-    let value: toml::Value = toml::from_str(toml_str).expect("coins.toml parses");
+/// the raw coin packs (the `connection` table is the app's — the engine's
+/// pack reader deliberately ignores it, so read it raw here).
+fn shipped_fleets() -> Vec<(String, Vec<String>)> {
     let mut fleets = Vec::new();
-    let Some(coins) = value.get("coin").and_then(|c| c.as_array()) else {
-        return fleets;
-    };
-    for coin in coins {
-        let Some(id) = coin.get("coin_id").and_then(|v| v.as_str()) else {
-            continue;
-        };
+    for pack in libswap::coin_packs::SHIPPED {
+        let coin: toml::Value = toml::from_str(pack.toml).expect("coin.toml parses");
+        let id = pack.id;
         let urls: Vec<String> = coin
             .get("mainnet")
             .and_then(|n| n.get("connection"))
@@ -74,7 +69,7 @@ fn shipped_fleets(toml_str: &str) -> Vec<(String, Vec<String>)> {
 
 fn probe_coin(coin: &str, urls: &[String]) -> (usize, usize) {
     let params = libswap::registry::lookup(coin, Network::Mainnet)
-        .unwrap_or_else(|| panic!("no mainnet params for coin {coin:?} (in coins.toml?)"));
+        .unwrap_or_else(|| panic!("no mainnet params for coin {coin:?} (no shipped pack?)"));
     println!(
         "probing {coin} mainnet — hrp {}, genesis {}… ({} server(s))",
         params.bech32_hrp,
@@ -88,19 +83,12 @@ fn probe_coin(coin: &str, urls: &[String]) -> (usize, usize) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
-    // Load the shipped coins.toml FIRST (built-ins + file coins like ltc):
-    // lookup() lazily locks the registry to built-ins-only on first call, so
-    // this must run before any lookup or a file coin never resolves.
-    let toml_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../satchel/coins.toml");
-    let toml_str = std::fs::read_to_string(toml_path).expect("read coins.toml");
-    libswap::registry::init_from_str(&toml_str).expect("init registry from coins.toml");
-
     // --all forms: vet the SHIPPED fleets (one coin or every coin).
     if let Some(idx) = args.iter().position(|a| a == "--all") {
         let only_coin = (idx > 0).then(|| args[0].clone());
         let mut ok = 0usize;
         let mut total = 0usize;
-        for (coin, urls) in shipped_fleets(&toml_str) {
+        for (coin, urls) in shipped_fleets() {
             if only_coin.as_deref().is_some_and(|c| c != coin) {
                 continue;
             }

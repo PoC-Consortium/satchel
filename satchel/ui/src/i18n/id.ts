@@ -457,10 +457,14 @@ export const id: Bundle = {
     switchHidesBody:
       "Dompet seed pact Anda pada koin ini masih menyimpan {balance} {sym}. Beralih ke koneksi node akan menyembunyikannya — koin tetap aman di seed Anda dan muncul kembali begitu Anda beralih lagi ke Electrum, tapi sampai saat itu koin tidak akan tampil ataupun mendanai swap. Pertimbangkan untuk mengirimnya ke tempat lain dulu.",
     switchHidesConfirm: "Tetap beralih",
-    // Template picker (a coins.toml coin the engine version doesn't support).
+    // Template picker (a coin pack the engine did not load).
     unsupportedByEngine: "Tidak didukung",
     unsupportedByEngineTip:
-      "Koin ini didefinisikan di coins.toml tapi tidak dibangun ke dalam versi engine ini, jadi tidak bisa diperdagangkan.",
+      "Engine tidak memuat paket koin ini, jadi tidak bisa diperdagangkan. Mulai ulang {app} setelah menambahkan paket koin; jika tetap tidak didukung, paketnya tidak valid.",
+    // A coin from a pack the user dropped in (not shipped with the build).
+    unofficial: "Tidak resmi",
+    unofficialTip:
+      "Koin ini berasal dari paket koin yang ditambahkan di komputer ini, bukan yang disertakan dengan {app}. Perdagangkan hanya jika Anda memercayai asal paket tersebut.",
   },
   coinWizard: {
     title: "Hubungkan koin Anda",
