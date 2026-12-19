@@ -75,6 +75,17 @@ for that mechanism.
 `btcx` and `btc` are additionally defined in code, because the engine names
 them; a test holds their packs to the same values.
 
+## The coin fingerprint
+
+Every coin has a fingerprint: a short digest of the facts two traders must
+agree on — genesis hash, decimals, the three capabilities and
+`locktime_skew_secs` (per network). Offers and swap handshakes carry it, and
+a client refuses an offer or a swap whose fingerprint differs from its own.
+Changing one of those fields in a pack therefore cuts that coin off from
+everyone still on the old pack; fees, dust, confirmations, address prefixes,
+names and servers can change freely. `pact-cli listcoins` shows it. The exact
+formula is in `spec/protocol.md` §15.
+
 ## Adding a coin without a new build ("unofficial" packs)
 
 Drop a pack folder into the `coins` folder next to the app's `satchel.json`

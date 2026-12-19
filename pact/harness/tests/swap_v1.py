@@ -370,6 +370,58 @@ def test_v1_swap_ltc_leg_b(h):
         bob.stop()
 
 
+def test_coin_fingerprint_mismatch(h):
+    """Two clients that define a coin differently must refuse each other
+    BEFORE any funds move. Alice and Bob both add the user coin `ltcu` (the
+    LTC node under another id); Bob's pack declares a lock-time skew Alice's
+    does not, so their fingerprints differ and Bob rejects Alice's init.
+    Carol holds Alice's exact pack and accepts the same init.
+    Handshake only — no funds move. Requires Harness(with_ltc=True)."""
+    assert h.ltc is not None, "this test needs Harness(with_ltc=True)"
+    h.ltc.create_wallet("alice_ltc")
+    h.ltc.create_wallet("bob_ltc")
+    ltc_pack = open(os.path.join(binaries.REPO_DIR, "coins", "ltc", "coin.toml"),
+                    encoding="utf-8").read().replace('coin_id = "ltc"', 'coin_id = "ltcu"')
+    assert "[regtest]" in ltc_pack
+
+    def packs_dir(name, body):
+        root = os.path.join(h.workdir, f"fp-coins-{name}")
+        os.makedirs(os.path.join(root, "ltcu"))
+        with open(os.path.join(root, "ltcu", "coin.toml"), "w", encoding="utf-8") as f:
+            f.write(body)
+        return root
+
+    same = packs_dir("same", ltc_pack)
+    skewed = packs_dir("skewed", ltc_pack.replace(
+        "[regtest]", "[regtest]\nlocktime_skew_secs = 7200"))
+    alice = Party("fp-alice", h, h.workdir, "alice_btcx", "alice_btc", coins_dir=same,
+                  extra_coins=[("ltcu", h.ltc.rpc_url(wallet="alice_ltc"))]).start()
+    bob = Party("fp-bob", h, h.workdir, "bob_btcx", "bob_btc", coins_dir=skewed,
+                extra_coins=[("ltcu", h.ltc.rpc_url(wallet="bob_ltc"))]).start()
+    carol = Party("fp-carol", h, h.workdir, "bob_btcx", "bob_btc", coins_dir=same,
+                  extra_coins=[("ltcu", h.ltc.rpc_url(wallet="bob_ltc"))]).start()
+    try:
+        fp = lambda p: {c["id"]: c for c in p.rpc("listcoins")["coins"]}["ltcu"]["fingerprint"]
+        assert fp(alice) == fp(carol) != fp(bob), (fp(alice), fp(bob), fp(carol))
+
+        t2, t1 = regtest_timelocks(h)
+        m_init = msg(h.workdir, "fp_init.json")
+        alice.cli("offer", "--give", f"btcx:{GIVE_POCX}", "--get", "ltcu:0.5",
+                  "--t1", str(t1), "--t2", str(t2), "--out", m_init)
+        try:
+            bob.cli("accept", "--in", m_init, "--out", msg(h.workdir, "fp_accept_bob.json"))
+            raise AssertionError("accept succeeded across differing coin definitions")
+        except RuntimeError as exc:
+            assert "defined differently" in str(exc), exc
+            print("[e2e] correctly rejected: coin fingerprint mismatch")
+        carol.cli("accept", "--in", m_init, "--out", msg(h.workdir, "fp_accept_carol.json"))
+        print("[e2e] matching coin fingerprint accepted")
+    finally:
+        alice.stop()
+        bob.stop()
+        carol.stop()
+
+
 def test_chain_watched_funding(h):
     """The `funded` relay messages never arrive after the handshake, yet the
     swap completes — driven entirely by chain-watched funding detection in
@@ -1670,6 +1722,12 @@ class V1SwapLtcLegB(PactTestFramework):
         test_v1_swap_ltc_leg_b(self.h)
 
 
+class CoinFingerprintMismatch(PactTestFramework):
+    with_ltc = True
+    def run_test(self):
+        test_coin_fingerprint_mismatch(self.h)
+
+
 class FundingBumpDescendantBelt(PactTestFramework):
     def run_test(self):
         test_funding_bump_descendant_belt(self.h)
@@ -1783,6 +1841,7 @@ SCENARIOS = [
     SiblingFundingQueueV1,
     RefundSurvivesOtherChainOutage,
     V1SwapLtcLegB,
+    CoinFingerprintMismatch,
     FundingBumpDescendantBelt,
     BalanceValidation,
     CreateImportThenSwap,

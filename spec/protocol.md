@@ -492,7 +492,8 @@ first message received from that party for this `swap_id`.
 `swap_id` MUST equal §4.4 applied to `hash_h`. Bob MUST validate: protocol
 string, chains/network match what he expects, amounts match the agreed
 offer, §7 constraints on `t1`/`t2` against his own clock, and pubkeys are
-valid curve points. If anything fails he replies `abort`.
+valid curve points. If anything fails he replies `abort`. He MUST also check
+the coin fingerprints (§15) when present.
 
 ### 8.4 `accept` (Bob → Alice)
 
@@ -737,6 +738,44 @@ A chain MAY define a flat dust floor above the per-script rule and a minimum
 feerate far above Bitcoin's (Dogecoin family: 0.01 coin per output, 0.01 coin
 per kB). Leg-viability checks (§6.4), spend construction and fee ceilings
 MUST use the chain's own values.
+
+## 15. Coin fingerprint
+
+Coins are defined by data (coin packs), and a client can carry packs nobody
+else has reviewed. Two parties whose definitions of a coin differ would
+build different scripts, count amounts differently or apply different
+timelock margins. The fingerprint makes them refuse each other before any
+funds move.
+
+The fingerprint of a coin on a network is the first 16 bytes, hex, of the
+SHA-256 of this ASCII string (booleans as `true`/`false`, the network as
+`mainnet`/`testnet`/`regtest`, the genesis hash as 64 lowercase hex digits
+in display order):
+
+```
+pact-coin-fingerprint-v1|<coin_id>|<network>|<genesis_hash>|decimals=<n>|cltv=<b>|segwit_v0=<b>|taproot=<b>|locktime_skew_secs=<n>
+```
+
+It covers exactly what both sides must agree on: which chain it is, how
+amounts are counted, which script forms it supports (and so the protocol and
+the HTLC wrap, §14.1) and its lock-time skew (§14.2). Local policy — fees,
+dust, confirmation depth, address prefixes, servers — is not part of it.
+
+Where it travels (all inside the signed body, all optional on the wire):
+
+| Message | Fields |
+|---|---|
+| `offer` | `give_fp`, `get_fp` |
+| `init` (v1 and v2) | `fp_a`, `fp_b` |
+
+A sender MUST include them. A receiver MUST compare each against its own
+definition and refuse on mismatch: an offer is not listed and cannot be
+taken; an `init` is answered with `abort`. A missing fingerprint MUST be
+refused too, with one exception: releases from before this section sent
+none, so it is accepted for the coins those releases shipped (`btcx`, `btc`,
+`ltc`) when the receiver holds them as shipped coins. That list is closed.
+
+Adding these fields changes no wire epoch: older peers ignore them.
 
 ## Implementation safety and recovery requirements (2026-09-11)
 

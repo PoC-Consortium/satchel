@@ -17,8 +17,9 @@ use crate::params::Network;
 // The chain registry proper (pact-coins): ChainDef/Capabilities, the
 // shipped coins, user coin-pack loading, and the id/network lookups.
 pub use pact_coins::registry::{
-    all, bip32_coin_type, build_user_def, get, init_from_dir, lookup, swap_policy, Capabilities,
-    ChainDef, SwapPolicy, UserPackReport, BTC, BTCX,
+    all, bip32_coin_type, build_user_def, check_fingerprint, fingerprint, get, init_from_dir,
+    lookup, swap_policy, Capabilities, ChainDef, SwapPolicy, UserPackReport, BTC, BTCX,
+    PRE_FINGERPRINT_COINS,
 };
 
 /// A swap protocol the engine can run for a pair of chains.

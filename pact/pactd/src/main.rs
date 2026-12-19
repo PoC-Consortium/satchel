@@ -1301,6 +1301,9 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                     // false = from a pack the user dropped in, not shipped
                     // with this build (the UI labels it).
                     "official": def.official,
+                    // Digest of the swap-relevant definition; two clients can
+                    // trade a coin only if theirs match.
+                    "fingerprint": def.fingerprint(net),
                     "configured": is_conf,
                     "status": status,
                     "tip_height": tip,

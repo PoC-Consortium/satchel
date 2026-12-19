@@ -193,6 +193,14 @@ pub struct OfferBody {
     /// verified from the envelope alone (the board's listing TTL is
     /// only a courtesy).
     pub created: u64,
+    /// Fingerprints of the give/get coin definitions as the sender holds them
+    /// (see `registry::ChainDef::fingerprint`). The receiver refuses a
+    /// mismatch. Optional on the wire: a release from before fingerprints
+    /// omits them, which is accepted for the coins of that era only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub give_fp: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub get_fp: Option<String>,
 }
 
 /// Absent `wire` on any wire body = epoch 1, the pre-rc10 era.
@@ -218,7 +226,44 @@ pub fn offer_compatible(offer: &Envelope) -> bool {
     };
     let known = body.protocol == crate::PROTOCOL_VERSION
         || body.protocol == crate::adaptor_swap::PROTOCOL_V2;
-    known && body.wire == crate::wire_epoch(&body.protocol)
+    known && body.wire == crate::wire_epoch(&body.protocol) && offer_coins_match(&body)
+}
+
+/// The network named in an offer body.
+pub fn parse_network(name: &str) -> Result<crate::params::Network> {
+    use crate::params::Network;
+    match name {
+        "regtest" => Ok(Network::Regtest),
+        "testnet" => Ok(Network::Testnet),
+        "mainnet" => Ok(Network::Mainnet),
+        other => anyhow::bail!("unsupported network in offer: {other}"),
+    }
+}
+
+/// For each of the offer's coins this build knows: does the maker define it
+/// the way we do? (A coin we do not know at all is left to the take path,
+/// which refuses it with a clear message.)
+fn offer_coins_match(body: &OfferBody) -> bool {
+    let Ok(network) = parse_network(&body.network) else {
+        return false;
+    };
+    [
+        (&body.give_asset, &body.give_fp),
+        (&body.get_asset, &body.get_fp),
+    ]
+    .into_iter()
+    .all(|(coin, fp)| {
+        crate::registry::get(coin).is_none()
+            || crate::registry::check_fingerprint(coin, network, fp.as_deref()).is_ok()
+    })
+}
+
+impl OfferBody {
+    /// Refuse the offer unless the maker defines both coins as we do.
+    pub fn ensure_coins_match(&self, network: crate::params::Network) -> Result<()> {
+        crate::registry::check_fingerprint(&self.give_asset, network, self.give_fp.as_deref())?;
+        crate::registry::check_fingerprint(&self.get_asset, network, self.get_fp.as_deref())
+    }
 }
 
 /// Validate a `take` envelope and extract the maker's own offer from it.
@@ -314,6 +359,74 @@ mod wire_tests {
         // (advisory n_a/n_b exchange). Bump these when the epochs move.
         assert_eq!(crate::WIRE_V1, 2);
         assert_eq!(crate::WIRE_V2, 3);
+    }
+
+    /// The coin fingerprints ride in the signed offer body: an offer whose
+    /// maker defines a coin differently is dropped from the board and
+    /// refused at take; one from before fingerprints (none sent) still
+    /// trades the coins of that era; a coin we do not know is not judged.
+    #[test]
+    fn offer_coin_fingerprints_gate_the_board() {
+        use crate::params::Network;
+        let fp = |id: &str| crate::registry::fingerprint(id, Network::Regtest).unwrap();
+        let env = |get: &str, give_fp: Option<String>, get_fp: Option<String>| {
+            let body = OfferBody {
+                protocol: crate::PROTOCOL_VERSION.into(),
+                wire: crate::WIRE_V1,
+                network: "regtest".into(),
+                give_asset: "btcx".into(),
+                give_amount: 1,
+                get_asset: get.into(),
+                get_amount: 1,
+                t1_secs: 1,
+                t2_secs: 1,
+                ttl_secs: None,
+                created: 0,
+                give_fp,
+                get_fp,
+            };
+            Envelope {
+                v: 1,
+                msg_type: "offer".into(),
+                swap_id: "x".into(),
+                from: "aa".repeat(32),
+                body: serde_json::to_value(body).unwrap(),
+                sig: String::new(),
+            }
+        };
+        let body = |e: &Envelope| serde_json::from_value::<OfferBody>(e.body.clone()).unwrap();
+
+        let good = env("btc", Some(fp("btcx")), Some(fp("btc")));
+        assert!(offer_compatible(&good));
+        assert!(body(&good).ensure_coins_match(Network::Regtest).is_ok());
+
+        // Either leg defined differently → invisible and untakeable.
+        for bad in [
+            env("btc", Some("00".repeat(16)), Some(fp("btc"))),
+            env("btc", Some(fp("btcx")), Some(fp("btcx"))),
+        ] {
+            assert!(!offer_compatible(&bad));
+            assert!(body(&bad).ensure_coins_match(Network::Regtest).is_err());
+        }
+        // The same definition on another network is a different fingerprint.
+        let wrong_net = crate::registry::fingerprint("btc", Network::Mainnet).unwrap();
+        assert!(!offer_compatible(&env(
+            "btc",
+            Some(fp("btcx")),
+            Some(wrong_net)
+        )));
+
+        // A maker from before fingerprints: no fields on the wire at all.
+        let old = env("btc", None, None);
+        assert!(old.body.get("give_fp").is_none() && old.body.get("get_fp").is_none());
+        assert!(offer_compatible(&old));
+        assert!(body(&old).ensure_coins_match(Network::Regtest).is_ok());
+
+        // A coin this build does not know stays listed (the take path
+        // refuses it with a clear message), but cannot be taken.
+        let unknown = env("nope", Some(fp("btcx")), Some("ab".repeat(16)));
+        assert!(offer_compatible(&unknown));
+        assert!(body(&unknown).ensure_coins_match(Network::Regtest).is_err());
     }
 
     /// The board hard-drop: only offers speaking a protocol this build knows
