@@ -243,7 +243,7 @@ fn ensure_pair_supported(chain_a: &ChainRef, chain_b: &ChainRef) -> Result<()> {
             chain_b.coin_id
         ),
         None => bail!(
-            "no supported swap protocol for {}<->{} (HTLC needs CLTV + segwit v0 on both)",
+            "no supported swap protocol for {}<->{} (HTLC needs CLTV on both, adaptor needs Taproot on both)",
             chain_a.coin_id,
             chain_b.coin_id
         ),
@@ -1864,6 +1864,8 @@ impl Engine {
             // No board context here; the board-driven `take` handler stamps the
             // originating offer_id into the init body before relaying (C11).
             offer_id: None,
+            fp_a: Some(registry::fingerprint(&chain_a.coin_id, chain_a.network)?),
+            fp_b: Some(registry::fingerprint(&chain_b.coin_id, chain_b.network)?),
         };
 
         let record = SwapRecord {
@@ -1943,6 +1945,20 @@ impl Engine {
         );
         chain_params(&body.chain_a).map_err(permanent_err)?;
         chain_params(&body.chain_b).map_err(permanent_err)?;
+        // Both sides must hold the same definition of each coin (genesis,
+        // capabilities, lock-time skew) — or the swap is refused here.
+        registry::check_fingerprint(
+            &body.chain_a.coin_id,
+            body.chain_a.network,
+            body.fp_a.as_deref(),
+        )
+        .map_err(permanent_err)?;
+        registry::check_fingerprint(
+            &body.chain_b.coin_id,
+            body.chain_b.network,
+            body.fp_b.as_deref(),
+        )
+        .map_err(permanent_err)?;
         ensure_permanent!(
             body.chain_a.network == body.chain_b.network,
             "both legs must be on the same network tier"
@@ -2123,6 +2139,8 @@ impl Engine {
             n_a,
             n_b,
             offer_id: None,
+            fp_a: Some(registry::fingerprint(&chain_a.coin_id, chain_a.network)?),
+            fp_b: Some(registry::fingerprint(&chain_b.coin_id, chain_b.network)?),
         };
         let id = crate::keys::swap_id_v2(&adaptor_point);
         // v2 inherits v1 §7.3: enforce the full timelock profile (δ = T1−T2 ≥ 4h
@@ -2233,6 +2251,19 @@ impl Engine {
             "chains must differ"
         );
         ensure_adaptor_supported(&body.chain_a, &body.chain_b).map_err(permanent_err)?;
+        // Both sides must hold the same definition of each coin.
+        registry::check_fingerprint(
+            &body.chain_a.coin_id,
+            body.chain_a.network,
+            body.fp_a.as_deref(),
+        )
+        .map_err(permanent_err)?;
+        registry::check_fingerprint(
+            &body.chain_b.coin_id,
+            body.chain_b.network,
+            body.fp_b.as_deref(),
+        )
+        .map_err(permanent_err)?;
         ensure_permanent!(body.t2 < body.t1, "spec v2 §6: T2 must be < T1");
         ensure_permanent!(
             body.amount_a > 0 && body.amount_b > 0,
@@ -10989,6 +11020,8 @@ impl Engine {
         // swap the core wallet can't cover, and don't advertise more than the
         // wallet can cover across all our live offers in this coin combined.
         self.ensure_can_fund_new_offer(network, &give.0, give.1)?;
+        let give_fp = Some(registry::fingerprint(&give.0, network)?);
+        let get_fp = Some(registry::fingerprint(&get.0, network)?);
         let body = crate::board::OfferBody {
             wire: crate::wire_epoch(&proto),
             protocol: proto,
@@ -11001,6 +11034,8 @@ impl Engine {
             t2_secs,
             ttl_secs,
             created: local_now(),
+            give_fp,
+            get_fp,
         };
         // Offer ids are random nonces — swaps don't exist yet.
         use bitcoin::secp256k1::rand::RngCore;
@@ -11270,6 +11305,8 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // The maker must define both coins exactly as we do.
+        body.ensure_coins_match(network)?;
         // Each leg against its own chain's minimum (Pepecoin/Dogecoin
         // dust 0.01 coin), on top of the chain-agnostic gate.
         crate::swap::ensure_leg_values_viable_on(
@@ -11369,6 +11406,8 @@ impl Engine {
         // (after the chain-up gate) and again at `fund`.
         let proto = resolve_offer_protocol(&give.0, &get.0, network, protocol)?;
 
+        let give_fp = Some(registry::fingerprint(&give.0, network)?);
+        let get_fp = Some(registry::fingerprint(&get.0, network)?);
         let body = crate::board::OfferBody {
             wire: crate::wire_epoch(&proto),
             protocol: proto,
@@ -11381,6 +11420,8 @@ impl Engine {
             t2_secs,
             ttl_secs,
             created: local_now(),
+            give_fp,
+            get_fp,
         };
         // Offer ids are random nonces — no swap exists yet (same as the board).
         use bitcoin::secp256k1::rand::RngCore;
@@ -11445,6 +11486,8 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // The maker must define both coins exactly as we do.
+        body.ensure_coins_match(network)?;
         // Each leg against its own chain's minimum (Pepecoin/Dogecoin
         // dust 0.01 coin), on top of the chain-agnostic gate.
         crate::swap::ensure_leg_values_viable_on(
@@ -14426,6 +14469,8 @@ mod tests {
                 t2_secs: 1800,
                 ttl_secs: Some(3600),
                 created: 1_700_000_000,
+                give_fp: None,
+                get_fp: None,
             })
             .unwrap();
             let env = engine.signed_envelope("offer", id, body).unwrap();
@@ -14487,6 +14532,8 @@ mod tests {
                 t2_secs: 1800,
                 ttl_secs: Some(3600),
                 created,
+                give_fp: None,
+                get_fp: None,
             })
             .unwrap();
             let env = engine.signed_envelope("offer", id, body).unwrap();
@@ -15018,6 +15065,8 @@ mod tests {
             t2_secs: 1,
             ttl_secs: None,
             created: 0,
+            give_fp: None,
+            get_fp: None,
         };
         let env = Envelope {
             v: 1,

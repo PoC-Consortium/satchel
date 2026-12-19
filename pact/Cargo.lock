@@ -2230,6 +2230,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bech32 0.12.0",
+ "bitcoin",
  "chain-params",
  "coin-packs",
  "hex",

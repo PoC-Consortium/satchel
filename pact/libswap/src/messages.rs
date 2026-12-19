@@ -57,6 +57,14 @@ pub struct InitBody {
     /// verifying byte-identically to the pre-C11 wire format.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer_id: Option<String>,
+    /// Fingerprints of the chain A / chain B coin definitions as the sender holds them
+    /// (see `registry::ChainDef::fingerprint`). The receiver refuses a
+    /// mismatch. Optional on the wire: a release from before fingerprints
+    /// omits them, which is accepted for the coins of that era only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fp_a: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fp_b: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -150,6 +158,14 @@ pub struct InitV2Body {
     pub n_b: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer_id: Option<String>,
+    /// Fingerprints of the chain A / chain B coin definitions as the sender holds them
+    /// (see `registry::ChainDef::fingerprint`). The receiver refuses a
+    /// mismatch. Optional on the wire: a release from before fingerprints
+    /// omits them, which is accepted for the coins of that era only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fp_a: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fp_b: Option<String>,
 }
 
 /// `accept` (Bob → Alice): Bob's keys — both parties can now build both legs.
