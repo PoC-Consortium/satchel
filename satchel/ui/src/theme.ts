@@ -1,4 +1,5 @@
 import { createTheme } from "@mui/material/styles";
+import { BRAND } from "./brand";
 
 // Custom palette tokens (the phoenix surface tints + state-chip fills) so that
 // switching color scheme repaints them. MUI's cssVariables feature emits a
@@ -25,7 +26,7 @@ const MONO = '"Consolas", "SFMono-Regular", "Menlo", monospace';
 // the dark scheme stays visually continuous) plus a calm matching light scheme.
 const dark = {
   background: { default: "#14171a", paper: "#1c2126" },
-  primary: { main: "#d9a743", contrastText: "#14171a" },
+  primary: { main: BRAND.theme.dark.primary, contrastText: BRAND.theme.dark.primary_contrast },
   success: { main: "#5fb878" },
   error: { main: "#d9534f" },
   warning: { main: "#d9a743" },
@@ -39,7 +40,7 @@ const dark = {
 
 const light = {
   background: { default: "#f4f6f8", paper: "#ffffff" },
-  primary: { main: "#b9842a", contrastText: "#ffffff" },
+  primary: { main: BRAND.theme.light.primary, contrastText: BRAND.theme.light.primary_contrast },
   success: { main: "#3f9c5b" },
   error: { main: "#c4423d" },
   warning: { main: "#b9842a" },

@@ -38,3 +38,6 @@ Thumbs.db
 .docwork/
 satchel/ui/test-results/
 satchel/ui/playwright-report/
+
+# Generated per-brand Tauri config overlay (node brands/tauri-config.mjs <brand>)
+satchel/tauri.brand.conf.json

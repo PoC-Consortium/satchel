@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const ca: Bundle = {
   app: {
-    name: "Satchel",
+    name: "{app}",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const ca: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Autocustòdia — les teves claus, la teva responsabilitat",
-    body: "Satchel fa intercanvis atòmics no custodiats: només tu tens les teves claus, i la llavor d'un comerciant conté claus de trànsit calentes mentre un intercanvi és en curs. Els protocols d'intercanvi (v1 HTLC i v2 Taproot/MuSig2) estan revisats i actius a la mainnet. Amb llicència MIT i proporcionat tal com és, sense cap garantia — fes una còpia de seguretat de la teva frase de recuperació i fes-lo servir sota la teva responsabilitat.",
+    body: "{app} fa intercanvis atòmics no custodiats: només tu tens les teves claus, i la llavor d'un comerciant conté claus de trànsit calentes mentre un intercanvi és en curs. Els protocols d'intercanvi (v1 HTLC i v2 Taproot/MuSig2) estan revisats i actius a la mainnet. Amb llicència MIT i proporcionat tal com és, sense cap garantia — fes una còpia de seguretat de la teva frase de recuperació i fes-lo servir sota la teva responsabilitat.",
   },
   nav: {
     public: "Públic",
@@ -92,7 +92,7 @@ export const ca: Bundle = {
     makeSlip: "Crea un val",
     slipTitle: "El teu val d'oferta privada",
     slipExplainer:
-      "Envia això al teu amic. Ell l'enganxa a Satchel per acceptar-lo. No es bloqueja res; caduca en {ttl}.",
+      "Envia això al teu amic. Ell l'enganxa a {app} per acceptar-lo. No es bloqueja res; caduca en {ttl}.",
     copy: "Copia",
     copied: "Copiat",
     makeAnother: "Crea'n un altre",
@@ -179,9 +179,9 @@ export const ca: Bundle = {
     intro:
       "Un comerciant és una identitat de negociació — amb la seva pròpia llavor i historial d'intercanvis. Negociar sota un comerciant diferent manté els contextos no vinculables (una identitat d'usar i llençar). Les teves monedes principals viuen a la teva pròpia cartera, no aquí.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Benvingut a Satchel",
+    welcomeTitle: "Benvingut a {app}",
     welcomeIntro:
-      "Satchel negocia sota un «comerciant» — una identitat de negociació amb la seva pròpia llavor. Encara no en tens cap: crea'n una de nova, o importa una frase de recuperació existent per començar.",
+      "{app} negocia sota un «comerciant» — una identitat de negociació amb la seva pròpia llavor. Encara no en tens cap: crea'n una de nova, o importa una frase de recuperació existent per començar.",
     importMerchant: "Importa un comerciant",
     none: "Encara no hi ha comerciants.",
     switch: "canvia",
@@ -215,7 +215,7 @@ export const ca: Bundle = {
     recoveryLabel: "Frase de recuperació",
     encrypt: "Xifra",
     encryptDesc:
-      "Una contrasenya protegeix la llavor en repòs. La introdueixes un cop per sessió — Satchel mai l'emmagatzema. Nota: el reemborsament automàtic sense vigilància es pausa després d'un reinici fins que la tornis a introduir.",
+      "Una contrasenya protegeix la llavor en repòs. La introdueixes un cop per sessió — {app} mai l'emmagatzema. Nota: el reemborsament automàtic sense vigilància es pausa després d'un reinici fins que la tornis a introduir.",
     noPassphrase: "Sense contrasenya (recomanat)",
     noPassphraseDesc:
       "El reemborsament automàtic continua funcionant entre reinicis sense haver d'introduir res — això només és una llavor de trànsit calenta. Cost: l'accés al fitxer/host exposa les claus de trànsit i la identitat d'aquest comerciant.",
@@ -223,7 +223,7 @@ export const ca: Bundle = {
     passphrasePlaceholder: "tria una contrasenya",
     revealTitle: "Anota la teva frase de recuperació",
     revealBody:
-      "Qualsevol que tingui aquestes paraules controla les claus calentes d'aquest comerciant. Satchel no en guarda cap còpia — desa-la fora de línia. A continuació en confirmaràs unes quantes paraules.",
+      "Qualsevol que tingui aquestes paraules controla les claus calentes d'aquest comerciant. {app} no en guarda cap còpia — desa-la fora de línia. A continuació en confirmaràs unes quantes paraules.",
     ackLabel: "He anotat la meva frase de recuperació.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Configura {label}",
@@ -304,10 +304,10 @@ export const ca: Bundle = {
   status: {
     notConnectedTitle: "No connectat al motor",
     disconnectedBody:
-      "Satchel no pot arribar al motor. Pot ser que encara s'estigui iniciant, o que les connexions de node del comerciant actiu estiguin caigudes. Torna-ho a provar, o canvia de comerciant des del selector de dalt.",
-    openInSatchel: "Obre això a Satchel",
+      "{app} no pot arribar al motor. Pot ser que encara s'estigui iniciant, o que les connexions de node del comerciant actiu estiguin caigudes. Torna-ho a provar, o canvia de comerciant des del selector de dalt.",
+    openInSatchel: "Obre això a {app}",
     noTauriBody:
-      "Aquesta és la interfície de Satchel — necessita el pont Tauri per arribar al motor. Inicia l'aplicació d'escriptori (cargo tauri dev) en lloc d'un navegador.",
+      "Aquesta és la interfície de {app} — necessita el pont Tauri per arribar al motor. Inicia l'aplicació d'escriptori (cargo tauri dev) en lloc d'un navegador.",
   },
   settings: {
     title: "Configuració",
@@ -322,7 +322,7 @@ export const ca: Bundle = {
     themeDark: "Fosc",
     themeLight: "Clar",
     themeSystem: "Sistema",
-    themeHint: "Tria com es veu Satchel. Sistema segueix la configuració del teu SO.",
+    themeHint: "Tria com es veu {app}. Sistema segueix la configuració del teu SO.",
     language: "Idioma",
     languageHint: "S'afegeixen més idiomes a mesura que es contribueixen traduccions.",
     network: "Xarxa",
@@ -371,11 +371,11 @@ export const ca: Bundle = {
       "L'id d'aquesta instal·lació. Si executes la mateixa llavor en més d'una màquina, cadascuna condueix els seus propis intercanvis — les altres apareixen només de lectura com a \"Una altra màquina\" al plafó d'intercanvis, i les pots assumir des d'aquí si alguna s'atura. L'ús de múltiples màquines és per a la commutació per error i la recuperació, no per operar des de dues màquines alhora (comparteixen un sol saldo).",
     trustModel: "On viuen les teves claus",
     trustModelBody:
-      "Els secrets viuen al motor, mai a Satchel. La llavor del comerciant es troba a la carpeta de dades del motor (xifrada o en text pla — tu tries); Satchel no emmagatzema cap llavor ni contrasenya. La llavor és calenta per disseny (només claus de trànsit) — escombra els guanys considerables a la teva pròpia cartera freda.",
+      "Els secrets viuen al motor, mai a {app}. La llavor del comerciant es troba a la carpeta de dades del motor (xifrada o en text pla — tu tries); {app} no emmagatzema cap llavor ni contrasenya. La llavor és calenta per disseny (només claus de trànsit) — escombra els guanys considerables a la teva pròpia cartera freda.",
   },
   coins: {
     intro:
-      "Connecta cada moneda al teu propi node. La primera URL és la cartera del teu propi node — finança les teves potes d'intercanvi i rep els guanys. Abans de desar res, Satchel comprova el bloc gènesi del node perquè els fons no es puguin enviar mai a la cadena equivocada. Les connexions es comparteixen entre tots els teus comerciants.",
+      "Connecta cada moneda al teu propi node. La primera URL és la cartera del teu propi node — finança les teves potes d'intercanvi i rep els guanys. Abans de desar res, {app} comprova el bloc gènesi del node perquè els fons no es puguin enviar mai a la cadena equivocada. Les connexions es comparteixen entre tots els teus comerciants.",
     networkBadge: "Configurant per a la xarxa {network}",
     needMerchant:
       "Connecta primer un comerciant — la configuració de monedes necessita el motor en marxa. Fes servir el selector de comerciant de dalt a la dreta.",
@@ -403,7 +403,7 @@ export const ca: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Connecta {coin}",
     setupIntro:
-      "Apunta Satchel al teu propi node {sym}. No es desa res fins que el node passa una comprovació del bloc gènesi — els teus fons només toquen mai la cadena {sym} real.",
+      "Apunta {app} al teu propi node {sym}. No es desa res fins que el node passa una comprovació del bloc gènesi — els teus fons només toquen mai la cadena {sym} real.",
     confirmationsLabel: "Confirmacions abans de final",
     confirmationsHint:
       "Com de profund ha de ser un finançament o bescanvi en aquesta cadena abans que un intercanvi hi actuï — el marge de seguretat davant reorganitzacions. Interval permès {min}–{max}; deixa-ho en blanc per al valor per defecte recomanat ({default}), que també és el màxim.",
@@ -475,7 +475,7 @@ export const ca: Bundle = {
     degradedWalletTip: "El servidor del moneder és inaccessible — el saldo pot ser antic i els enviaments passen als servidors de reserva.",
     degradedViewsTip: "{down} de {total} servidors Electrum caiguts — els servidors de reserva cobreixen.",
     intro:
-      "Aquestes són les carteres dels teus propis nodes (les que el motor fa servir per finançar intercanvis i rebre guanys) — les teves claus, la teva màquina. Satchel mai conté les teves monedes.",
+      "Aquestes són les carteres dels teus propis nodes (les que el motor fa servir per finançar intercanvis i rebre guanys) — les teves claus, la teva màquina. {app} mai conté les teves monedes.",
     hotSeedNudge:
       "Aquesta és una cartera de despesa sobre una llavor calenta, no una caixa forta — escombra els saldos considerables a la teva pròpia cartera freda/core.",
     notConnected: "No connectat",
@@ -564,7 +564,7 @@ export const ca: Bundle = {
   corkboard: {
     noBoardTitle: "Cap Corkboard connectat",
     noBoardBody:
-      "Un Corkboard és un tauler d'anuncis compartit on els makers fixen ofertes. Mai emparella tractes ni conté monedes — apunta Satchel a un en què confiïs per navegar i publicar.",
+      "Un Corkboard és un tauler d'anuncis compartit on els makers fixen ofertes. Mai emparella tractes ni conté monedes — apunta {app} a un en què confiïs per navegar i publicar.",
     noPairs: "No hi ha cap parell disponible",
     board: "Corkboard",
     boardSettings: "Configura a Configuració",
@@ -572,7 +572,7 @@ export const ca: Bundle = {
     filterMine: "Meves",
     allPairs: "Tots els parells",
     wireMismatchTip:
-      "Aquesta oferta l'ha publicada una versió incompatible de Satchel — un de vosaltres ha d'actualitzar abans de poder operar.",
+      "Aquesta oferta l'ha publicada una versió incompatible de {app} — un de vosaltres ha d'actualitzar abans de poder operar.",
     allPairsTip:
       "Navega per tots els parells del tauler, incloses les monedes que no has configurat — aquestes ofertes són només de visualització fins que connectis la moneda.",
     noOffers: "No hi ha cap oferta que puguis acceptar ara mateix",
@@ -669,7 +669,7 @@ export const ca: Bundle = {
     cancelConfirm: "Cancel·la l'intercanvi",
     cancelKeep: "Mantén-lo",
     // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "cancel·lat a Satchel",
+    cancelReason: "cancel·lat a {app}",
     cancelBody:
       "Això abandona l'intercanvi abans que hagis finançat. Encara no es bloqueja res teu, així que no perds res — simplement l'oferta no es completarà.",
     foreignGroup: "Una altra màquina · {machine}",
@@ -745,7 +745,7 @@ export const ca: Bundle = {
     expand: "Desplega el registre",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "no s'està executant dins de Satchel — aquesta interfície necessita el pont Tauri",
+    noTauri: "no s'està executant dins de {app} — aquesta interfície necessita el pont Tauri",
     startupError: "inici: {err}",
     notConnected: "no connectat: {err}",
     connected: "connectat a pactd {version}",
@@ -840,7 +840,7 @@ export const ca: Bundle = {
     tab: "Notificacions",
     section: "Notificacions d'escriptori",
     intro:
-      "Els intercanvis triguen una estona i funcionen sols — rep una notificació del sistema quan un arriba a una fita mentre Satchel és en segon pla. No es dispara res mentre estàs mirant la finestra.",
+      "Els intercanvis triguen una estona i funcionen sols — rep una notificació del sistema quan un arriba a una fita mentre {app} és en segon pla. No es dispara res mentre estàs mirant la finestra.",
     master: "Activa les notificacions",
     masterHint: "Interruptor general — activa o desactiva totes les notificacions de sota.",
     evStarted: "Intercanvi iniciat",
@@ -856,12 +856,12 @@ export const ca: Bundle = {
     evReorgHint:
       "Una reorganització de la cadena ha afectat un intercanvi teu — s'està recomprovant.",
     test: "Envia una notificació de prova",
-    testTitle: "Satchel",
+    testTitle: "{app}",
     testBody: "Les notificacions funcionen.",
     denied:
-      "El sistema operatiu bloqueja les notificacions — permet Satchel a la configuració de notificacions del sistema.",
+      "El sistema operatiu bloqueja les notificacions — permet {app} a la configuració de notificacions del sistema.",
     testSent:
-      "Lliurada al sistema operatiu. Si no ha aparegut cap notificació: les versions de desenvolupament (sense empaquetar) sovint se suprimeixen — el Windows només mostra notificacions de manera fiable per a aplicacions instal·lades. El Satchel instal·lat notifica amb normalitat; comprova també el mode «No molestar» / la configuració de notificacions.",
+      "Lliurada al sistema operatiu. Si no ha aparegut cap notificació: les versions de desenvolupament (sense empaquetar) sovint se suprimeixen — el Windows només mostra notificacions de manera fiable per a aplicacions instal·lades. El {app} instal·lat notifica amb normalitat; comprova també el mode «No molestar» / la configuració de notificacions.",
     titleStarted: "Intercanvi iniciat",
     titleLocks: "Novetat de l'intercanvi",
     titleCompleted: "Intercanvi completat",
@@ -869,10 +869,10 @@ export const ca: Bundle = {
     titleReorg: "Avís de reorganització",
     reorgBody:
       "{coin}: reorganització de la cadena detectada — s'estan recomprovant les confirmacions.",
-    trayNone: "Satchel — cap intercanvi en curs",
-    trayOne: "Satchel — 1 intercanvi en curs",
-    trayMany: "Satchel — {count} intercanvis en curs",
-    trayOpen: "Obre Satchel",
+    trayNone: "{app} — cap intercanvi en curs",
+    trayOne: "{app} — 1 intercanvi en curs",
+    trayMany: "{app} — {count} intercanvis en curs",
+    trayOpen: "Obre {app}",
     trayQuit: "Surt",
   },
   exit: {
@@ -884,7 +884,7 @@ export const ca: Bundle = {
     liveBodyMany:
       "{count} intercanvis són a mig camí. Estan governats per timelocks on-chain — el motor ha de continuar en marxa per bescanviar o reemborsar abans del termini.",
     keepRunningExplain:
-      "Tancar la finestra manté el motor en marxa en segon pla, així que acaba l'intercanvi sense interfície. Pots tornar a obrir Satchel quan vulguis per comprovar-lo.",
+      "Tancar la finestra manté el motor en marxa en segon pla, així que acaba l'intercanvi sense interfície. Pots tornar a obrir {app} quan vulguis per comprovar-lo.",
     forceQuitWarn: "Forçar la sortida ara atura el motor i pot fer perdre fons.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Per forçar la sortida igualment, escriu {word} a sota.",
@@ -895,24 +895,24 @@ export const ca: Bundle = {
     forceQuit: "Força la sortida",
     offersTitle: "Tens ofertes publicades",
     offersBodyOne:
-      "1 oferta teva encara és al Corkboard. Les ofertes no bloquegen res, però deixar-la publicada vol dir que les contraparts encara poden acceptar-la mentre Satchel està tancat — el motor atendrà l'acceptació.",
+      "1 oferta teva encara és al Corkboard. Les ofertes no bloquegen res, però deixar-la publicada vol dir que les contraparts encara poden acceptar-la mentre {app} està tancat — el motor atendrà l'acceptació.",
     offersBodyMany:
-      "{count} ofertes teves encara són al Corkboard. Les ofertes no bloquegen res, però deixar-les publicades vol dir que les contraparts encara poden acceptar-les mentre Satchel està tancat — el motor atendrà les acceptacions.",
+      "{count} ofertes teves encara són al Corkboard. Les ofertes no bloquegen res, però deixar-les publicades vol dir que les contraparts encara poden acceptar-les mentre {app} està tancat — el motor atendrà les acceptacions.",
     withdrawExit: "Retira-ho tot i surt",
     handoffFailed:
-      "No s'ha pogut deixar el motor en execució en segon pla: {err}. Satchel continua obert i el motor segueix vigilant els teus intercanvis — soluciona el problema i torna-ho a provar.",
+      "No s'ha pogut deixar el motor en execució en segon pla: {err}. {app} continua obert i el motor segueix vigilant els teus intercanvis — soluciona el problema i torna-ho a provar.",
   },
   unlock: {
     title: "Desbloqueja el comerciant",
     body:
-      "La llavor d'aquest comerciant està xifrada. Introdueix la seva contrasenya per desbloquejar-la durant aquesta sessió — Satchel la manté només en memòria i l'oblida en sortir.",
+      "La llavor d'aquest comerciant està xifrada. Introdueix la seva contrasenya per desbloquejar-la durant aquesta sessió — {app} la manté només en memòria i l'oblida en sortir.",
     switchMerchant: "Canvia de comerciant",
     unlock: "Desbloqueja",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "El que per a tu val 1 {sym} en els teus propis diners — EUR, USD, RMB, la moneda en què pensis. Cada xifra en ~Cash deriva de les teves tarifes, recordades per moneda. Només visualització — Satchel mai consulta preus.",
+      "El que per a tu val 1 {sym} en els teus propis diners — EUR, USD, RMB, la moneda en què pensis. Cada xifra en ~Cash deriva de les teves tarifes, recordades per moneda. Només visualització — {app} mai consulta preus.",
     cashrateNoContext:
       "Aquí està en gris — la tarifa es vincula al parell que estàs mirant. Obre el Corkboard o un formulari d'oferta per establir la tarifa de la seva moneda de cotització.",
     cashUnit: "~Cash",

@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const sk: Bundle = {
   app: {
-    name: "Satchel",
+    name: "{app}",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const sk: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Vlastná úschova — vaše kľúče, vaša zodpovednosť",
-    body: "Satchel vykonáva nekustodiálne atomické swapy: kľúče držíte iba vy a seed obchodníka drží horúce tranzitné kľúče počas prebiehajúceho swapu. Swapové protokoly (v1 HTLC a v2 Taproot/MuSig2) sú zrevidované a v prevádzke na mainnete. Pod licenciou MIT a poskytované tak, ako sú, bez akejkoľvek záruky — zálohujte si obnovovaciu frázu a používajte na vlastné riziko.",
+    body: "{app} vykonáva nekustodiálne atomické swapy: kľúče držíte iba vy a seed obchodníka drží horúce tranzitné kľúče počas prebiehajúceho swapu. Swapové protokoly (v1 HTLC a v2 Taproot/MuSig2) sú zrevidované a v prevádzke na mainnete. Pod licenciou MIT a poskytované tak, ako sú, bez akejkoľvek záruky — zálohujte si obnovovaciu frázu a používajte na vlastné riziko.",
   },
   nav: {
     public: "Verejné",
@@ -92,7 +92,7 @@ export const sk: Bundle = {
     makeSlip: "Vytvoriť lístok",
     slipTitle: "Váš súkromný ponukový lístok",
     slipExplainer:
-      "Pošlite ho svojmu priateľovi. Vloží ho do Satchel, aby ho prijal. Nič sa nezamyká; vyprší za {ttl}.",
+      "Pošlite ho svojmu priateľovi. Vloží ho do {app}, aby ho prijal. Nič sa nezamyká; vyprší za {ttl}.",
     copy: "Kopírovať",
     copied: "Skopírované",
     makeAnother: "Vytvoriť ďalší",
@@ -179,9 +179,9 @@ export const sk: Bundle = {
     intro:
       "Obchodník je jedna obchodná identita — má vlastný seed a históriu swapov. Obchodovanie pod iným obchodníkom udržiava kontexty neprepojiteľné (jednorazová identita). Vaše hlavné mince žijú vo vašej vlastnej peňaženke, nie tu.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Vitajte v Satchel",
+    welcomeTitle: "Vitajte v {app}",
     welcomeIntro:
-      "Satchel obchoduje pod „obchodníkom“ — jednou obchodnou identitou s vlastným seedom. Zatiaľ žiadneho nemáte: vytvorte si nového alebo importujte existujúcu obnovovaciu frázu a začnite.",
+      "{app} obchoduje pod „obchodníkom“ — jednou obchodnou identitou s vlastným seedom. Zatiaľ žiadneho nemáte: vytvorte si nového alebo importujte existujúcu obnovovaciu frázu a začnite.",
     importMerchant: "Importovať obchodníka",
     none: "Zatiaľ žiadni obchodníci.",
     switch: "prepnúť",
@@ -215,7 +215,7 @@ export const sk: Bundle = {
     recoveryLabel: "Obnovovacia fráza",
     encrypt: "Šifrovať",
     encryptDesc:
-      "Prístupová fráza chráni seed v pokoji. Zadávate ju raz za reláciu — Satchel ju nikdy neukladá. Poznámka: bezobslužné automatické vrátenie sa po reštarte pozastaví, kým ju znova nezadáte.",
+      "Prístupová fráza chráni seed v pokoji. Zadávate ju raz za reláciu — {app} ju nikdy neukladá. Poznámka: bezobslužné automatické vrátenie sa po reštarte pozastaví, kým ju znova nezadáte.",
     noPassphrase: "Bez prístupovej frázy (odporúčané)",
     noPassphraseDesc:
       "Automatické vrátenie funguje aj cez reštarty bez čohokoľvek na zadávanie — toto je len horúci tranzitný seed. Cena: prístup k súboru/hostiteľovi odhalí tranzitné kľúče a identitu tohto obchodníka.",
@@ -223,7 +223,7 @@ export const sk: Bundle = {
     passphrasePlaceholder: "zvoľte prístupovú frázu",
     revealTitle: "Zapíšte si svoju obnovovaciu frázu",
     revealBody:
-      "Ktokoľvek s týmito slovami ovláda horúce kľúče tohto obchodníka. Satchel si neuchováva žiadnu kópiu — uložte ju offline. Ďalej potvrdíte niekoľko slov.",
+      "Ktokoľvek s týmito slovami ovláda horúce kľúče tohto obchodníka. {app} si neuchováva žiadnu kópiu — uložte ju offline. Ďalej potvrdíte niekoľko slov.",
     ackLabel: "Zapísal som si svoju obnovovaciu frázu.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Nastaviť {label}",
@@ -304,10 +304,10 @@ export const sk: Bundle = {
   status: {
     notConnectedTitle: "Nepripojené k enginu",
     disconnectedBody:
-      "Satchel nedokáže dosiahnuť engine. Možno sa stále spúšťa, alebo sú pripojenia uzlov aktívneho obchodníka mimo prevádzky. Skúste znova alebo prepnite obchodníka cez výberník hore.",
-    openInSatchel: "Otvoriť toto v Satchel",
+      "{app} nedokáže dosiahnuť engine. Možno sa stále spúšťa, alebo sú pripojenia uzlov aktívneho obchodníka mimo prevádzky. Skúste znova alebo prepnite obchodníka cez výberník hore.",
+    openInSatchel: "Otvoriť toto v {app}",
     noTauriBody:
-      "Toto je používateľské rozhranie Satchel — na dosiahnutie enginu potrebuje most Tauri. Spustite desktopovú aplikáciu (cargo tauri dev) namiesto prehliadača.",
+      "Toto je používateľské rozhranie {app} — na dosiahnutie enginu potrebuje most Tauri. Spustite desktopovú aplikáciu (cargo tauri dev) namiesto prehliadača.",
   },
   settings: {
     title: "Nastavenia",
@@ -322,7 +322,7 @@ export const sk: Bundle = {
     themeDark: "Tmavá",
     themeLight: "Svetlá",
     themeSystem: "Systémová",
-    themeHint: "Vyberte, ako Satchel vyzerá. Systémová sa riadi nastavením vášho OS.",
+    themeHint: "Vyberte, ako {app} vyzerá. Systémová sa riadi nastavením vášho OS.",
     language: "Jazyk",
     languageHint: "Ďalšie jazyky pribudnú, keď budú prispené preklady.",
     network: "Sieť",
@@ -371,11 +371,11 @@ export const sk: Bundle = {
       "Id tejto inštalácie. Ak spúšťate rovnaký seed na viacerých strojoch, každý riadi vlastné swapy — ostatné sa v doku swapov zobrazujú len na čítanie ako „Iný stroj“ a tu ich môžete prevziať, ak sa niektorý zastaví. Používanie na viacerých strojoch je určené na prevzatie pri výpadku a obnovu, nie na obchodovanie z dvoch strojov naraz (zdieľajú jeden zostatok).",
     trustModel: "Kde žijú vaše kľúče",
     trustModelBody:
-      "Tajomstvá žijú v enginu, nikdy v Satchel. Seed obchodníka sedí v dátovom priečinku enginu (šifrovaný alebo v čistom texte — podľa vašej voľby); Satchel neukladá žiadny seed ani prístupovú frázu. Seed je horúci zámerne (iba tranzitné kľúče) — väčší výnos preposielajte do vlastnej studenej peňaženky.",
+      "Tajomstvá žijú v enginu, nikdy v {app}. Seed obchodníka sedí v dátovom priečinku enginu (šifrovaný alebo v čistom texte — podľa vašej voľby); {app} neukladá žiadny seed ani prístupovú frázu. Seed je horúci zámerne (iba tranzitné kľúče) — väčší výnos preposielajte do vlastnej studenej peňaženky.",
   },
   coins: {
     intro:
-      "Pripojte každú mincu k svojmu vlastnému uzlu. Prvá URL je vlastná peňaženka vášho uzla — financuje vaše swapové strany a prijíma výnos. Skôr než sa čokoľvek uloží, Satchel skontroluje genesis blok uzla, aby sa prostriedky nikdy nemohli poslať do nesprávneho reťazca. Pripojenia sa zdieľajú medzi všetkými vašimi obchodníkmi.",
+      "Pripojte každú mincu k svojmu vlastnému uzlu. Prvá URL je vlastná peňaženka vášho uzla — financuje vaše swapové strany a prijíma výnos. Skôr než sa čokoľvek uloží, {app} skontroluje genesis blok uzla, aby sa prostriedky nikdy nemohli poslať do nesprávneho reťazca. Pripojenia sa zdieľajú medzi všetkými vašimi obchodníkmi.",
     networkBadge: "Konfigurácia pre sieť {network}",
     needMerchant:
       "Najprv pripojte obchodníka — nastavenie mincí vyžaduje bežiaci engine. Použite výberník obchodníka vpravo hore.",
@@ -403,7 +403,7 @@ export const sk: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Pripojiť {coin}",
     setupIntro:
-      "Nasmerujte Satchel na svoj vlastný {sym} uzol. Nič sa neuloží, kým uzol neprejde kontrolou genesis bloku — vaše prostriedky sa kedykoľvek dotknú len skutočného reťazca {sym}.",
+      "Nasmerujte {app} na svoj vlastný {sym} uzol. Nič sa neuloží, kým uzol neprejde kontrolou genesis bloku — vaše prostriedky sa kedykoľvek dotknú len skutočného reťazca {sym}.",
     confirmationsLabel: "Potvrdení pred finalizáciou",
     confirmationsHint:
       "Ako hlboko musí byť financovanie alebo redeem na tomto reťazci, než na ňom swap zareaguje — bezpečnostná rezerva proti reorgu. Povolený rozsah {min}–{max}; nechajte prázdne pre odporúčanú predvolenú hodnotu ({default}), ktorá je zároveň maximom.",
@@ -476,7 +476,7 @@ export const sk: Bundle = {
     degradedWalletTip: "Server peňaženky je nedostupný — zostatok môže byť zastaraný a odosielanie prechádza na záložné servery.",
     degradedViewsTip: "{down} z {total} Electrum serverov je nedostupných — kryjú ich záložné servery.",
     intro:
-      "Toto sú peňaženky vašich vlastných uzlov (tých, ktoré engine používa na financovanie swapov a prijímanie výnosu) — vaše kľúče, váš stroj. Satchel nikdy nedrží vaše mince.",
+      "Toto sú peňaženky vašich vlastných uzlov (tých, ktoré engine používa na financovanie swapov a prijímanie výnosu) — vaše kľúče, váš stroj. {app} nikdy nedrží vaše mince.",
     hotSeedNudge:
       "Toto je míňacia peňaženka na horúcom seede, nie trezor — väčšie zostatky preposielajte do vlastnej studenej/jadrovej peňaženky.",
     notConnected: "Nepripojené",
@@ -562,7 +562,7 @@ export const sk: Bundle = {
   corkboard: {
     noBoardTitle: "Žiadny pripojený Corkboard",
     noBoardBody:
-      "Corkboard je zdieľaná nástenka, na ktorú makeri pripínajú ponuky. Nikdy nepáruje obchody ani nedrží mince — nasmerujte Satchel na ten, ktorému dôverujete, aby ste prehliadali a zverejňovali.",
+      "Corkboard je zdieľaná nástenka, na ktorú makeri pripínajú ponuky. Nikdy nepáruje obchody ani nedrží mince — nasmerujte {app} na ten, ktorému dôverujete, aby ste prehliadali a zverejňovali.",
     noPairs: "Žiadne dostupné páry",
     board: "Corkboard",
     boardSettings: "Konfigurovať v Nastaveniach",
@@ -570,7 +570,7 @@ export const sk: Bundle = {
     filterMine: "Moje",
     allPairs: "Všetky páry",
     wireMismatchTip:
-      "Túto ponuku zverejnila nekompatibilná verzia Satchelu — jeden z vás musí aktualizovať, kým budete môcť obchodovať.",
+      "Túto ponuku zverejnila nekompatibilná verzia {app}u — jeden z vás musí aktualizovať, kým budete môcť obchodovať.",
     allPairsTip:
       "Prehliadajte všetky páry na nástenke vrátane mincí, ktoré ste si nenastavili — tie ponuky sú iba na zobrazenie, kým mincu nepripojíte.",
     noOffers: "Žiadne ponuky, ktoré môžete práve teraz prijať",
@@ -667,7 +667,7 @@ export const sk: Bundle = {
     cancelConfirm: "Zrušiť swap",
     cancelKeep: "Ponechať ho",
     // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "zrušené v Satchel",
+    cancelReason: "zrušené v {app}",
     cancelBody:
       "Toto opúšťa swap skôr, než ste podfinancovali. Nič z vášho nie je ešte zamknuté, takže nič nestratíte — ponuka sa len nedokončí.",
     foreignGroup: "Iný stroj · {machine}",
@@ -743,7 +743,7 @@ export const sk: Bundle = {
     expand: "Rozbaliť log",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "nebeží vnútri Satchel — toto rozhranie potrebuje most Tauri",
+    noTauri: "nebeží vnútri {app} — toto rozhranie potrebuje most Tauri",
     startupError: "spustenie: {err}",
     notConnected: "nepripojené: {err}",
     connected: "pripojené k pactd {version}",
@@ -838,7 +838,7 @@ export const sk: Bundle = {
     tab: "Upozornenia",
     section: "Upozornenia na pracovnej ploche",
     intro:
-      "Swapy chvíľu trvajú a bežia samy — dostaňte systémové upozornenie, keď niektorý dosiahne míľnik, kým je Satchel na pozadí. Kým sa na okno pozeráte, nič sa nespustí.",
+      "Swapy chvíľu trvajú a bežia samy — dostaňte systémové upozornenie, keď niektorý dosiahne míľnik, kým je {app} na pozadí. Kým sa na okno pozeráte, nič sa nespustí.",
     master: "Povoliť upozornenia",
     masterHint: "Hlavný prepínač — zapne alebo vypne všetky upozornenia nižšie.",
     evStarted: "Swap spustený",
@@ -854,22 +854,22 @@ export const sk: Bundle = {
     evReorgHint:
       "Reorganizácia reťazca sa dotkla swapu, v ktorom ste — prebieha opätovná kontrola.",
     test: "Poslať testovacie upozornenie",
-    testTitle: "Satchel",
+    testTitle: "{app}",
     testBody: "Upozornenia fungujú.",
     denied:
-      "OS blokuje upozornenia — povoľte Satchel v systémových nastaveniach upozornení.",
+      "OS blokuje upozornenia — povoľte {app} v systémových nastaveniach upozornení.",
     testSent:
-      "Odovzdané OS. Ak sa žiadne upozornenie nezobrazilo: vývojové (nezabalené) zostavenia bývajú často potlačené — Windows spoľahlivo zobrazuje upozornenia len pre nainštalované aplikácie. Nainštalovaný Satchel upozorňuje normálne; skontrolujte aj režim Nerušiť / nastavenia upozornení.",
+      "Odovzdané OS. Ak sa žiadne upozornenie nezobrazilo: vývojové (nezabalené) zostavenia bývajú často potlačené — Windows spoľahlivo zobrazuje upozornenia len pre nainštalované aplikácie. Nainštalovaný {app} upozorňuje normálne; skontrolujte aj režim Nerušiť / nastavenia upozornení.",
     titleStarted: "Swap spustený",
     titleLocks: "Aktualizácia swapu",
     titleCompleted: "Swap dokončený",
     titleFailed: "Swap nedokončený",
     titleReorg: "Varovanie pred reorganizáciou",
     reorgBody: "{coin}: zistená reorganizácia reťazca — potvrdenia sa opätovne kontrolujú.",
-    trayNone: "Satchel — žiadne prebiehajúce swapy",
-    trayOne: "Satchel — 1 prebiehajúci swap",
-    trayMany: "Satchel — {count} prebiehajúcich swapov",
-    trayOpen: "Otvoriť Satchel",
+    trayNone: "{app} — žiadne prebiehajúce swapy",
+    trayOne: "{app} — 1 prebiehajúci swap",
+    trayMany: "{app} — {count} prebiehajúcich swapov",
+    trayOpen: "Otvoriť {app}",
     trayQuit: "Ukončiť",
   },
   exit: {
@@ -881,7 +881,7 @@ export const sk: Bundle = {
     liveBodyMany:
       "{count} swapov prebieha. Riadia sa on-chain timelockmi — engine musí bežať ďalej, aby pred termínom vykonal redeem alebo vrátenie.",
     keepRunningExplain:
-      "Zatvorenie okna ponechá engine bežať na pozadí, takže swap dokončí bez rozhrania. Satchel môžete kedykoľvek znova otvoriť a skontrolovať ho.",
+      "Zatvorenie okna ponechá engine bežať na pozadí, takže swap dokončí bez rozhrania. {app} môžete kedykoľvek znova otvoriť a skontrolovať ho.",
     forceQuitWarn: "Vynútené ukončenie teraz zastaví engine a môže spôsobiť stratu prostriedkov.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Ak chcete napriek tomu vynútene ukončiť, napíšte nižšie {word}.",
@@ -892,24 +892,24 @@ export const sk: Bundle = {
     forceQuit: "Vynútene ukončiť",
     offersTitle: "Máte zverejnené ponuky",
     offersBodyOne:
-      "1 vaša ponuka je stále na Corkboard. Ponuky nič nezamykajú, ale jej ponechaním môžu protistrany stále prijať, kým je Satchel zatvorený — engine prijatie obslúži.",
+      "1 vaša ponuka je stále na Corkboard. Ponuky nič nezamykajú, ale jej ponechaním môžu protistrany stále prijať, kým je {app} zatvorený — engine prijatie obslúži.",
     offersBodyMany:
-      "{count} vašich ponúk je stále na Corkboard. Ponuky nič nezamykajú, ale ich ponechaním môžu protistrany stále prijať, kým je Satchel zatvorený — engine prijatia obslúži.",
+      "{count} vašich ponúk je stále na Corkboard. Ponuky nič nezamykajú, ale ich ponechaním môžu protistrany stále prijať, kým je {app} zatvorený — engine prijatia obslúži.",
     withdrawExit: "Stiahnuť všetky a ukončiť",
     handoffFailed:
-      "Engine sa nepodarilo odovzdať na beh na pozadí: {err}. Satchel zostáva otvorený a engine ďalej stráži vaše swapy — odstráňte problém a skúste to znova.",
+      "Engine sa nepodarilo odovzdať na beh na pozadí: {err}. {app} zostáva otvorený a engine ďalej stráži vaše swapy — odstráňte problém a skúste to znova.",
   },
   unlock: {
     title: "Odomknúť obchodníka",
     body:
-      "Seed tohto obchodníka je šifrovaný. Zadajte jeho prístupovú frázu na odomknutie pre túto reláciu — Satchel ju drží iba v pamäti a pri ukončení ju zabudne.",
+      "Seed tohto obchodníka je šifrovaný. Zadajte jeho prístupovú frázu na odomknutie pre túto reláciu — {app} ju drží iba v pamäti a pri ukončení ju zabudne.",
     switchMerchant: "Prepnúť obchodníka",
     unlock: "Odomknúť",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Koľko je pre vás 1 {sym} vo vašich vlastných peniazoch — EUR, USD, RMB, v čomkoľvek, v čom uvažujete. Každý údaj ~Cash sa odvodzuje z vašich kurzov, zapamätaných pre každú mincu. Len na zobrazenie — Satchel nikdy nesťahuje ceny.",
+      "Koľko je pre vás 1 {sym} vo vašich vlastných peniazoch — EUR, USD, RMB, v čomkoľvek, v čom uvažujete. Každý údaj ~Cash sa odvodzuje z vašich kurzov, zapamätaných pre každú mincu. Len na zobrazenie — {app} nikdy nesťahuje ceny.",
     cashrateNoContext:
       "Tu je zošednuté — kurz sa viaže na pár, na ktorý sa práve pozeráte. Otvorte Corkboard alebo formulár ponuky a nastavte kurz pre mincu, v ktorej sa pár kótuje.",
     cashUnit: "~Cash",

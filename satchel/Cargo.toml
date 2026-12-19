@@ -6,6 +6,8 @@ license = "MIT"
 description = "Satchel - desktop app for PoCX trading: launches and supervises pactd, then opens the Pact UI"
 
 [build-dependencies]
+# The brand profile (brands/<SATCHEL_BRAND>/brand.json) as BRAND_* variables.
+brand = { path = "../brand" }
 tauri-build = { version = "2.6.3", features = [] }
 
 [dependencies]

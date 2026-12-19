@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const lt: Bundle = {
   app: {
-    name: "Satchel",
+    name: "{app}",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const lt: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Savarankiška saugykla — jūsų raktai, jūsų atsakomybė",
-    body: "Satchel atlieka nekustodinius atominius mainus: tik jūs valdote savo raktus, o prekiautojo sėkla laiko karštuosius tranzito raktus, kol mainai vyksta. Mainų protokolai (v1 HTLC ir v2 Taproot/MuSig2) yra peržiūrėti ir veikia mainnet tinkle. Pateikiama pagal MIT licenciją tokia, kokia yra, be jokios garantijos — pasidarykite atsarginę atkūrimo frazės kopiją ir naudokitės savo rizika.",
+    body: "{app} atlieka nekustodinius atominius mainus: tik jūs valdote savo raktus, o prekiautojo sėkla laiko karštuosius tranzito raktus, kol mainai vyksta. Mainų protokolai (v1 HTLC ir v2 Taproot/MuSig2) yra peržiūrėti ir veikia mainnet tinkle. Pateikiama pagal MIT licenciją tokia, kokia yra, be jokios garantijos — pasidarykite atsarginę atkūrimo frazės kopiją ir naudokitės savo rizika.",
   },
   nav: {
     public: "Vieša",
@@ -92,7 +92,7 @@ export const lt: Bundle = {
     makeSlip: "Sukurti lapelį",
     slipTitle: "Jūsų privataus pasiūlymo lapelis",
     slipExplainer:
-      "Nusiųskite tai savo draugui. Jis įklijuoja į Satchel, kad priimtų. Niekas neužrakinama; galioja iki {ttl}.",
+      "Nusiųskite tai savo draugui. Jis įklijuoja į {app}, kad priimtų. Niekas neužrakinama; galioja iki {ttl}.",
     copy: "Kopijuoti",
     copied: "Nukopijuota",
     makeAnother: "Sukurti kitą",
@@ -179,9 +179,9 @@ export const lt: Bundle = {
     intro:
       "Prekiautojas — tai viena prekybos tapatybė su savo sėkla ir mainų istorija. Prekiaujant per kitą prekiautoją kontekstai lieka nesusiejami (vienkartinė tapatybė). Pagrindinės jūsų monetos laikomos jūsų pačių piniginėje, ne čia.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Sveiki atvykę į Satchel",
+    welcomeTitle: "Sveiki atvykę į {app}",
     welcomeIntro:
-      "Satchel prekiauja per „prekiautoją“ — vieną prekybos tapatybę su savo sėkla. Kol kas jų neturite: sukurkite naują arba importuokite esamą atkūrimo frazę, kad pradėtumėte.",
+      "{app} prekiauja per „prekiautoją“ — vieną prekybos tapatybę su savo sėkla. Kol kas jų neturite: sukurkite naują arba importuokite esamą atkūrimo frazę, kad pradėtumėte.",
     importMerchant: "Importuoti prekiautoją",
     none: "Prekiautojų dar nėra.",
     switch: "perjungti",
@@ -215,7 +215,7 @@ export const lt: Bundle = {
     recoveryLabel: "Atkūrimo frazė",
     encrypt: "Užšifruoti",
     encryptDesc:
-      "Slaptafrazė apsaugo sėklą saugykloje. Ją įvedate kartą per sesiją — Satchel jos niekada nesaugo. Pastaba: automatinis grąžinimas be priežiūros sustabdomas po paleidimo iš naujo, kol jos vėl neįvesite.",
+      "Slaptafrazė apsaugo sėklą saugykloje. Ją įvedate kartą per sesiją — {app} jos niekada nesaugo. Pastaba: automatinis grąžinimas be priežiūros sustabdomas po paleidimo iš naujo, kol jos vėl neįvesite.",
     noPassphrase: "Be slaptafrazės (rekomenduojama)",
     noPassphraseDesc:
       "Automatinis grąžinimas veikia ir per pakartotinius paleidimus nieko nereikia įvesti — tai tik karšta tranzito sėkla. Kaina: prieiga prie failo/kompiuterio atskleidžia šio prekiautojo tranzito raktus ir tapatybę.",
@@ -223,7 +223,7 @@ export const lt: Bundle = {
     passphrasePlaceholder: "pasirinkite slaptafrazę",
     revealTitle: "Užsirašykite atkūrimo frazę",
     revealBody:
-      "Bet kas, turintis šiuos žodžius, valdo šio prekiautojo karštuosius raktus. Satchel nelaiko jokios kopijos — saugokite ją neprisijungę. Toliau patvirtinsite kelis žodžius.",
+      "Bet kas, turintis šiuos žodžius, valdo šio prekiautojo karštuosius raktus. {app} nelaiko jokios kopijos — saugokite ją neprisijungę. Toliau patvirtinsite kelis žodžius.",
     ackLabel: "Užsirašiau savo atkūrimo frazę.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Sukonfigūruoti {label}",
@@ -304,10 +304,10 @@ export const lt: Bundle = {
   status: {
     notConnectedTitle: "Neprijungta prie variklio",
     disconnectedBody:
-      "Satchel nepasiekia variklio. Jis dar gali būti paleidžiamas arba aktyvaus prekiautojo mazgo ryšiai gali neveikti. Bandykite dar kartą arba perjunkite prekiautoją iš parinkiklio viršuje.",
-    openInSatchel: "Atidaryti tai per Satchel",
+      "{app} nepasiekia variklio. Jis dar gali būti paleidžiamas arba aktyvaus prekiautojo mazgo ryšiai gali neveikti. Bandykite dar kartą arba perjunkite prekiautoją iš parinkiklio viršuje.",
+    openInSatchel: "Atidaryti tai per {app}",
     noTauriBody:
-      "Tai Satchel sąsaja — jai reikia Tauri tilto, kad pasiektų variklį. Paleiskite darbalaukio programą (cargo tauri dev), o ne naršyklę.",
+      "Tai {app} sąsaja — jai reikia Tauri tilto, kad pasiektų variklį. Paleiskite darbalaukio programą (cargo tauri dev), o ne naršyklę.",
   },
   settings: {
     title: "Nustatymai",
@@ -322,7 +322,7 @@ export const lt: Bundle = {
     themeDark: "Tamsi",
     themeLight: "Šviesi",
     themeSystem: "Sisteminė",
-    themeHint: "Pasirinkite, kaip atrodo Satchel. Sisteminė seka jūsų OS nustatymą.",
+    themeHint: "Pasirinkite, kaip atrodo {app}. Sisteminė seka jūsų OS nustatymą.",
     language: "Kalba",
     languageHint: "Daugiau kalbų atsiras, kai bus prisidėta vertimų.",
     network: "Tinklas",
@@ -371,11 +371,11 @@ export const lt: Bundle = {
       "Šio įdiegimo id. Jei tą pačią sėklą paleidžiate daugiau nei viename įrenginyje, kiekvienas valdo savo mainus — kiti rodomi tik skaitymui kaip „Kitas įrenginys“ mainų doke, ir jei vienas sustotų, galite juos perimti čia. Kelių įrenginių naudojimas skirtas atsarginiam perėmimui ir atkūrimui, o ne prekybai iš dviejų įrenginių vienu metu (jie dalijasi vienu likučiu).",
     trustModel: "Kur saugomi jūsų raktai",
     trustModelBody:
-      "Paslaptys laikomos variklyje, niekada Satchel programoje. Prekiautojo sėkla yra variklio duomenų aplanke (užšifruota arba atviru tekstu — jūsų pasirinkimas); Satchel nesaugo nei sėklos, nei slaptafrazės. Sėkla yra karšta pagal sumanymą (tik tranzito raktai) — didesnes pajamas perveskite į savo pačių šaltą piniginę.",
+      "Paslaptys laikomos variklyje, niekada {app} programoje. Prekiautojo sėkla yra variklio duomenų aplanke (užšifruota arba atviru tekstu — jūsų pasirinkimas); {app} nesaugo nei sėklos, nei slaptafrazės. Sėkla yra karšta pagal sumanymą (tik tranzito raktai) — didesnes pajamas perveskite į savo pačių šaltą piniginę.",
   },
   coins: {
     intro:
-      "Prijunkite kiekvieną monetą prie savo mazgo. Pirmasis URL yra jūsų mazgo paties piniginė — ji finansuoja jūsų mainų atkarpas ir gauna pajamas. Prieš ką nors įrašant Satchel patikrina mazgo genezės bloką, kad lėšos niekada nebūtų išsiųstos į netinkamą grandinę. Ryšiai bendrinami tarp visų jūsų prekiautojų.",
+      "Prijunkite kiekvieną monetą prie savo mazgo. Pirmasis URL yra jūsų mazgo paties piniginė — ji finansuoja jūsų mainų atkarpas ir gauna pajamas. Prieš ką nors įrašant {app} patikrina mazgo genezės bloką, kad lėšos niekada nebūtų išsiųstos į netinkamą grandinę. Ryšiai bendrinami tarp visų jūsų prekiautojų.",
     networkBadge: "Konfigūruojama {network} tinklui",
     needMerchant:
       "Pirmiausia prijunkite prekiautoją — monetų konfigūravimui reikia veikiančio variklio. Naudokite prekiautojo parinkiklį viršuje dešinėje.",
@@ -403,7 +403,7 @@ export const lt: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Prijungti {coin}",
     setupIntro:
-      "Nukreipkite Satchel į savo paties {sym} mazgą. Niekas neįrašoma, kol mazgas nepraeina genezės bloko patikros — jūsų lėšos visada liečia tik tikrą {sym} grandinę.",
+      "Nukreipkite {app} į savo paties {sym} mazgą. Niekas neįrašoma, kol mazgas nepraeina genezės bloko patikros — jūsų lėšos visada liečia tik tikrą {sym} grandinę.",
     confirmationsLabel: "Patvirtinimų prieš galutinį",
     confirmationsHint:
       "Kaip giliai finansavimas ar atpirkimas šioje grandinėje turi būti, kol mainai į jį reaguoja — reorganizacijos saugumo atsarga. Leistinas intervalas {min}–{max}; palikite tuščią rekomenduojamai numatytajai ({default}), kuri kartu yra ir maksimumas.",
@@ -476,7 +476,7 @@ export const lt: Bundle = {
     degradedWalletTip: "Piniginės serveris nepasiekiamas — likutis gali būti pasenęs, o siuntimai pereina į atsarginius serverius.",
     degradedViewsTip: "{down} iš {total} Electrum serverių nepasiekiami — dengia atsarginiai serveriai.",
     intro:
-      "Tai jūsų pačių mazgų piniginės (tos, kurias variklis naudoja mainams finansuoti ir pajamoms gauti) — jūsų raktai, jūsų kompiuteris. Satchel niekada nelaiko jūsų monetų.",
+      "Tai jūsų pačių mazgų piniginės (tos, kurias variklis naudoja mainams finansuoti ir pajamoms gauti) — jūsų raktai, jūsų kompiuteris. {app} niekada nelaiko jūsų monetų.",
     hotSeedNudge:
       "Tai išlaidų piniginė su karšta sėkla, ne saugykla — didesnius likučius perveskite į savo pačių šaltą / core piniginę.",
     notConnected: "Neprijungta",
@@ -562,7 +562,7 @@ export const lt: Bundle = {
   corkboard: {
     noBoardTitle: "Neprijungta jokia Corkboard",
     noBoardBody:
-      "Corkboard — tai bendra skelbimų lenta, kurioje sudarytojai prisega pasiūlymus. Ji niekada nesuderina sandorių ir nelaiko monetų — nukreipkite Satchel į tą, kuria pasitikite, kad naršytumėte ir skelbtumėte.",
+      "Corkboard — tai bendra skelbimų lenta, kurioje sudarytojai prisega pasiūlymus. Ji niekada nesuderina sandorių ir nelaiko monetų — nukreipkite {app} į tą, kuria pasitikite, kad naršytumėte ir skelbtumėte.",
     noPairs: "Porų nėra",
     board: "Corkboard",
     boardSettings: "Konfigūruoti skiltyje Nustatymai",
@@ -570,7 +570,7 @@ export const lt: Bundle = {
     filterMine: "Mano",
     allPairs: "Visos poros",
     wireMismatchTip:
-      "Šį pasiūlymą paskelbė nesuderinama „Satchel“ versija — vienas iš jūsų turi atsinaujinti, kad galėtumėte prekiauti.",
+      "Šį pasiūlymą paskelbė nesuderinama „{app}“ versija — vienas iš jūsų turi atsinaujinti, kad galėtumėte prekiauti.",
     allPairsTip:
       "Naršykite visas lentos poras, įskaitant monetas, kurių nesukonfigūravote — tie pasiūlymai yra tik peržiūrai, kol neprijungsite monetos.",
     noOffers: "Šiuo metu nėra pasiūlymų, kuriuos galėtumėte priimti",
@@ -667,7 +667,7 @@ export const lt: Bundle = {
     cancelConfirm: "Atšaukti mainus",
     cancelKeep: "Palikti",
     // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "atšaukta Satchel programoje",
+    cancelReason: "atšaukta {app} programoje",
     cancelBody:
       "Tai atsisako mainų prieš jums finansuojant. Niekas jūsų dar neužrakinta, todėl nieko neprarandate — pasiūlymas tiesiog nebus įvykdytas.",
     foreignGroup: "Kitas įrenginys · {machine}",
@@ -743,7 +743,7 @@ export const lt: Bundle = {
     expand: "Išskleisti žurnalą",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "nevykdoma Satchel viduje — šiai sąsajai reikia Tauri tilto",
+    noTauri: "nevykdoma {app} viduje — šiai sąsajai reikia Tauri tilto",
     startupError: "paleidimas: {err}",
     notConnected: "neprijungta: {err}",
     connected: "prisijungta prie pactd {version}",
@@ -838,7 +838,7 @@ export const lt: Bundle = {
     tab: "Pranešimai",
     section: "Darbalaukio pranešimai",
     intro:
-      "Mainai užtrunka ir vyksta savaime — gaukite OS pranešimą, kai jie pasiekia svarbų etapą, kol Satchel veikia fone. Kol žiūrite į langą, niekas nerodoma.",
+      "Mainai užtrunka ir vyksta savaime — gaukite OS pranešimą, kai jie pasiekia svarbų etapą, kol {app} veikia fone. Kol žiūrite į langą, niekas nerodoma.",
     master: "Įjungti pranešimus",
     masterHint: "Pagrindinis jungiklis — įjungia arba išjungia visus žemiau esančius pranešimus.",
     evStarted: "Mainai pradėti",
@@ -854,22 +854,22 @@ export const lt: Bundle = {
     evReorgHint:
       "Grandinės reorganizacija palietė mainus, kuriuose dalyvaujate — tikrinama iš naujo.",
     test: "Siųsti bandomąjį pranešimą",
-    testTitle: "Satchel",
+    testTitle: "{app}",
     testBody: "Pranešimai veikia.",
     denied:
-      "OS blokuoja pranešimus — leiskite Satchel sistemos pranešimų nustatymuose.",
+      "OS blokuoja pranešimus — leiskite {app} sistemos pranešimų nustatymuose.",
     testSent:
-      "Perduota OS. Jei pranešimas nepasirodė: kūrimo (nesupakuotos) versijos dažnai nuslopinamos — Windows patikimai rodo pranešimus tik įdiegtoms programoms. Įdiegta Satchel praneša įprastai; taip pat patikrinkite režimą „Netrukdyti“ / pranešimų nustatymus.",
+      "Perduota OS. Jei pranešimas nepasirodė: kūrimo (nesupakuotos) versijos dažnai nuslopinamos — Windows patikimai rodo pranešimus tik įdiegtoms programoms. Įdiegta {app} praneša įprastai; taip pat patikrinkite režimą „Netrukdyti“ / pranešimų nustatymus.",
     titleStarted: "Mainai pradėti",
     titleLocks: "Mainų atnaujinimas",
     titleCompleted: "Mainai baigti",
     titleFailed: "Mainai neužbaigti",
     titleReorg: "Reorg įspėjimas",
     reorgBody: "{coin}: aptikta grandinės reorganizacija — patvirtinimai tikrinami iš naujo.",
-    trayNone: "Satchel — vykstančių mainų nėra",
-    trayOne: "Satchel — vyksta 1 mainai",
-    trayMany: "Satchel — vyksta {count} mainai(-ų)",
-    trayOpen: "Atidaryti Satchel",
+    trayNone: "{app} — vykstančių mainų nėra",
+    trayOne: "{app} — vyksta 1 mainai",
+    trayMany: "{app} — vyksta {count} mainai(-ų)",
+    trayOpen: "Atidaryti {app}",
     trayQuit: "Išeiti",
   },
   exit: {
@@ -881,7 +881,7 @@ export const lt: Bundle = {
     liveBodyMany:
       "{count} mainų pusiaukelėje. Juos valdo grandinės laiko užraktai — variklis turi toliau veikti, kad atpirktų ar grąžintų prieš terminą.",
     keepRunningExplain:
-      "Uždarius langą variklis lieka veikti fone, todėl jis užbaigia mainus be sąsajos. Galite vėl atidaryti Satchel bet kada, kad patikrintumėte.",
+      "Uždarius langą variklis lieka veikti fone, todėl jis užbaigia mainus be sąsajos. Galite vėl atidaryti {app} bet kada, kad patikrintumėte.",
     forceQuitWarn: "Priverstinis išjungimas dabar sustabdo variklį ir gali prarasti lėšas.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Norėdami vis tiek priverstinai išjungti, įveskite {word} žemiau.",
@@ -892,24 +892,24 @@ export const lt: Bundle = {
     forceQuit: "Priverstinai išjungti",
     offersTitle: "Turite paskelbtų pasiūlymų",
     offersBodyOne:
-      "1 jūsų pasiūlymas vis dar yra Corkboard lentoje. Pasiūlymai nieko neužrakina, bet palikus jį kontrahentai vis tiek gali jį priimti, kol Satchel uždaryta — variklis aptarnaus priėmimą.",
+      "1 jūsų pasiūlymas vis dar yra Corkboard lentoje. Pasiūlymai nieko neužrakina, bet palikus jį kontrahentai vis tiek gali jį priimti, kol {app} uždaryta — variklis aptarnaus priėmimą.",
     offersBodyMany:
-      "{count} jūsų pasiūlymų vis dar yra Corkboard lentoje. Pasiūlymai nieko neužrakina, bet palikus juos kontrahentai vis tiek gali juos priimti, kol Satchel uždaryta — variklis aptarnaus priėmimus.",
+      "{count} jūsų pasiūlymų vis dar yra Corkboard lentoje. Pasiūlymai nieko neužrakina, bet palikus juos kontrahentai vis tiek gali juos priimti, kol {app} uždaryta — variklis aptarnaus priėmimus.",
     withdrawExit: "Pašalinti visus ir išeiti",
     handoffFailed:
-      "Nepavyko perduoti variklio, kad jis toliau veiktų fone: {err}. Satchel lieka atidarytas, o variklis toliau stebi jūsų mainus — pašalinkite problemą ir bandykite dar kartą.",
+      "Nepavyko perduoti variklio, kad jis toliau veiktų fone: {err}. {app} lieka atidarytas, o variklis toliau stebi jūsų mainus — pašalinkite problemą ir bandykite dar kartą.",
   },
   unlock: {
     title: "Atrakinti prekiautoją",
     body:
-      "Šio prekiautojo sėkla užšifruota. Įveskite jos slaptafrazę, kad atrakintumėte šiai sesijai — Satchel laiko ją tik atmintyje ir pamiršta išeidama.",
+      "Šio prekiautojo sėkla užšifruota. Įveskite jos slaptafrazę, kad atrakintumėte šiai sesijai — {app} laiko ją tik atmintyje ir pamiršta išeidama.",
     switchMerchant: "Perjungti prekiautoją",
     unlock: "Atrakinti",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Kiek, jūsų manymu, 1 {sym} vertas jūsų pačių pinigais — EUR, USD, RMB, kuo tik mąstote. Kiekvienas ~Cash skaičius kildinamas iš jūsų kursų, įsimenamų kiekvienai monetai. Tik rodymui — Satchel niekada neparsisiunčia kainų.",
+      "Kiek, jūsų manymu, 1 {sym} vertas jūsų pačių pinigais — EUR, USD, RMB, kuo tik mąstote. Kiekvienas ~Cash skaičius kildinamas iš jūsų kursų, įsimenamų kiekvienai monetai. Tik rodymui — {app} niekada neparsisiunčia kainų.",
     cashrateNoContext:
       "Čia papilkinta — kursas susiejamas su pora, kurią žiūrite. Atidarykite Corkboard arba pasiūlymo formą, kad nustatytumėte jos kotiruojamos monetos kursą.",
     cashUnit: "~Cash",

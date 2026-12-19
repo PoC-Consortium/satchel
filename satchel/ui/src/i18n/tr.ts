@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const tr: Bundle = {
   app: {
-    name: "Satchel",
+    name: "{app}",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const tr: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Kendi varlık koruması — anahtarlar sizin, sorumluluk sizin",
-    body: "Satchel saklama gerektirmeyen atomik takaslar gerçekleştirir: anahtarlarınızı yalnızca siz tutarsınız ve bir takas yürürken bir satıcının seed'i sıcak transit anahtarlarını tutar. Takas protokolleri (v1 HTLC ve v2 Taproot/MuSig2) incelenmiş olup mainnet üzerinde canlıdır. MIT lisanslıdır ve hiçbir garanti olmaksızın olduğu gibi sunulur — kurtarma ifadenizi yedekleyin ve riski kendinize ait olmak üzere kullanın.",
+    body: "{app} saklama gerektirmeyen atomik takaslar gerçekleştirir: anahtarlarınızı yalnızca siz tutarsınız ve bir takas yürürken bir satıcının seed'i sıcak transit anahtarlarını tutar. Takas protokolleri (v1 HTLC ve v2 Taproot/MuSig2) incelenmiş olup mainnet üzerinde canlıdır. MIT lisanslıdır ve hiçbir garanti olmaksızın olduğu gibi sunulur — kurtarma ifadenizi yedekleyin ve riski kendinize ait olmak üzere kullanın.",
   },
   nav: {
     public: "Herkese açık",
@@ -92,7 +92,7 @@ export const tr: Bundle = {
     makeSlip: "Fiş oluştur",
     slipTitle: "Özel teklif fişiniz",
     slipExplainer:
-      "Bunu arkadaşınıza gönderin. Almak için Satchel'a yapıştırırlar. Hiçbir şey kilitlenmez; {ttl} içinde geçerliliğini yitirir.",
+      "Bunu arkadaşınıza gönderin. Almak için {app}'a yapıştırırlar. Hiçbir şey kilitlenmez; {ttl} içinde geçerliliğini yitirir.",
     copy: "Kopyala",
     copied: "Kopyalandı",
     makeAnother: "Bir tane daha oluştur",
@@ -179,9 +179,9 @@ export const tr: Bundle = {
     intro:
       "Bir satıcı, tek bir işlem kimliğidir — kendi seed'i ve takas geçmişi vardır. Farklı bir satıcı altında işlem yapmak, bağlamları birbirine bağlanamaz tutar (tek kullanımlık bir kimlik). Ana coin'leriniz burada değil, kendi cüzdanınızda durur.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Satchel'a hoş geldiniz",
+    welcomeTitle: "{app}'a hoş geldiniz",
     welcomeIntro:
-      "Satchel, kendi seed'ine sahip tek bir işlem kimliği olan bir “satıcı” altında işlem yapar. Henüz hiçbiriniz yok: yeni bir tane oluşturun veya başlamak için mevcut bir kurtarma ifadesini içe aktarın.",
+      "{app}, kendi seed'ine sahip tek bir işlem kimliği olan bir “satıcı” altında işlem yapar. Henüz hiçbiriniz yok: yeni bir tane oluşturun veya başlamak için mevcut bir kurtarma ifadesini içe aktarın.",
     importMerchant: "Bir satıcı içe aktar",
     none: "Henüz satıcı yok.",
     switch: "değiştir",
@@ -215,7 +215,7 @@ export const tr: Bundle = {
     recoveryLabel: "Kurtarma ifadesi",
     encrypt: "Şifrele",
     encryptDesc:
-      "Bir parola, seed'i beklerken korur. Oturum başına bir kez girersiniz — Satchel onu asla saklamaz. Not: Yeniden başlatmadan sonra, siz onu tekrar girene kadar gözetimsiz otomatik geri ödeme duraklar.",
+      "Bir parola, seed'i beklerken korur. Oturum başına bir kez girersiniz — {app} onu asla saklamaz. Not: Yeniden başlatmadan sonra, siz onu tekrar girene kadar gözetimsiz otomatik geri ödeme duraklar.",
     noPassphrase: "Parola yok (önerilir)",
     noPassphraseDesc:
       "Otomatik geri ödeme, hiçbir şey girmeden yeniden başlatmalar boyunca çalışmaya devam eder — bu yalnızca sıcak bir transit seed'idir. Bedeli: dosya/ana makine erişimi, bu satıcının transit anahtarlarını + kimliğini açığa çıkarır.",
@@ -223,7 +223,7 @@ export const tr: Bundle = {
     passphrasePlaceholder: "bir parola seçin",
     revealTitle: "Kurtarma ifadenizi yazın",
     revealBody:
-      "Bu sözcüklere sahip herkes bu satıcının sıcak anahtarlarını kontrol eder. Satchel hiçbir kopya tutmaz — çevrimdışı saklayın. Sonraki adımda birkaç sözcüğü onaylayacaksınız.",
+      "Bu sözcüklere sahip herkes bu satıcının sıcak anahtarlarını kontrol eder. {app} hiçbir kopya tutmaz — çevrimdışı saklayın. Sonraki adımda birkaç sözcüğü onaylayacaksınız.",
     ackLabel: "Kurtarma ifademi yazdım.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "{label} kurulumu",
@@ -304,10 +304,10 @@ export const tr: Bundle = {
   status: {
     notConnectedTitle: "Motora bağlı değil",
     disconnectedBody:
-      "Satchel motora ulaşamıyor. Hâlâ başlıyor olabilir veya etkin satıcının düğüm bağlantıları kesilmiş olabilir. Yeniden deneyin veya yukarıdaki seçiciden satıcı değiştirin.",
-    openInSatchel: "Bunu Satchel'da aç",
+      "{app} motora ulaşamıyor. Hâlâ başlıyor olabilir veya etkin satıcının düğüm bağlantıları kesilmiş olabilir. Yeniden deneyin veya yukarıdaki seçiciden satıcı değiştirin.",
+    openInSatchel: "Bunu {app}'da aç",
     noTauriBody:
-      "Bu, Satchel'ın arayüzüdür — motora ulaşmak için Tauri köprüsüne ihtiyaç duyar. Tarayıcı yerine masaüstü uygulamasını (cargo tauri dev) başlatın.",
+      "Bu, {app}'ın arayüzüdür — motora ulaşmak için Tauri köprüsüne ihtiyaç duyar. Tarayıcı yerine masaüstü uygulamasını (cargo tauri dev) başlatın.",
   },
   settings: {
     title: "Ayarlar",
@@ -322,7 +322,7 @@ export const tr: Bundle = {
     themeDark: "Koyu",
     themeLight: "Açık",
     themeSystem: "Sistem",
-    themeHint: "Satchel'ın görünümünü seçin. Sistem, işletim sisteminizin ayarını izler.",
+    themeHint: "{app}'ın görünümünü seçin. Sistem, işletim sisteminizin ayarını izler.",
     language: "Dil",
     languageHint: "Çeviriler katkıda bulundukça daha fazla dil eklenecek.",
     network: "Ağ",
@@ -371,11 +371,11 @@ export const tr: Bundle = {
       "Bu kurulumun kimliği. Aynı seed'i birden fazla makinede çalıştırırsanız, her biri kendi takaslarını yürütür — diğerleri takas panelinde salt okunur olarak \"Başka makine\" şeklinde görünür ve biri durursa onları buradan devralabilirsiniz. Birden fazla makine kullanımı, yük devretme ve kurtarma içindir, aynı anda iki makineden işlem yapmak için değil (tek bir bakiyeyi paylaşırlar).",
     trustModel: "Anahtarlarınız nerede yaşar",
     trustModelBody:
-      "Gizli bilgiler motorda yaşar, asla Satchel'da değil. Satıcı seed'i, motorun veri klasöründe durur (şifreli veya düz metin — seçim sizin); Satchel hiçbir seed veya parola saklamaz. Seed tasarım gereği sıcaktır (yalnızca transit anahtarları) — kayda değer gelirleri kendi soğuk cüzdanınıza süpürün.",
+      "Gizli bilgiler motorda yaşar, asla {app}'da değil. Satıcı seed'i, motorun veri klasöründe durur (şifreli veya düz metin — seçim sizin); {app} hiçbir seed veya parola saklamaz. Seed tasarım gereği sıcaktır (yalnızca transit anahtarları) — kayda değer gelirleri kendi soğuk cüzdanınıza süpürün.",
   },
   coins: {
     intro:
-      "Her coin'i kendi düğümünüze bağlayın. İlk URL, düğümünüzün kendi cüzdanıdır — takas bacaklarınızı fonlar ve gelirleri alır. Hiçbir şey kaydedilmeden önce, fonlar asla yanlış zincire gönderilemesin diye Satchel düğümün genesis bloğunu kontrol eder. Bağlantılar tüm satıcılarınız arasında paylaşılır.",
+      "Her coin'i kendi düğümünüze bağlayın. İlk URL, düğümünüzün kendi cüzdanıdır — takas bacaklarınızı fonlar ve gelirleri alır. Hiçbir şey kaydedilmeden önce, fonlar asla yanlış zincire gönderilemesin diye {app} düğümün genesis bloğunu kontrol eder. Bağlantılar tüm satıcılarınız arasında paylaşılır.",
     networkBadge: "{network} ağı için yapılandırılıyor",
     needMerchant:
       "Önce bir satıcı bağlayın — coin kurulumu için motorun çalışıyor olması gerekir. Sağ üstteki satıcı seçicisini kullanın.",
@@ -403,7 +403,7 @@ export const tr: Bundle = {
     // CoinSetup dialog.
     setupTitle: "{coin} bağla",
     setupIntro:
-      "Satchel'ı kendi {sym} düğümünüze yönlendirin. Düğüm bir genesis-bloğu kontrolünden geçene kadar hiçbir şey kaydedilmez — fonlarınız yalnızca gerçek {sym} zincirine dokunur.",
+      "{app}'ı kendi {sym} düğümünüze yönlendirin. Düğüm bir genesis-bloğu kontrolünden geçene kadar hiçbir şey kaydedilmez — fonlarınız yalnızca gerçek {sym} zincirine dokunur.",
     confirmationsLabel: "Kesinleşmeden önceki onay sayısı",
     confirmationsHint:
       "Bu zincirdeki bir fonlama veya geri almanın, bir takas ona göre hareket etmeden önce ne kadar derin olması gerektiği — reorg güvenlik payı. İzin verilen aralık {min}–{max}; önerilen varsayılan ({default}) için boş bırakın — bu aynı zamanda en yüksek değerdir.",
@@ -476,7 +476,7 @@ export const tr: Bundle = {
     degradedWalletTip: "Cüzdan sunucusuna erişilemiyor — bakiye eski olabilir, gönderimler yedek sunuculara geçer.",
     degradedViewsTip: "{down} / {total} Electrum sunucusu erişilemez durumda — yedek sunucular devrede.",
     intro:
-      "Bunlar, kendi düğümlerinizin cüzdanlarıdır (motorun takasları fonlamak ve gelirleri almak için kullandıkları) — anahtarlar sizin, makine sizin. Satchel asla coin'lerinizi tutmaz.",
+      "Bunlar, kendi düğümlerinizin cüzdanlarıdır (motorun takasları fonlamak ve gelirleri almak için kullandıkları) — anahtarlar sizin, makine sizin. {app} asla coin'lerinizi tutmaz.",
     hotSeedNudge:
       "Bu, bir kasa değil, sıcak bir seed üzerindeki harcama cüzdanıdır — kayda değer bakiyeleri kendi soğuk/core cüzdanınıza süpürün.",
     notConnected: "Bağlı değil",
@@ -562,7 +562,7 @@ export const tr: Bundle = {
   corkboard: {
     noBoardTitle: "Bağlı Corkboard yok",
     noBoardBody:
-      "Bir Corkboard, maker'ların teklif iğnelediği paylaşımlı bir ilan panosudur. Asla takasları eşleştirmez veya coin tutmaz — göz atmak ve yayınlamak için Satchel'ı güvendiğiniz birine yönlendirin.",
+      "Bir Corkboard, maker'ların teklif iğnelediği paylaşımlı bir ilan panosudur. Asla takasları eşleştirmez veya coin tutmaz — göz atmak ve yayınlamak için {app}'ı güvendiğiniz birine yönlendirin.",
     noPairs: "Mevcut parite yok",
     board: "Corkboard",
     boardSettings: "Ayarlar'dan yapılandır",
@@ -570,7 +570,7 @@ export const tr: Bundle = {
     filterMine: "Benimkiler",
     allPairs: "Tüm pariteler",
     wireMismatchTip:
-      "Bu teklif uyumsuz bir Satchel sürümünden gönderildi — takas yapabilmeniz için birinizin güncellemesi gerekiyor.",
+      "Bu teklif uyumsuz bir {app} sürümünden gönderildi — takas yapabilmeniz için birinizin güncellemesi gerekiyor.",
     allPairsTip:
       "Kurmadığınız coin'ler dahil panodaki her pariteye göz atın — o teklifler, coin'i bağlayana kadar yalnızca görüntülenebilir.",
     noOffers: "Şu anda alabileceğiniz teklif yok",
@@ -667,7 +667,7 @@ export const tr: Bundle = {
     cancelConfirm: "Takası iptal et",
     cancelKeep: "Devam ettir",
     // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "Satchel'da iptal edildi",
+    cancelReason: "{app}'da iptal edildi",
     cancelBody:
       "Bu, siz fonlamadan önce takası terk eder. Henüz size ait hiçbir şey kilitli değil, bu yüzden hiçbir şey kaybetmezsiniz — teklif yalnızca tamamlanmaz.",
     foreignGroup: "Başka makine · {machine}",
@@ -743,7 +743,7 @@ export const tr: Bundle = {
     expand: "Günlüğü genişlet",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "Satchel içinde çalışmıyor — bu arayüz Tauri köprüsüne ihtiyaç duyar",
+    noTauri: "{app} içinde çalışmıyor — bu arayüz Tauri köprüsüne ihtiyaç duyar",
     startupError: "başlatma: {err}",
     notConnected: "bağlı değil: {err}",
     connected: "pactd {version} öğesine bağlandı",
@@ -838,7 +838,7 @@ export const tr: Bundle = {
     tab: "Bildirimler",
     section: "Masaüstü bildirimleri",
     intro:
-      "Takaslar zaman alır ve kendi kendine yürür — Satchel arka plandayken bir takas bir dönüm noktasına ulaştığında işletim sistemi bildirimi alın. Pencereye bakarken hiçbir şey tetiklenmez.",
+      "Takaslar zaman alır ve kendi kendine yürür — {app} arka plandayken bir takas bir dönüm noktasına ulaştığında işletim sistemi bildirimi alın. Pencereye bakarken hiçbir şey tetiklenmez.",
     master: "Bildirimleri etkinleştir",
     masterHint: "Ana anahtar — aşağıdaki her bildirimi açar veya kapatır.",
     evStarted: "Takas başladı",
@@ -854,22 +854,22 @@ export const tr: Bundle = {
     evReorgHint:
       "Bir zincir yeniden düzenlenmesi, içinde olduğunuz bir takasa dokundu — yeniden denetleniyor.",
     test: "Test bildirimi gönder",
-    testTitle: "Satchel",
+    testTitle: "{app}",
     testBody: "Bildirimler çalışıyor.",
     denied:
-      "İşletim sistemi bildirimleri engelliyor — sistem bildirim ayarlarından Satchel'a izin verin.",
+      "İşletim sistemi bildirimleri engelliyor — sistem bildirim ayarlarından {app}'a izin verin.",
     testSent:
-      "İşletim sistemine iletildi. Bildirim görünmediyse: geliştirme (paketlenmemiş) derlemeleri çoğu zaman bastırılır — Windows, toast bildirimlerini yalnızca yüklü uygulamalar için güvenilir şekilde gösterir. Yüklü Satchel normal şekilde bildirir; ayrıca Rahatsız Etmeyin / bildirim ayarlarını kontrol edin.",
+      "İşletim sistemine iletildi. Bildirim görünmediyse: geliştirme (paketlenmemiş) derlemeleri çoğu zaman bastırılır — Windows, toast bildirimlerini yalnızca yüklü uygulamalar için güvenilir şekilde gösterir. Yüklü {app} normal şekilde bildirir; ayrıca Rahatsız Etmeyin / bildirim ayarlarını kontrol edin.",
     titleStarted: "Takas başladı",
     titleLocks: "Takas güncellemesi",
     titleCompleted: "Takas tamamlandı",
     titleFailed: "Takas tamamlanmadı",
     titleReorg: "Reorg uyarısı",
     reorgBody: "{coin}: zincir yeniden düzenlenmesi algılandı — onaylar yeniden denetleniyor.",
-    trayNone: "Satchel — yürürlükte takas yok",
-    trayOne: "Satchel — 1 takas yürürlükte",
-    trayMany: "Satchel — {count} takas yürürlükte",
-    trayOpen: "Satchel'ı aç",
+    trayNone: "{app} — yürürlükte takas yok",
+    trayOne: "{app} — 1 takas yürürlükte",
+    trayMany: "{app} — {count} takas yürürlükte",
+    trayOpen: "{app}'ı aç",
     trayQuit: "Çık",
   },
   exit: {
@@ -881,7 +881,7 @@ export const tr: Bundle = {
     liveBodyMany:
       "{count} takas yürürlükte. Zincir üzeri zaman kilitleriyle yönetilir — motor, son tarihten önce geri almak veya geri ödemek için çalışmaya devam etmelidir.",
     keepRunningExplain:
-      "Pencereyi kapatmak motoru arka planda çalışır durumda tutar, böylece takası penceresiz tamamlar. Kontrol etmek için Satchel'ı istediğiniz zaman yeniden açabilirsiniz.",
+      "Pencereyi kapatmak motoru arka planda çalışır durumda tutar, böylece takası penceresiz tamamlar. Kontrol etmek için {app}'ı istediğiniz zaman yeniden açabilirsiniz.",
     forceQuitWarn: "Şimdi zorla çıkmak motoru durdurur ve fon kaybına neden olabilir.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Yine de zorla çıkmak için aşağıya {word} yazın.",
@@ -892,24 +892,24 @@ export const tr: Bundle = {
     forceQuit: "Zorla çık",
     offersTitle: "Yayınlanmış teklifleriniz var",
     offersBodyOne:
-      "Size ait 1 teklif hâlâ Corkboard'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, Satchel kapalıyken karşı tarafların onu yine de alabileceği anlamına gelir — motor almayı işleyecek.",
+      "Size ait 1 teklif hâlâ Corkboard'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, {app} kapalıyken karşı tarafların onu yine de alabileceği anlamına gelir — motor almayı işleyecek.",
     offersBodyMany:
-      "Size ait {count} teklif hâlâ Corkboard'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, Satchel kapalıyken karşı tarafların onları yine de alabileceği anlamına gelir — motor almaları işleyecek.",
+      "Size ait {count} teklif hâlâ Corkboard'da. Teklifler hiçbir şey kilitlemez, ancak bırakmak, {app} kapalıyken karşı tarafların onları yine de alabileceği anlamına gelir — motor almaları işleyecek.",
     withdrawExit: "Tümünü geri çek ve çık",
     handoffFailed:
-      "Motor arka planda çalışmaya devam etmesi için devredilemedi: {err}. Satchel açık kalır ve motor takaslarınızı izlemeye devam eder — sorunu giderip yeniden deneyin.",
+      "Motor arka planda çalışmaya devam etmesi için devredilemedi: {err}. {app} açık kalır ve motor takaslarınızı izlemeye devam eder — sorunu giderip yeniden deneyin.",
   },
   unlock: {
     title: "Satıcının kilidini aç",
     body:
-      "Bu satıcının seed'i şifrelenmiş. Bu oturum için kilidini açmak üzere parolasını girin — Satchel onu yalnızca bellekte tutar ve çıkışta unutur.",
+      "Bu satıcının seed'i şifrelenmiş. Bu oturum için kilidini açmak üzere parolasını girin — {app} onu yalnızca bellekte tutar ve çıkışta unutur.",
     switchMerchant: "Satıcı değiştir",
     unlock: "Kilidini aç",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "1 {sym} için kendi paranızla biçtiğiniz değer — EUR, USD, RMB, hangi parayla düşünüyorsanız. Her ~Cash rakamı, coin başına hatırlanan kurlarınızdan türetilir. Yalnızca görüntüleme amaçlı — Satchel asla fiyat çekmez.",
+      "1 {sym} için kendi paranızla biçtiğiniz değer — EUR, USD, RMB, hangi parayla düşünüyorsanız. Her ~Cash rakamı, coin başına hatırlanan kurlarınızdan türetilir. Yalnızca görüntüleme amaçlı — {app} asla fiyat çekmez.",
     cashrateNoContext:
       "Burada soluk — kur, baktığınız pariteye bağlanır. Paritenin kotasyon coin'i için kuru ayarlamak üzere Corkboard'ı veya bir teklif formunu açın.",
     cashUnit: "~Cash",

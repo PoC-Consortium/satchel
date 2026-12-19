@@ -1,5 +1,19 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+
+// The brand profile ("one network, many faces", see brands/README.md): the
+// same SATCHEL_BRAND variable the Rust builds read selects brands/<name>/.
+// Its brand.json is compiled in as `__BRAND__`, its folder is importable as
+// `@brand/...`, and its window title goes into index.html.
+const brandDir = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../brands",
+  process.env.SATCHEL_BRAND || "satchel",
+);
+const brand = JSON.parse(readFileSync(resolve(brandDir, "brand.json"), "utf8"));
 
 // Satchel's frontend build. Output goes to `ui/dist`, which tauri.conf.json
 // points `frontendDist` at (and which `tauri::generate_context!()` embeds at
@@ -10,7 +24,15 @@ import react from "@vitejs/plugin-react";
 // makes a port clash fail loudly instead of silently moving the HMR server
 // out from under Tauri.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "brand-title",
+      transformIndexHtml: (html: string) => html.replace("%BRAND_TITLE%", brand.window_title),
+    },
+  ],
+  define: { __BRAND__: JSON.stringify(brand) },
+  resolve: { alias: { "@brand": brandDir } },
   // Relative base so the embedded assets resolve under Tauri's custom
   // protocol (tauri://localhost) rather than an absolute host root.
   base: "./",
@@ -29,5 +51,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
+    // The brand folder lives outside the UI root.
+    fs: { allow: [".", brandDir] },
   },
 });
