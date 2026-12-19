@@ -24,7 +24,7 @@ use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 
 use crate::params::{HeaderFormat, Network};
-use crate::registry::Capabilities;
+use crate::registry::{Capabilities, SwapPolicy};
 
 /// The `coin.toml` document of one pack.
 #[derive(Debug, Deserialize)]
@@ -67,17 +67,36 @@ pub struct NetEntry {
     /// 0.1); defaults to 0.1 (Core v30's relay floor).
     #[serde(default)]
     pub min_feerate_sat_vb: Option<f64>,
+    /// Flat dust floor in base units, on top of the per-script dust rule
+    /// (see `ChainParams::dust_floor_sat`). Optional; default 0 = the
+    /// per-script rule only. Dogecoin-family nodes: 1_000_000 (0.01 coin).
+    #[serde(default)]
+    pub dust_floor_sat: Option<u64>,
+    /// Swap policy: how far (seconds) a time-locked spend can confirm BEFORE
+    /// its locktime on this chain. 0 (the default) for chains that enforce
+    /// BIP113 (locktime vs. median time past). A chain that never activated
+    /// BIP113 checks locktimes against the block timestamp, which a miner may
+    /// set up to 2 h ahead: 7200.
+    #[serde(default)]
+    pub locktime_skew_secs: Option<u64>,
+    /// Swap policy: default confirmation depth for this chain. Optional;
+    /// absent = the engine's generic rule by block spacing.
+    #[serde(default)]
+    pub default_confirmations: Option<u32>,
     pub consensus: ConsensusEntry,
 }
 
 /// `[<network>].consensus` — the chain facts.
 #[derive(Debug, Deserialize)]
 pub struct ConsensusEntry {
-    /// The two fields a Core-RPC coin actually needs at runtime: the chain's
-    /// genesis hash (verified against the node, `getblockhash 0`) and its bech32
-    /// HRP (output addresses). Everything else below is optional.
     /// Genesis block hash, 32-byte hex in display (big-endian) order.
+    /// Verified against the backend (`getblockhash 0`) before funds move.
     pub genesis_hash: String,
+    /// bech32 HRP of the chain's SegWit addresses. Required for a chain with
+    /// `segwit_v0` or `taproot`; omitted (or empty) for a chain without
+    /// SegWit addresses, which is then base58-only and needs
+    /// `p2pkh_prefix`/`p2sh_prefix`.
+    #[serde(default)]
     pub bech32_hrp: String,
 
     /// `"bitcoin"` (80-byte header) | `"pocx"` (286-byte header). **Optional** —
@@ -132,6 +151,8 @@ pub struct BuiltParams {
     pub genesis_hash: String,
     pub target_spacing_secs: u32,
     pub min_feerate_sat_kvb: u64,
+    pub dust_floor_sat: u64,
+    pub policy: SwapPolicy,
 }
 
 /// The pack format this engine reads.
@@ -161,7 +182,13 @@ pub fn parse_pack(toml_str: &str) -> Result<BuiltCoin> {
         taproot: c.capabilities.taproot,
     };
     let net = |network, entry: &Option<NetEntry>| {
-        build_params(&id, network, entry.as_ref(), c.target_spacing_secs)
+        build_params(
+            &id,
+            network,
+            entry.as_ref(),
+            c.target_spacing_secs,
+            capabilities,
+        )
     };
     let mainnet = net(Network::Mainnet, &c.mainnet)?;
     let testnet = net(Network::Testnet, &c.testnet)?;
@@ -189,6 +216,7 @@ fn build_params(
     network: Network,
     entry: Option<&NetEntry>,
     target_spacing_secs: u32,
+    capabilities: Capabilities,
 ) -> Result<Option<BuiltParams>> {
     let Some(entry) = entry else { return Ok(None) };
     // Per-network fee floor; absent → Core v30's 0.1 sat/vB. Human sat/vB
@@ -224,9 +252,30 @@ fn build_params(
         "coin {coin_id:?} {network:?}: genesis_hash must be 32-byte hex (64 chars)"
     );
 
+    // An empty HRP marks a chain without SegWit addresses (base58 only, see
+    // `ChainParams::parse_address`). A chain that claims SegWit or Taproot
+    // must have one.
     let hrp = c.bech32_hrp.trim().to_string();
-    bech32::Hrp::parse(&hrp)
-        .with_context(|| format!("coin {coin_id:?} {network:?}: invalid bech32_hrp {hrp:?}"))?;
+    if hrp.is_empty() {
+        ensure!(
+            !capabilities.segwit_v0 && !capabilities.taproot,
+            "coin {coin_id:?} {network:?}: bech32_hrp is required for a chain with segwit_v0 or taproot"
+        );
+        ensure!(
+            c.p2pkh_prefix != c.p2sh_prefix,
+            "coin {coin_id:?} {network:?}: a chain without bech32_hrp needs distinct p2pkh_prefix and p2sh_prefix"
+        );
+    } else {
+        bech32::Hrp::parse(&hrp)
+            .with_context(|| format!("coin {coin_id:?} {network:?}: invalid bech32_hrp {hrp:?}"))?;
+    }
+    // Sanity bound: a skew beyond a day is a typo, and would silently eat
+    // every swap's timelock budget.
+    let locktime_skew_secs = entry.locktime_skew_secs.unwrap_or(0);
+    ensure!(
+        locktime_skew_secs <= 86_400,
+        "coin {coin_id:?} {network:?}: locktime_skew_secs {locktime_skew_secs} exceeds one day"
+    );
 
     Ok(Some(BuiltParams {
         coin_id: coin_id.to_string(),
@@ -241,6 +290,11 @@ fn build_params(
         genesis_hash,
         target_spacing_secs,
         min_feerate_sat_kvb,
+        dust_floor_sat: entry.dust_floor_sat.unwrap_or(0),
+        policy: SwapPolicy {
+            locktime_skew_secs,
+            default_confirmations: entry.default_confirmations.filter(|n| *n > 0),
+        },
     }))
 }
 
@@ -330,6 +384,46 @@ consensus = { genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca59
 
         let no_net = "pack_version=1\ncoin_id=\"x\"\ndisplay_name=\"X\"\nsymbol=\"X\"\ndecimals=8\nbip32_coin_type=1\ntarget_spacing_secs=60\ncapabilities={cltv=true,segwit_v0=true,taproot=false}\n";
         assert!(parse_pack(no_net).is_err(), "no networks rejected");
+    }
+
+    const LEGACY: &str = r#"
+pack_version = 1
+coin_id = "old"
+display_name = "Oldcoin"
+symbol = "OLD"
+decimals = 8
+bip32_coin_type = 3
+target_spacing_secs = 60
+capabilities = { cltv = true, segwit_v0 = false, taproot = false }
+[regtest]
+dust_floor_sat = 1000000
+locktime_skew_secs = 7200
+default_confirmations = 40
+consensus = { p2pkh_prefix = 111, p2sh_prefix = 196, genesis_hash = "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206" }
+"#;
+
+    #[test]
+    fn chain_without_segwit_needs_no_hrp_and_carries_swap_policy() {
+        let coin = parse_pack(LEGACY).unwrap();
+        let rt = coin.regtest.as_ref().unwrap();
+        assert!(rt.bech32_hrp.is_empty());
+        assert_eq!(rt.dust_floor_sat, 1_000_000);
+        assert_eq!(rt.policy.locktime_skew_secs, 7200);
+        assert_eq!(rt.policy.default_confirmations, Some(40));
+        // Defaults: BIP113 chain, generic confirmation rule, no dust floor.
+        let plain = parse_pack(DOGE).unwrap();
+        let rt = plain.regtest.as_ref().unwrap();
+        assert_eq!(rt.dust_floor_sat, 0);
+        assert_eq!(rt.policy, SwapPolicy::default());
+
+        // A SegWit chain must name its HRP.
+        let segwit = LEGACY.replace("segwit_v0 = false", "segwit_v0 = true");
+        assert!(parse_pack(&segwit).is_err());
+        // Without an HRP the two base58 prefixes must tell address kinds apart.
+        let same = LEGACY.replace("p2sh_prefix = 196", "p2sh_prefix = 111");
+        assert!(parse_pack(&same).is_err());
+        let skew = LEGACY.replace("locktime_skew_secs = 7200", "locktime_skew_secs = 90000");
+        assert!(parse_pack(&skew).is_err());
     }
 
     /// Every shipped pack parses with this engine's reader.

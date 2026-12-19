@@ -1133,9 +1133,8 @@ impl ChainBackend for CoreRpcBackend {
                     .iter()
                     .find(|input| input.previous_output == *outpoint)
                     .context("spend tx does not spend the watched outpoint")?;
-                Ok(Some(
-                    input.witness.iter().map(|item| item.to_vec()).collect(),
-                ))
+                // P2SH spends carry the items in the scriptSig.
+                Ok(Some(crate::htlc::spend_items(input).unwrap_or_default()))
             }
             None => Ok(None),
         }

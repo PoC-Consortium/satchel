@@ -67,9 +67,41 @@ pub struct ChainDef {
     mainnet: Option<&'static ChainParams>,
     testnet: Option<&'static ChainParams>,
     regtest: Option<&'static ChainParams>,
+    /// Per-network swap policy, indexed like the params above
+    /// (mainnet, testnet, regtest).
+    policy: [SwapPolicy; 3],
+}
+
+/// Per-(coin, network) swap policy: facts the swap engine needs about a
+/// chain that a wallet does not. Lives here, with the coin definitions — the
+/// shared wallet stack knows nothing about swaps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SwapPolicy {
+    /// How far (seconds) a time-locked spend can confirm BEFORE its locktime.
+    /// 0 on chains that enforce BIP113 (locktime vs. median time past). A
+    /// chain without BIP113 compares against the block timestamp, which a
+    /// miner may set up to 2 h ahead; the engine widens its timelock margins
+    /// by this much.
+    pub locktime_skew_secs: u64,
+    /// Default confirmation depth; `None` = the engine's generic rule by
+    /// block spacing.
+    pub default_confirmations: Option<u32>,
+}
+
+fn network_index(network: Network) -> usize {
+    match network {
+        Network::Mainnet => 0,
+        Network::Testnet => 1,
+        Network::Regtest => 2,
+    }
 }
 
 impl ChainDef {
+    /// This coin's swap policy on `network`.
+    pub fn swap_policy(&self, network: Network) -> SwapPolicy {
+        self.policy[network_index(network)]
+    }
+
     /// Resolved per-network params for this coin, if it is defined on `network`.
     pub fn params(&self, network: Network) -> Option<&'static ChainParams> {
         match network {
@@ -98,6 +130,10 @@ pub const BTCX: ChainDef = ChainDef {
     mainnet: Some(&BTCX_MAINNET),
     testnet: Some(&BTCX_TESTNET),
     regtest: Some(&BTCX_REGTEST),
+    policy: [SwapPolicy {
+        locktime_skew_secs: 0,
+        default_confirmations: None,
+    }; 3],
 };
 
 pub const BTC: ChainDef = ChainDef {
@@ -116,6 +152,10 @@ pub const BTC: ChainDef = ChainDef {
     mainnet: Some(&BTC_MAINNET),
     testnet: Some(&BTC_TESTNET),
     regtest: Some(&BTC_REGTEST),
+    policy: [SwapPolicy {
+        locktime_skew_secs: 0,
+        default_confirmations: None,
+    }; 3],
 };
 
 /// The shipped coins, in `coins/index.toml` order. BTCX and BTC resolve to
@@ -170,6 +210,7 @@ fn leak_params(p: BuiltParams, bip32_coin_type: u32) -> &'static ChainParams {
         target_spacing_secs: p.target_spacing_secs,
         min_feerate_sat_kvb: p.min_feerate_sat_kvb,
         bip32_coin_type,
+        dust_floor_sat: p.dust_floor_sat,
     }))
 }
 
@@ -178,6 +219,12 @@ fn leak_def(c: BuiltCoin, official: bool) -> &'static ChainDef {
     // A pack coin's wallet derives at its one declared coin type on every
     // network it defines.
     let leak_params = |p| leak_params(p, c.bip32_coin_type);
+    let policy_of = |p: &Option<BuiltParams>| p.as_ref().map(|p| p.policy).unwrap_or_default();
+    let policy = [
+        policy_of(&c.mainnet),
+        policy_of(&c.testnet),
+        policy_of(&c.regtest),
+    ];
     Box::leak(Box::new(ChainDef {
         id: Box::leak(c.id.into_boxed_str()),
         display_name: Box::leak(c.display_name.into_boxed_str()),
@@ -190,6 +237,7 @@ fn leak_def(c: BuiltCoin, official: bool) -> &'static ChainDef {
         mainnet: c.mainnet.map(leak_params),
         testnet: c.testnet.map(leak_params),
         regtest: c.regtest.map(leak_params),
+        policy,
     }))
 }
 
@@ -263,6 +311,14 @@ pub fn init_from_dir(dir: &Path) -> Result<UserPackReport> {
         .set(coins)
         .map_err(|_| anyhow!("chain registry already initialized"))?;
     Ok(report)
+}
+
+/// The swap policy of the chain `params` describes. A chain that is not in
+/// the registry (test fixtures) gets the default policy.
+pub fn swap_policy(params: &ChainParams) -> SwapPolicy {
+    get(params.coin_id)
+        .map(|def| def.swap_policy(params.network))
+        .unwrap_or_default()
 }
 
 /// The [`ChainDef`] for a coin id, if registered.

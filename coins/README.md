@@ -31,9 +31,23 @@ consensus  = { genesis_hash = "…", bech32_hrp = "ltc", header_format = "bitcoi
 connection = { rpc_host = "127.0.0.1", rpc_port = 9332, auth_method = "cookie", datadir = "%NODEDIR%/Litecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://…:50002"] }
 ```
 
+Optional per-network fields for chains that differ from Bitcoin:
+
+```toml
+[mainnet]
+dust_floor_sat = 1000000        # flat dust floor in base units (default 0: per-script rule only)
+locktime_skew_secs = 7200       # chain without BIP113: refunds can confirm this early (default 0)
+default_confirmations = 60      # default confirmation depth (default: by block spacing)
+```
+
+A chain without SegWit (`segwit_v0 = false`, `taproot = false`) leaves out
+`bech32_hrp` and must give `p2pkh_prefix` and `p2sh_prefix`; its HTLCs are
+wrapped as P2SH (spec §14).
+
 - The engine reads the chain facts: the top-level fields, `capabilities`,
-  `min_feerate_sat_vb` and `consensus`. `genesis_hash` and `bech32_hrp` are
-  required; the other `consensus` fields matter only for Electrum backends.
+  `min_feerate_sat_vb`, the optional fields above and `consensus`.
+  `genesis_hash` is required, and so is `bech32_hrp` on a SegWit chain; the
+  other `consensus` fields matter for Electrum backends and base58 addresses.
 - The app reads `connection` (defaults that pre-fill the coin setup form) and
   the icon.
 - `capabilities` decide which swap protocols a pair can use. They are claims

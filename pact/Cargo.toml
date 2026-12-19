@@ -16,12 +16,12 @@ libswap = { path = "libswap" }
 # storage, the Electrum connection layer, the BDK on-chain wallet — and the
 # BTCX values (params-btcx). Pinned by rev — bump deliberately, never track a
 # branch. All from ONE rev: the crates share the `ChainParams` type.
-chain-params = { git = "https://github.com/PoC-Consortium/btcx", rev = "b359bbe887b16dfe50947ed40c545cc05dc1eecf" }
-chain-keys = { git = "https://github.com/PoC-Consortium/btcx", rev = "b359bbe887b16dfe50947ed40c545cc05dc1eecf" }
-seedstore = { git = "https://github.com/PoC-Consortium/btcx", rev = "b359bbe887b16dfe50947ed40c545cc05dc1eecf" }
-chain-electrum = { git = "https://github.com/PoC-Consortium/btcx", rev = "b359bbe887b16dfe50947ed40c545cc05dc1eecf" }
-chain-wallet = { git = "https://github.com/PoC-Consortium/btcx", rev = "b359bbe887b16dfe50947ed40c545cc05dc1eecf", features = ["swap-support"] }
-params-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "b359bbe887b16dfe50947ed40c545cc05dc1eecf" }
+chain-params = { git = "https://github.com/PoC-Consortium/btcx", rev = "33b65d7ddc3f5a767d2887aebfbaea8e6170e133" }
+chain-keys = { git = "https://github.com/PoC-Consortium/btcx", rev = "33b65d7ddc3f5a767d2887aebfbaea8e6170e133" }
+seedstore = { git = "https://github.com/PoC-Consortium/btcx", rev = "33b65d7ddc3f5a767d2887aebfbaea8e6170e133" }
+chain-electrum = { git = "https://github.com/PoC-Consortium/btcx", rev = "33b65d7ddc3f5a767d2887aebfbaea8e6170e133" }
+chain-wallet = { git = "https://github.com/PoC-Consortium/btcx", rev = "33b65d7ddc3f5a767d2887aebfbaea8e6170e133", features = ["swap-support"] }
+params-btcx = { git = "https://github.com/PoC-Consortium/btcx", rev = "33b65d7ddc3f5a767d2887aebfbaea8e6170e133" }
 # Satchel's own coin registry + the other coins' definitions.
 pact-coins = { path = "coins" }
 

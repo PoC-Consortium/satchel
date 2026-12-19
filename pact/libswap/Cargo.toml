@@ -42,3 +42,9 @@ path = "examples/gen-vectors-v2.rs"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.189"
+
+# Builds HTLC spends with the real code for the regtest node check
+# (the legacy-chain regtest harness).
+[[example]]
+name = "htlc-spend"
+path = "examples/htlc-spend.rs"
