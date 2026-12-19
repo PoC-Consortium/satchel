@@ -1,22 +1,22 @@
 //! The trusted chain registry + the swap-pair resolver.
 //!
 //! The registry itself — [`ChainDef`], [`Capabilities`], the built-ins and
-//! the `coins.toml` merge — lives in the extracted `params-btcx` crate and
+//! the `coins.toml` merge — lives in Satchel's `pact-coins` crate and
 //! is re-exported here unchanged. What stays local is the **pair
 //! resolver**: it derives which swap *protocols* two configured coins can
 //! run from the *intersection* of their capabilities — there is no curated
 //! pair list (SATCHEL_PLAN, "The chain model"). Protocol selection is swap
 //! engine policy (build flags, mainnet gates), not chain data, so it does
-//! not belong in the params crate.
+//! not belong in the coin crate.
 
 use anyhow::{Context, Result};
 use serde::Serialize;
 
 use crate::params::Network;
 
-// The chain registry proper (params-btcx): ChainDef/Capabilities, the
+// The chain registry proper (pact-coins): ChainDef/Capabilities, the
 // BTCX/BTC built-ins, coins.toml loading, and the id/network lookups.
-pub use params_btcx::registry::{
+pub use pact_coins::registry::{
     all, bip32_coin_type, build_defs_from_str, get, init_from_path, init_from_str, lookup,
     Capabilities, ChainDef, BTC, BTCX,
 };

@@ -7,15 +7,17 @@ description = "Pact swap engine library: HTLC construction/verification, key + p
 
 [dependencies]
 pact-proto = { path = "../../pact-proto" }
-# The extracted btcx crates (github.com/PoC-Consortium/btcx): chain params +
-# registry, wallet key derivation, seed-at-rest storage, the Electrum
-# connection layer, and the BDK on-chain wallet (swap-support enables the
-# build-and-hold funding primitives the v2 two-phase flow needs).
-params-btcx = { workspace = true }
-keys-btcx = { workspace = true }
+# Satchel's coin registry, capability flags, coins.toml loader and the
+# non-BTCX coin definitions.
+pact-coins = { workspace = true }
+# The shared wallet stack (github.com/PoC-Consortium/btcx): wallet key
+# derivation, seed-at-rest storage, the Electrum connection layer, and the
+# BDK on-chain wallet (swap-support enables the build-and-hold funding
+# primitives the v2 two-phase flow needs).
+chain-keys = { workspace = true }
 seedstore = { workspace = true }
-electrum-btcx = { workspace = true }
-wallet-btcx = { workspace = true }
+chain-electrum = { workspace = true }
+chain-wallet = { workspace = true }
 bitcoin = { workspace = true }
 miniscript = { workspace = true }
 musig2 = { workspace = true }

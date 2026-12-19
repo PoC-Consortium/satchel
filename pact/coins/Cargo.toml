@@ -1,0 +1,15 @@
+[package]
+name = "pact-coins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Satchel's coin registry: coin definitions, swap capability flags and the coins.toml loader, on top of the shared chain-params / params-btcx crates"
+
+[dependencies]
+chain-params = { workspace = true }
+params-btcx = { workspace = true }
+anyhow = { workspace = true }
+bech32 = { workspace = true }
+hex = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }

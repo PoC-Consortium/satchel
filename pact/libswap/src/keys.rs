@@ -23,7 +23,7 @@
 //! the two schemes can never derive the same key either.
 //!
 //! The seed/master-key handling and the standard on-chain wallet branches
-//! (BIP-84/BIP-86) live in the extracted `keys-btcx` crate
+//! (BIP-84/BIP-86) live in the shared `chain-keys` crate
 //! ([`WalletSeed`]); only the Pact tree (`m/7228'`) is defined here, built
 //! on [`WalletSeed::derive_hardened`].
 
@@ -32,7 +32,8 @@ use bitcoin::secp256k1::{Keypair, PublicKey, SecretKey, XOnlyPublicKey};
 
 use crate::params::Network;
 
-pub use keys_btcx::{DescriptorKind, WalletSeed, COIN_BTC, COIN_BTCX};
+pub use chain_keys::{DescriptorKind, WalletSeed};
+pub use pact_coins::params::{COIN_BTC, COIN_BTCX};
 
 /// The shared SLIP-44 **testnet** coin type (`1'`) — used by Bitcoin Core,
 /// Phoenix, and every Core-style wallet for *all* test networks regardless of
@@ -56,7 +57,7 @@ pub const COIN_TESTNET: u32 = 1;
 ///
 /// Only the BTCX asset routes through here; every other coin (BTC included)
 /// keeps its own SLIP-44 registry mapping on all networks. Phoenix adopted the
-/// same rule, and the shared on-chain wallet path (`wallet-btcx`) applies it
+/// same rule, and the shared on-chain wallet path (`chain-wallet`) applies it
 /// too, so wallet and swap keys agree on every network.
 pub fn btcx_coin_type(network: Network) -> u32 {
     match network {
@@ -145,7 +146,7 @@ fn scoped_path(prefix: &[u32], scope: DeriveScope, index: u32) -> Vec<u32> {
 }
 
 /// The Pact seed: hot transit keys only; proceeds sweep to the core wallet.
-/// A thin wrapper over [`WalletSeed`] (keys-btcx) that adds the Pact
+/// A thin wrapper over [`WalletSeed`] (chain-keys) that adds the Pact
 /// protocol tree (`m/7228'`) on top of the same master key.
 pub struct PactSeed {
     seed: WalletSeed,
@@ -502,7 +503,7 @@ mod tests {
         }
     }
 
-    // ---- nodeless wallet branch (keys-btcx; docs/design/NODELESS_WALLET.md D1) ----
+    // ---- nodeless wallet branch (chain-keys; docs/design/NODELESS_WALLET.md D1) ----
 
     #[test]
     fn pact_tree_is_disjoint_from_wallet_branches() {

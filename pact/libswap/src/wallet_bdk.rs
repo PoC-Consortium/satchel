@@ -1,9 +1,9 @@
 //! Nodeless on-chain wallet — bdk over the raw Electrum machinery
 //! (docs/design/NODELESS_WALLET.md, epic #58).
 //!
-//! The wallet itself was extracted to the `wallet-btcx` crate:
+//! The wallet itself was extracted to the `chain-wallet` crate:
 //! [`WalletManager`] (per-coin bdk wallet cache + background sync workers)
-//! and [`wallet_btcx::BdkWalletBackend`] (chain data over Electrum, wallet
+//! and [`chain_wallet::BdkWalletBackend`] (chain data over Electrum, wallet
 //! ops over bdk, with the swap-funding primitives under its `swap-support`
 //! feature). What stays here is the engine-facing adapter: a thin
 //! [`BdkWalletBackend`] wrapper implementing the [`ChainBackend`] trait —
@@ -24,17 +24,17 @@ use crate::chain::{ChainBackend, ElectrumBackend, SendFee, TxOutInfo, WalletTxIn
 use crate::params::ChainParams;
 
 // The extracted wallet layer, re-exported under the old module path.
-pub use electrum_btcx::sync::{WalletEntry, WalletHandle};
-pub use electrum_btcx::worker::SyncWorker;
-pub use wallet_btcx::WalletManager;
+pub use chain_electrum::sync::{WalletEntry, WalletHandle};
+pub use chain_electrum::worker::SyncWorker;
+pub use chain_wallet::WalletManager;
 
-/// The nodeless primary backend: [`wallet_btcx::BdkWalletBackend`] adapted
+/// The nodeless primary backend: [`chain_wallet::BdkWalletBackend`] adapted
 /// to the engine's [`ChainBackend`] trait. Chain reads ride the wallet HOME
 /// server's pooled connection; the nine `wallet_*` operations — the ones
 /// only a Core-RPC wallet URL could serve until the nodeless wallet — are
 /// served by bdk.
 pub struct BdkWalletBackend {
-    backend: wallet_btcx::BdkWalletBackend,
+    backend: chain_wallet::BdkWalletBackend,
 }
 
 impl BdkWalletBackend {
@@ -50,7 +50,7 @@ impl BdkWalletBackend {
         wallet: Option<(WalletHandle, Arc<SyncWorker>)>,
     ) -> Self {
         Self {
-            backend: wallet_btcx::BdkWalletBackend::new(params, chain, views, wallet),
+            backend: chain_wallet::BdkWalletBackend::new(params, chain, views, wallet),
         }
     }
 

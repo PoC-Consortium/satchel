@@ -30,12 +30,15 @@ owns what is the fastest way to navigate the codebase:
 > two state machines (`swap::State` for v1, `AdaptorState` for v2) are defined
 > in `libswap` and stepped by the engine's scheduler tick inside `pactd`.
 
-`libswap`'s coin-generic plumbing — chain params and registry, wallet key
+`libswap`'s wallet plumbing — the chain-parameter type and address codec, wallet key
 derivation, seed-at-rest storage, the Electrum connection layer, and the BDK
-on-chain wallet — lives in the extracted **`btcx`** crates
-(`github.com/PoC-Consortium/btcx`), consumed as rev-pinned git dependencies.
-The extraction is behavior-preserving; all swap intelligence stays in
-`libswap`.
+on-chain wallet — lives in the shared **`btcx`** workspace
+(`github.com/PoC-Consortium/btcx`), consumed as rev-pinned git dependencies
+(`chain-params`, `chain-keys`, `seedstore`, `chain-electrum`, `chain-wallet`).
+Those crates define no coin. The BTCX values come from the same workspace's
+`params-btcx` crate; every other coin's definition, the coin registry, the
+capability flags and the `coins.toml` loader are Satchel's own, in the
+`pact-coins` crate (`pact/coins`). All swap intelligence stays in `libswap`.
 
 ## The bitcoind analogy
 
