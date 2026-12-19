@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const fr: Bundle = {
   app: {
-    name: "Satchel",
+    name: "{app}",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const fr: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Autoconservation — vos clés, votre responsabilité",
-    body: "Satchel effectue des swaps atomiques non dépositaires : vous seul détenez vos clés, et la seed d'un merchant détient des clés de transit chaudes pendant qu'un swap est en cours. Les protocoles de swap (v1 HTLC et v2 Taproot/MuSig2) sont audités et en service sur le mainnet. Sous licence MIT et fourni en l'état, sans aucune garantie — sauvegardez votre phrase de récupération et utilisez à vos propres risques.",
+    body: "{app} effectue des swaps atomiques non dépositaires : vous seul détenez vos clés, et la seed d'un merchant détient des clés de transit chaudes pendant qu'un swap est en cours. Les protocoles de swap (v1 HTLC et v2 Taproot/MuSig2) sont audités et en service sur le mainnet. Sous licence MIT et fourni en l'état, sans aucune garantie — sauvegardez votre phrase de récupération et utilisez à vos propres risques.",
   },
   nav: {
     public: "Public",
@@ -92,7 +92,7 @@ export const fr: Bundle = {
     makeSlip: "Créer un slip",
     slipTitle: "Votre slip d'offre privée",
     slipExplainer:
-      "Envoyez ceci à votre ami. Il le colle dans Satchel pour le prendre. Rien n'est verrouillé ; il expire dans {ttl}.",
+      "Envoyez ceci à votre ami. Il le colle dans {app} pour le prendre. Rien n'est verrouillé ; il expire dans {ttl}.",
     copy: "Copier",
     copied: "Copié",
     makeAnother: "En créer un autre",
@@ -179,9 +179,9 @@ export const fr: Bundle = {
     intro:
       "Un merchant est une identité de trading — avec sa propre seed et son propre historique de swaps. Trader sous un merchant différent garde les contextes non reliables (une identité jetable). Vos coins principaux résident dans votre propre portefeuille, pas ici.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Bienvenue sur Satchel",
+    welcomeTitle: "Bienvenue sur {app}",
     welcomeIntro:
-      "Satchel trade sous un « merchant » — une identité de trading avec sa propre seed. Vous n'en avez encore aucune : créez-en une nouvelle, ou importez une phrase de récupération existante pour démarrer.",
+      "{app} trade sous un « merchant » — une identité de trading avec sa propre seed. Vous n'en avez encore aucune : créez-en une nouvelle, ou importez une phrase de récupération existante pour démarrer.",
     importMerchant: "Importer un merchant",
     none: "Aucun merchant pour l'instant.",
     switch: "changer",
@@ -215,7 +215,7 @@ export const fr: Bundle = {
     recoveryLabel: "Phrase de récupération",
     encrypt: "Chiffrer",
     encryptDesc:
-      "Une phrase secrète protège la seed au repos. Vous la saisissez une fois par session — Satchel ne la stocke jamais. Note : l'auto-remboursement sans surveillance est suspendu après un redémarrage jusqu'à ce que vous la ressaisissiez.",
+      "Une phrase secrète protège la seed au repos. Vous la saisissez une fois par session — {app} ne la stocke jamais. Note : l'auto-remboursement sans surveillance est suspendu après un redémarrage jusqu'à ce que vous la ressaisissiez.",
     noPassphrase: "Aucune phrase secrète (recommandé)",
     noPassphraseDesc:
       "L'auto-remboursement continue de fonctionner après les redémarrages sans rien à saisir — ce n'est qu'une seed de transit chaude. Coût : l'accès au fichier/à l'hôte expose les clés de transit et l'identité de ce merchant.",
@@ -223,7 +223,7 @@ export const fr: Bundle = {
     passphrasePlaceholder: "choisissez une phrase secrète",
     revealTitle: "Notez votre phrase de récupération",
     revealBody:
-      "Quiconque possède ces mots contrôle les clés chaudes de ce merchant. Satchel n'en garde aucune copie — conservez-la hors ligne. Vous confirmerez quelques mots ensuite.",
+      "Quiconque possède ces mots contrôle les clés chaudes de ce merchant. {app} n'en garde aucune copie — conservez-la hors ligne. Vous confirmerez quelques mots ensuite.",
     ackLabel: "J'ai noté ma phrase de récupération.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Configurer {label}",
@@ -304,10 +304,10 @@ export const fr: Bundle = {
   status: {
     notConnectedTitle: "Non connecté au moteur",
     disconnectedBody:
-      "Satchel ne peut pas joindre le moteur. Il est peut-être encore en cours de démarrage, ou les connexions de nœud du merchant actif sont peut-être hors service. Réessayez, ou changez de merchant depuis le sélecteur en haut.",
-    openInSatchel: "Ouvrir ceci dans Satchel",
+      "{app} ne peut pas joindre le moteur. Il est peut-être encore en cours de démarrage, ou les connexions de nœud du merchant actif sont peut-être hors service. Réessayez, ou changez de merchant depuis le sélecteur en haut.",
+    openInSatchel: "Ouvrir ceci dans {app}",
     noTauriBody:
-      "Ceci est l'interface de Satchel — elle a besoin du pont Tauri pour joindre le moteur. Lancez l'application de bureau (cargo tauri dev) plutôt qu'un navigateur.",
+      "Ceci est l'interface de {app} — elle a besoin du pont Tauri pour joindre le moteur. Lancez l'application de bureau (cargo tauri dev) plutôt qu'un navigateur.",
   },
   settings: {
     title: "Paramètres",
@@ -322,7 +322,7 @@ export const fr: Bundle = {
     themeDark: "Sombre",
     themeLight: "Clair",
     themeSystem: "Système",
-    themeHint: "Choisissez l'apparence de Satchel. Système suit le réglage de votre OS.",
+    themeHint: "Choisissez l'apparence de {app}. Système suit le réglage de votre OS.",
     language: "Langue",
     languageHint: "D'autres langues arrivent à mesure que des traductions sont contribuées.",
     network: "Réseau",
@@ -371,11 +371,11 @@ export const fr: Bundle = {
       "L'id de cette installation. Si vous exécutez la même seed sur plus d'une machine, chacune pilote ses propres swaps — les autres apparaissent en lecture seule comme « Une autre machine » dans le dock des swaps, et vous pouvez les reprendre ici si l'une s'arrête. L'usage multi-machine sert au basculement et à la récupération, pas à trader depuis deux machines à la fois (elles partagent un seul solde).",
     trustModel: "Où résident vos clés",
     trustModelBody:
-      "Les secrets résident dans le moteur, jamais dans Satchel. La seed du merchant se trouve dans le dossier de données du moteur (chiffrée ou en clair — à votre choix) ; Satchel ne stocke aucune seed ni phrase secrète. La seed est chaude par conception (clés de transit uniquement) — balayez les gains conséquents vers votre propre portefeuille froid.",
+      "Les secrets résident dans le moteur, jamais dans {app}. La seed du merchant se trouve dans le dossier de données du moteur (chiffrée ou en clair — à votre choix) ; {app} ne stocke aucune seed ni phrase secrète. La seed est chaude par conception (clés de transit uniquement) — balayez les gains conséquents vers votre propre portefeuille froid.",
   },
   coins: {
     intro:
-      "Connectez chaque coin à votre propre nœud. La première URL est le portefeuille de votre nœud — il finance vos jambes de swap et reçoit les gains. Avant tout enregistrement, Satchel vérifie le bloc genesis du nœud afin que les fonds ne puissent jamais être envoyés sur la mauvaise chaîne. Les connexions sont partagées entre tous vos merchants.",
+      "Connectez chaque coin à votre propre nœud. La première URL est le portefeuille de votre nœud — il finance vos jambes de swap et reçoit les gains. Avant tout enregistrement, {app} vérifie le bloc genesis du nœud afin que les fonds ne puissent jamais être envoyés sur la mauvaise chaîne. Les connexions sont partagées entre tous vos merchants.",
     networkBadge: "Configuration pour le réseau {network}",
     needMerchant:
       "Connectez d'abord un merchant — la configuration des coins nécessite que le moteur tourne. Utilisez le sélecteur de merchant en haut à droite.",
@@ -403,7 +403,7 @@ export const fr: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Connecter {coin}",
     setupIntro:
-      "Pointez Satchel vers votre propre nœud {sym}. Rien n'est enregistré tant que le nœud n'a pas passé un contrôle de bloc genesis — vos fonds ne touchent jamais que la vraie chaîne {sym}.",
+      "Pointez {app} vers votre propre nœud {sym}. Rien n'est enregistré tant que le nœud n'a pas passé un contrôle de bloc genesis — vos fonds ne touchent jamais que la vraie chaîne {sym}.",
     confirmationsLabel: "Confirmations avant finalisation",
     confirmationsHint:
       "À quelle profondeur un financement ou un redeem sur cette chaîne doit se trouver avant qu'un swap n'agisse dessus — la marge de sécurité contre les réorgs. Plage autorisée {min}–{max} ; laissez vide pour la valeur par défaut recommandée ({default}), qui est aussi le maximum.",
@@ -475,7 +475,7 @@ export const fr: Bundle = {
     degradedWalletTip: "Le serveur du portefeuille est injoignable — le solde peut être obsolète et les envois basculent sur les serveurs de secours.",
     degradedViewsTip: "{down} des {total} serveurs Electrum sont hors service — les serveurs de secours prennent le relais.",
     intro:
-      "Ce sont les portefeuilles de vos propres nœuds (ceux que le moteur utilise pour financer les swaps et recevoir les gains) — vos clés, votre machine. Satchel ne détient jamais vos coins.",
+      "Ce sont les portefeuilles de vos propres nœuds (ceux que le moteur utilise pour financer les swaps et recevoir les gains) — vos clés, votre machine. {app} ne détient jamais vos coins.",
     hotSeedNudge:
       "Ceci est un portefeuille de dépense sur une seed chaude, pas un coffre — balayez les soldes conséquents vers votre propre portefeuille froid/core.",
     notConnected: "Non connecté",
@@ -564,7 +564,7 @@ export const fr: Bundle = {
   corkboard: {
     noBoardTitle: "Aucun Corkboard connecté",
     noBoardBody:
-      "Un Corkboard est un tableau d'affichage partagé où les makers épinglent leurs offres. Il n'apparie jamais les échanges et ne détient pas de coins — pointez Satchel vers un Corkboard en qui vous avez confiance pour parcourir et publier.",
+      "Un Corkboard est un tableau d'affichage partagé où les makers épinglent leurs offres. Il n'apparie jamais les échanges et ne détient pas de coins — pointez {app} vers un Corkboard en qui vous avez confiance pour parcourir et publier.",
     noPairs: "Aucune paire disponible",
     board: "Corkboard",
     boardSettings: "Configurer dans Paramètres",
@@ -572,7 +572,7 @@ export const fr: Bundle = {
     filterMine: "Les miennes",
     allPairs: "Toutes les paires",
     wireMismatchTip:
-      "Cette offre a été publiée par une version incompatible de Satchel — l'un de vous doit mettre à jour avant de pouvoir échanger.",
+      "Cette offre a été publiée par une version incompatible de {app} — l'un de vous doit mettre à jour avant de pouvoir échanger.",
     allPairsTip:
       "Parcourez toutes les paires du tableau, y compris les coins que vous n'avez pas configurés — ces offres restent en lecture seule tant que vous n'avez pas connecté le coin.",
     noOffers: "Aucune offre que vous puissiez prendre pour le moment",
@@ -669,7 +669,7 @@ export const fr: Bundle = {
     cancelConfirm: "Annuler le swap",
     cancelKeep: "Le garder",
     // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "annulé dans Satchel",
+    cancelReason: "annulé dans {app}",
     cancelBody:
       "Ceci abandonne le swap avant que vous n'ayez financé. Rien de vous n'est encore verrouillé, vous ne perdez donc rien — l'offre ne se finalisera simplement pas.",
     foreignGroup: "Une autre machine · {machine}",
@@ -745,7 +745,7 @@ export const fr: Bundle = {
     expand: "Développer le journal",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "ne s'exécute pas dans Satchel — cette interface a besoin du pont Tauri",
+    noTauri: "ne s'exécute pas dans {app} — cette interface a besoin du pont Tauri",
     startupError: "démarrage : {err}",
     notConnected: "non connecté : {err}",
     connected: "connecté à pactd {version}",
@@ -840,7 +840,7 @@ export const fr: Bundle = {
     tab: "Notifications",
     section: "Notifications de bureau",
     intro:
-      "Les swaps prennent du temps et avancent tout seuls — recevez une notification de l'OS quand l'un d'eux franchit une étape pendant que Satchel est en arrière-plan. Rien ne se déclenche pendant que vous regardez la fenêtre.",
+      "Les swaps prennent du temps et avancent tout seuls — recevez une notification de l'OS quand l'un d'eux franchit une étape pendant que {app} est en arrière-plan. Rien ne se déclenche pendant que vous regardez la fenêtre.",
     master: "Activer les notifications",
     masterHint: "Interrupteur général — active ou désactive toutes les notifications ci-dessous.",
     evStarted: "Swap démarré",
@@ -856,12 +856,12 @@ export const fr: Bundle = {
     evReorgHint:
       "Une réorganisation de chaîne a touché un swap auquel vous participez — nouvelle vérification en cours.",
     test: "Envoyer une notification de test",
-    testTitle: "Satchel",
+    testTitle: "{app}",
     testBody: "Les notifications fonctionnent.",
     denied:
-      "L'OS bloque les notifications — autorisez Satchel dans les paramètres de notifications de votre système.",
+      "L'OS bloque les notifications — autorisez {app} dans les paramètres de notifications de votre système.",
     testSent:
-      "Remise à l'OS. Si aucun toast n'est apparu : les builds de développement (non empaquetées) sont souvent supprimées — Windows n'affiche les toasts de façon fiable que pour les applications installées. Le Satchel installé notifie normalement ; vérifiez aussi Ne pas déranger / les paramètres de notifications.",
+      "Remise à l'OS. Si aucun toast n'est apparu : les builds de développement (non empaquetées) sont souvent supprimées — Windows n'affiche les toasts de façon fiable que pour les applications installées. Le {app} installé notifie normalement ; vérifiez aussi Ne pas déranger / les paramètres de notifications.",
     titleStarted: "Swap démarré",
     titleLocks: "Mise à jour du swap",
     titleCompleted: "Swap terminé",
@@ -869,10 +869,10 @@ export const fr: Bundle = {
     titleReorg: "Avertissement de réorg",
     reorgBody:
       "{coin} : réorganisation de chaîne détectée — les confirmations sont en cours de re-vérification.",
-    trayNone: "Satchel — aucun swap en plein vol",
-    trayOne: "Satchel — 1 swap en plein vol",
-    trayMany: "Satchel — {count} swaps en plein vol",
-    trayOpen: "Ouvrir Satchel",
+    trayNone: "{app} — aucun swap en plein vol",
+    trayOne: "{app} — 1 swap en plein vol",
+    trayMany: "{app} — {count} swaps en plein vol",
+    trayOpen: "Ouvrir {app}",
     trayQuit: "Quitter",
   },
   exit: {
@@ -884,7 +884,7 @@ export const fr: Bundle = {
     liveBodyMany:
       "{count} swaps sont en plein vol. Ils sont régis par des timelocks on-chain — le moteur doit continuer à tourner pour redeem ou rembourser avant l'échéance.",
     keepRunningExplain:
-      "Fermer la fenêtre laisse le moteur tourner en arrière-plan, afin qu'il finalise le swap sans interface. Vous pouvez rouvrir Satchel à tout moment pour le vérifier.",
+      "Fermer la fenêtre laisse le moteur tourner en arrière-plan, afin qu'il finalise le swap sans interface. Vous pouvez rouvrir {app} à tout moment pour le vérifier.",
     forceQuitWarn: "Forcer la fermeture maintenant arrête le moteur et peut faire perdre des fonds.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Pour forcer la fermeture malgré tout, tapez {word} ci-dessous.",
@@ -895,24 +895,24 @@ export const fr: Bundle = {
     forceQuit: "Forcer la fermeture",
     offersTitle: "Vous avez des offres publiées",
     offersBodyOne:
-      "1 de vos offres est encore sur le Corkboard. Les offres ne verrouillent rien, mais la laisser signifie que des contreparties peuvent encore la prendre pendant que Satchel est fermé — le moteur traitera la prise.",
+      "1 de vos offres est encore sur le Corkboard. Les offres ne verrouillent rien, mais la laisser signifie que des contreparties peuvent encore la prendre pendant que {app} est fermé — le moteur traitera la prise.",
     offersBodyMany:
-      "{count} de vos offres sont encore sur le Corkboard. Les offres ne verrouillent rien, mais les laisser signifie que des contreparties peuvent encore les prendre pendant que Satchel est fermé — le moteur traitera les prises.",
+      "{count} de vos offres sont encore sur le Corkboard. Les offres ne verrouillent rien, mais les laisser signifie que des contreparties peuvent encore les prendre pendant que {app} est fermé — le moteur traitera les prises.",
     withdrawExit: "Tout retirer et quitter",
     handoffFailed:
-      "Impossible de laisser le moteur tourner en arrière-plan : {err}. Satchel reste ouvert et le moteur continue de surveiller vos échanges — corrigez le problème et réessayez.",
+      "Impossible de laisser le moteur tourner en arrière-plan : {err}. {app} reste ouvert et le moteur continue de surveiller vos échanges — corrigez le problème et réessayez.",
   },
   unlock: {
     title: "Déverrouiller le merchant",
     body:
-      "La seed de ce merchant est chiffrée. Saisissez sa phrase secrète pour le déverrouiller pour cette session — Satchel ne la garde qu'en mémoire et l'oublie en quittant.",
+      "La seed de ce merchant est chiffrée. Saisissez sa phrase secrète pour le déverrouiller pour cette session — {app} ne la garde qu'en mémoire et l'oublie en quittant.",
     switchMerchant: "Changer de merchant",
     unlock: "Déverrouiller",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Ce que vaut 1 {sym} dans votre propre monnaie — EUR, USD, RMB, celle dans laquelle vous pensez. Chaque chiffre ~Cash dérive de vos taux, mémorisés par coin. Affichage uniquement — Satchel ne récupère jamais de prix.",
+      "Ce que vaut 1 {sym} dans votre propre monnaie — EUR, USD, RMB, celle dans laquelle vous pensez. Chaque chiffre ~Cash dérive de vos taux, mémorisés par coin. Affichage uniquement — {app} ne récupère jamais de prix.",
     cashrateNoContext:
       "Grisé ici — le taux se lie à la paire que vous regardez. Ouvrez le Corkboard ou un formulaire d'offre pour définir le taux de son coin de cotation.",
     cashUnit: "~Cash",

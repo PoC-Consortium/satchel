@@ -446,14 +446,17 @@ fn auth_from_dir(dir: &Path) -> Result<String> {
 /// the network (keep in sync with the `listen` default in pactd/src/main.rs).
 const PACTD_DEFAULT_PORT: u16 = 9737;
 
-/// Satchel offsets its managed pactd's listen port per network so the three
-/// networks coexist (keep in sync with Satchel's pactd launch).
+/// The app offsets its managed pactd's listen port per network so the three
+/// networks coexist. The ports come from the brand profile the app was built
+/// with (the same one this binary is built with).
 fn satchel_port(network: &str) -> u16 {
-    match network {
-        "testnet" => 9738,
-        "regtest" => 9739,
-        _ => PACTD_DEFAULT_PORT,
-    }
+    let port = match network {
+        "testnet" => env!("BRAND_PORT_TESTNET"),
+        "regtest" => env!("BRAND_PORT_REGTEST"),
+        _ => env!("BRAND_PORT_MAINNET"),
+    };
+    // Validated as a port number by the build script.
+    port.parse().expect("brand port is a port number")
 }
 
 /// Data dirs searched for auth when `--data-dir` is not given, in order:
@@ -478,7 +481,7 @@ fn candidate_data_dirs(network: &str) -> Vec<(PathBuf, u16)> {
     } {
         dirs.push((net_sub(base), PACTD_DEFAULT_PORT));
     }
-    // Satchel's managed pactd: `<app-local-data>/org.pocx.satchel/[net]/pactd`
+    // The app's managed pactd: `<app-local-data>/<app identifier>/[net]/pactd`
     // (Tauri's identifier dir). Lets `pact-cli` talk to the daemon Satchel
     // runs without hunting for its cookie path.
     if let Some(base) = if cfg!(target_os = "windows") {
@@ -491,7 +494,7 @@ fn candidate_data_dirs(network: &str) -> Vec<(PathBuf, u16)> {
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
     } {
         dirs.push((
-            net_sub(base.join("org.pocx.satchel")).join("pactd"),
+            net_sub(base.join(env!("BRAND_IDENTIFIER"))).join("pactd"),
             satchel_port(network),
         ));
     }

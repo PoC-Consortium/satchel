@@ -347,9 +347,9 @@ fn base_data_dir(default: PathBuf) -> PathBuf {
 /// 8332/18332/18443) so the three instances don't fight over one port.
 fn default_listen() -> &'static str {
     match active_network() {
-        "testnet" => "127.0.0.1:9738",
-        "regtest" => "127.0.0.1:9739",
-        _ => "127.0.0.1:9737",
+        "testnet" => concat!("127.0.0.1:", env!("BRAND_PORT_TESTNET")),
+        "regtest" => concat!("127.0.0.1:", env!("BRAND_PORT_REGTEST")),
+        _ => concat!("127.0.0.1:", env!("BRAND_PORT_MAINNET")),
     }
 }
 
@@ -1456,12 +1456,17 @@ fn show_main_window(app: &tauri::AppHandle) {
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     // English defaults; the webview pushes localized labels + the live-swap
     // tooltip through `set_tray_status` once it boots (it owns i18n).
-    let show =
-        tauri::menu::MenuItem::with_id(app, "tray-show", "Open Satchel", true, None::<&str>)?;
+    let show = tauri::menu::MenuItem::with_id(
+        app,
+        "tray-show",
+        concat!("Open ", env!("BRAND_NAME")),
+        true,
+        None::<&str>,
+    )?;
     let quit = tauri::menu::MenuItem::with_id(app, "tray-quit", "Quit", true, None::<&str>)?;
     let menu = tauri::menu::Menu::with_items(app, &[&show, &quit])?;
     let mut tray = tauri::tray::TrayIconBuilder::with_id("main")
-        .tooltip("Satchel")
+        .tooltip(env!("BRAND_NAME"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -1545,15 +1550,19 @@ fn open_external(url: String) -> Result<(), String> {
 
 /// In-app update checking against GitHub releases — the Phoenix pattern (cloned
 /// from phoenix-pocx `src-tauri/src/update.rs`). `check_app_update` hits the
-/// canonical Satchel repo (`PoC-Consortium/satchel`); the UI polls it on
+/// brand's release repository (`update_repo` in its brand profile; for Satchel
+/// `PoC-Consortium/satchel`); the UI polls it on
 /// startup and every 6h and shows a left-menu badge when a newer release
 /// exists. The `SemVer`/`is_newer_version` comparison (incl. pre-release rc
 /// ordering) is lifted verbatim so the two wallets behave identically.
 mod update {
     use serde::{Deserialize, Serialize};
 
-    const RELEASES_LATEST: &str =
-        "https://api.github.com/repos/PoC-Consortium/satchel/releases/latest";
+    const RELEASES_LATEST: &str = concat!(
+        "https://api.github.com/repos/",
+        env!("BRAND_UPDATE_REPO"),
+        "/releases/latest"
+    );
 
     /// Update info returned to the UI (camelCase to match the TS interface).
     #[derive(Debug, Clone, Serialize)]
@@ -1588,7 +1597,7 @@ mod update {
     pub async fn check_app_update() -> Result<UpdateInfo, String> {
         let current = env!("CARGO_PKG_VERSION");
         let client = reqwest::Client::builder()
-            .user_agent("Satchel-PoCX-Wallet")
+            .user_agent(env!("BRAND_USER_AGENT"))
             .build()
             .map_err(|e| format!("Failed to create HTTP client: {e}"))?;
         let response = client
@@ -1878,11 +1887,15 @@ fn main() {
                 // actionable misconfiguration (typically a stale/colliding `listen`).
                 return Err(format!(
                     "configured listen {listen} is already serving a different engine \
-                     (not this {} install) — another network's Satchel/pactd is using \
+                     (not this {} install) — another network's {}/pactd is using \
                      that port. Set a distinct `listen` in satchel.json (regtest uses \
-                     9739, testnet 9738, mainnet 9737), or stop the other instance, \
+                     {}, testnet {}, mainnet {}), or stop the other instance, \
                      then relaunch.",
-                    active_network()
+                    active_network(),
+                    env!("BRAND_NAME"),
+                    env!("BRAND_PORT_REGTEST"),
+                    env!("BRAND_PORT_TESTNET"),
+                    env!("BRAND_PORT_MAINNET")
                 )
                 .into());
             } else {
@@ -1905,7 +1918,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Satchel")
+        .expect(concat!("error while building ", env!("BRAND_NAME")))
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 // C6: skip the graceful stop when we deliberately detached the

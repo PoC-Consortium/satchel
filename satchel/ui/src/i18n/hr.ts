@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const hr: Bundle = {
   app: {
-    name: "Satchel",
+    name: "{app}",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const hr: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Samostalno skrbništvo — vaši ključevi, vaša odgovornost",
-    body: "Satchel izvodi atomske swapove bez skrbništva: jedino vi držite svoje ključeve, a seed trgovca drži vruće tranzitne ključeve dok je swap u tijeku. Swap protokoli (v1 HTLC i v2 Taproot/MuSig2) pregledani su i u upotrebi na mainnetu. Pod MIT licencom i pružen takav kakav jest, bez ikakvog jamstva — napravite sigurnosnu kopiju recovery fraze i koristite na vlastitu odgovornost.",
+    body: "{app} izvodi atomske swapove bez skrbništva: jedino vi držite svoje ključeve, a seed trgovca drži vruće tranzitne ključeve dok je swap u tijeku. Swap protokoli (v1 HTLC i v2 Taproot/MuSig2) pregledani su i u upotrebi na mainnetu. Pod MIT licencom i pružen takav kakav jest, bez ikakvog jamstva — napravite sigurnosnu kopiju recovery fraze i koristite na vlastitu odgovornost.",
   },
   nav: {
     public: "Javno",
@@ -92,7 +92,7 @@ export const hr: Bundle = {
     makeSlip: "Stvori slip",
     slipTitle: "Vaš privatni slip ponude",
     slipExplainer:
-      "Pošaljite ovo svom prijatelju. On ga zalijepi u Satchel kako bi ga preuzeo. Ništa nije zaključano; istječe za {ttl}.",
+      "Pošaljite ovo svom prijatelju. On ga zalijepi u {app} kako bi ga preuzeo. Ništa nije zaključano; istječe za {ttl}.",
     copy: "Kopiraj",
     copied: "Kopirano",
     makeAnother: "Napravi drugi",
@@ -179,9 +179,9 @@ export const hr: Bundle = {
     intro:
       "Trgovac je jedan trgovački identitet — vlastiti seed i povijest swapova. Trgovanje pod drugim trgovcem čini kontekste nepovezivima (burner identitet). Vaše glavne kovanice žive u vašem vlastitom novčaniku, ne ovdje.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Dobro došli u Satchel",
+    welcomeTitle: "Dobro došli u {app}",
     welcomeIntro:
-      "Satchel trguje pod „trgovcem” — jednim trgovačkim identitetom s vlastitim seedom. Još nemate nijedan: stvorite novi ili uvezite postojeću recovery frazu za početak.",
+      "{app} trguje pod „trgovcem” — jednim trgovačkim identitetom s vlastitim seedom. Još nemate nijedan: stvorite novi ili uvezite postojeću recovery frazu za početak.",
     importMerchant: "Uvezi trgovca",
     none: "Još nema trgovaca.",
     switch: "zamijeni",
@@ -215,7 +215,7 @@ export const hr: Bundle = {
     recoveryLabel: "Recovery fraza",
     encrypt: "Šifriraj",
     encryptDesc:
-      "Zaporka štiti seed u mirovanju. Unosite je jednom po sesiji — Satchel je nikad ne pohranjuje. Napomena: automatski povrat bez nadzora pauzira se nakon ponovnog pokretanja dok je ponovno ne unesete.",
+      "Zaporka štiti seed u mirovanju. Unosite je jednom po sesiji — {app} je nikad ne pohranjuje. Napomena: automatski povrat bez nadzora pauzira se nakon ponovnog pokretanja dok je ponovno ne unesete.",
     noPassphrase: "Bez zaporke (preporučeno)",
     noPassphraseDesc:
       "Automatski povrat radi i kroz ponovna pokretanja bez ičega za unos — ovo je samo vrući tranzitni seed. Cijena: pristup datoteci/hostu izlaže tranzitne ključeve i identitet ovog trgovca.",
@@ -223,7 +223,7 @@ export const hr: Bundle = {
     passphrasePlaceholder: "odaberite zaporku",
     revealTitle: "Zapišite svoju recovery frazu",
     revealBody:
-      "Tko god ima ove riječi kontrolira vruće ključeve ovog trgovca. Satchel ne čuva nikakvu kopiju — pohranite je offline. Sljedeće ćete potvrditi nekoliko riječi.",
+      "Tko god ima ove riječi kontrolira vruće ključeve ovog trgovca. {app} ne čuva nikakvu kopiju — pohranite je offline. Sljedeće ćete potvrditi nekoliko riječi.",
     ackLabel: "Zapisao/la sam svoju recovery frazu.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Postavi {label}",
@@ -304,10 +304,10 @@ export const hr: Bundle = {
   status: {
     notConnectedTitle: "Nije povezano s engineom",
     disconnectedBody:
-      "Satchel ne može doseći engine. Možda se još pokreće ili su veze čvorova aktivnog trgovca nedostupne. Pokušajte ponovno ili zamijenite trgovca iz birača na vrhu.",
-    openInSatchel: "Otvori ovo u Satchelu",
+      "{app} ne može doseći engine. Možda se još pokreće ili su veze čvorova aktivnog trgovca nedostupne. Pokušajte ponovno ili zamijenite trgovca iz birača na vrhu.",
+    openInSatchel: "Otvori ovo u {app}u",
     noTauriBody:
-      "Ovo je Satchelovo korisničko sučelje — treba mu Tauri most za dosezanje enginea. Pokrenite desktop aplikaciju (cargo tauri dev) umjesto preglednika.",
+      "Ovo je {app}ovo korisničko sučelje — treba mu Tauri most za dosezanje enginea. Pokrenite desktop aplikaciju (cargo tauri dev) umjesto preglednika.",
   },
   settings: {
     title: "Postavke",
@@ -322,7 +322,7 @@ export const hr: Bundle = {
     themeDark: "Tamna",
     themeLight: "Svijetla",
     themeSystem: "Sustav",
-    themeHint: "Odaberite kako Satchel izgleda. Sustav prati postavku vašeg OS-a.",
+    themeHint: "Odaberite kako {app} izgleda. Sustav prati postavku vašeg OS-a.",
     language: "Jezik",
     languageHint: "Više jezika stiže kako se doprinose prijevodi.",
     network: "Mreža",
@@ -371,11 +371,11 @@ export const hr: Bundle = {
       "Id ove instalacije. Ako isti seed pokrećete na više od jednog računala, svako upravlja vlastitim swapovima — ostala se u docku swapova prikazuju samo za čitanje kao „Drugo računalo”, a ovdje ih možete preuzeti ako se jedno zaustavi. Višeračunalna uporaba služi za prebacivanje i oporavak, a ne za trgovanje s dva računala istovremeno (dijele jedno stanje).",
     trustModel: "Gdje žive vaši ključevi",
     trustModelBody:
-      "Tajne žive u engineu, nikad u Satchelu. Seed trgovca nalazi se u podatkovnoj mapi enginea (šifriran ili u čistom tekstu — vaš izbor); Satchel ne pohranjuje nikakav seed ni zaporku. Seed je vruć po dizajnu (samo tranzitni ključevi) — prebacite veću dobit u vlastiti hladni novčanik.",
+      "Tajne žive u engineu, nikad u {app}u. Seed trgovca nalazi se u podatkovnoj mapi enginea (šifriran ili u čistom tekstu — vaš izbor); {app} ne pohranjuje nikakav seed ni zaporku. Seed je vruć po dizajnu (samo tranzitni ključevi) — prebacite veću dobit u vlastiti hladni novčanik.",
   },
   coins: {
     intro:
-      "Povežite svaku kovanicu s vlastitim čvorom. Prvi URL je vlastiti novčanik vašeg čvora — on financira vaše swap dijelove i prima dobit. Prije nego što se išta spremi, Satchel provjerava genesis blok čvora kako sredstva nikad ne bi mogla biti poslana na pogrešan lanac. Veze se dijele među svim vašim trgovcima.",
+      "Povežite svaku kovanicu s vlastitim čvorom. Prvi URL je vlastiti novčanik vašeg čvora — on financira vaše swap dijelove i prima dobit. Prije nego što se išta spremi, {app} provjerava genesis blok čvora kako sredstva nikad ne bi mogla biti poslana na pogrešan lanac. Veze se dijele među svim vašim trgovcima.",
     networkBadge: "Konfiguriranje za {network} mrežu",
     needMerchant:
       "Prvo povežite trgovca — postavljanje kovanica treba pokrenuti engine. Koristite birač trgovca u gornjem desnom kutu.",
@@ -403,7 +403,7 @@ export const hr: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Poveži {coin}",
     setupIntro:
-      "Usmjerite Satchel na vlastiti {sym} čvor. Ništa se ne sprema dok čvor ne prođe provjeru genesis bloka — vaša sredstva ikad dodiruju samo stvarni {sym} lanac.",
+      "Usmjerite {app} na vlastiti {sym} čvor. Ništa se ne sprema dok čvor ne prođe provjeru genesis bloka — vaša sredstva ikad dodiruju samo stvarni {sym} lanac.",
     confirmationsLabel: "Potvrde prije konačnog",
     confirmationsHint:
       "Koliko duboko financiranje ili otkup na ovom lancu mora biti prije nego što swap reagira — margina sigurnosti od reorga. Dopušteni raspon {min}–{max}; ostavite prazno za preporučenu zadanu vrijednost ({default}), koja je ujedno i maksimum.",
@@ -476,7 +476,7 @@ export const hr: Bundle = {
     degradedWalletTip: "Poslužitelj novčanika je nedostupan — stanje može biti zastarjelo, a slanja prelaze na pričuvne poslužitelje.",
     degradedViewsTip: "{down} od {total} Electrum poslužitelja je nedostupno — pričuvni poslužitelji pokrivaju.",
     intro:
-      "Ovo su novčanici vaših vlastitih čvorova (oni koje engine koristi za financiranje swapova i primanje dobiti) — vaši ključevi, vaš stroj. Satchel nikad ne drži vaše kovanice.",
+      "Ovo su novčanici vaših vlastitih čvorova (oni koje engine koristi za financiranje swapova i primanje dobiti) — vaši ključevi, vaš stroj. {app} nikad ne drži vaše kovanice.",
     hotSeedNudge:
       "Ovo je potrošni novčanik na vrućem seedu, ne trezor — prebacite veća stanja u vlastiti hladni/core novčanik.",
     notConnected: "Nije povezano",
@@ -562,7 +562,7 @@ export const hr: Bundle = {
   corkboard: {
     noBoardTitle: "Nijedan Corkboard nije povezan",
     noBoardBody:
-      "Corkboard je dijeljena oglasna ploča na koju makeri zakvače ponude. Nikad ne uparuje trgovine ni ne drži kovanice — usmjerite Satchel na onu kojoj vjerujete za pregled i objavu.",
+      "Corkboard je dijeljena oglasna ploča na koju makeri zakvače ponude. Nikad ne uparuje trgovine ni ne drži kovanice — usmjerite {app} na onu kojoj vjerujete za pregled i objavu.",
     noPairs: "Nema dostupnih parova",
     board: "Corkboard",
     boardSettings: "Konfiguriraj u Postavkama",
@@ -570,7 +570,7 @@ export const hr: Bundle = {
     filterMine: "Moje",
     allPairs: "Svi parovi",
     wireMismatchTip:
-      "Ovu je ponudu objavila nekompatibilna verzija Satchela — jedan od vas mora ažurirati prije trgovanja.",
+      "Ovu je ponudu objavila nekompatibilna verzija {app}a — jedan od vas mora ažurirati prije trgovanja.",
     allPairsTip:
       "Pregledajte svaki par na ploči, uključujući kovanice koje niste postavili — te su ponude samo za pregled dok ne povežete kovanicu.",
     noOffers: "Trenutno nema ponuda koje možete preuzeti",
@@ -667,7 +667,7 @@ export const hr: Bundle = {
     cancelConfirm: "Otkaži swap",
     cancelKeep: "Zadrži ga",
     // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "otkazano u Satchelu",
+    cancelReason: "otkazano u {app}u",
     cancelBody:
       "Ovo napušta swap prije nego što ste financirali. Ništa vaše još nije zaključano, pa ne gubite ništa — ponuda se jednostavno neće dovršiti.",
     foreignGroup: "Drugo računalo · {machine}",
@@ -743,7 +743,7 @@ export const hr: Bundle = {
     expand: "Proširi zapisnik",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "ne radi unutar Satchela — ovom sučelju treba Tauri most",
+    noTauri: "ne radi unutar {app}a — ovom sučelju treba Tauri most",
     startupError: "pokretanje: {err}",
     notConnected: "nije povezano: {err}",
     connected: "povezano s pactd {version}",
@@ -838,7 +838,7 @@ export const hr: Bundle = {
     tab: "Obavijesti",
     section: "Obavijesti radne površine",
     intro:
-      "Swapovi traju neko vrijeme i odvijaju se sami — primite obavijest sustava kad neki dosegne prekretnicu dok je Satchel u pozadini. Ništa se ne oglašava dok gledate prozor.",
+      "Swapovi traju neko vrijeme i odvijaju se sami — primite obavijest sustava kad neki dosegne prekretnicu dok je {app} u pozadini. Ništa se ne oglašava dok gledate prozor.",
     master: "Omogući obavijesti",
     masterHint: "Glavni prekidač — uključuje ili isključuje sve obavijesti ispod.",
     evStarted: "Swap pokrenut",
@@ -854,22 +854,22 @@ export const hr: Bundle = {
     evReorgHint:
       "Reorganizacija lanca dotaknula je swap u kojem sudjelujete — ponovno se provjerava.",
     test: "Pošalji probnu obavijest",
-    testTitle: "Satchel",
+    testTitle: "{app}",
     testBody: "Obavijesti rade.",
     denied:
-      "OS blokira obavijesti — dopustite Satchel u postavkama obavijesti vašeg sustava.",
+      "OS blokira obavijesti — dopustite {app} u postavkama obavijesti vašeg sustava.",
     testSent:
-      "Predano OS-u. Ako se skočna obavijest nije pojavila: razvojne (nezapakirane) verzije često su potisnute — Windows pouzdano prikazuje skočne obavijesti samo za instalirane aplikacije. Instalirani Satchel obavještava normalno; provjerite i način Ne uznemiravaj / postavke obavijesti.",
+      "Predano OS-u. Ako se skočna obavijest nije pojavila: razvojne (nezapakirane) verzije često su potisnute — Windows pouzdano prikazuje skočne obavijesti samo za instalirane aplikacije. Instalirani {app} obavještava normalno; provjerite i način Ne uznemiravaj / postavke obavijesti.",
     titleStarted: "Swap pokrenut",
     titleLocks: "Ažuriranje swapa",
     titleCompleted: "Swap dovršen",
     titleFailed: "Swap nije dovršen",
     titleReorg: "Upozorenje o reorganizaciji",
     reorgBody: "{coin}: otkrivena reorganizacija lanca — potvrde se ponovno provjeravaju.",
-    trayNone: "Satchel — nema swapova u tijeku",
-    trayOne: "Satchel — 1 swap u tijeku",
-    trayMany: "Satchel — {count} swapova u tijeku",
-    trayOpen: "Otvori Satchel",
+    trayNone: "{app} — nema swapova u tijeku",
+    trayOne: "{app} — 1 swap u tijeku",
+    trayMany: "{app} — {count} swapova u tijeku",
+    trayOpen: "Otvori {app}",
     trayQuit: "Izađi",
   },
   exit: {
@@ -881,7 +881,7 @@ export const hr: Bundle = {
     liveBodyMany:
       "{count} swapova je usred tijeka. Njima upravljaju on-chain timelockovi — engine mora nastaviti raditi kako bi otkupio ili vratio prije roka.",
     keepRunningExplain:
-      "Zatvaranjem prozora engine nastavlja raditi u pozadini, pa swap dovršava bez sučelja. Satchel možete ponovno otvoriti bilo kada da ga provjerite.",
+      "Zatvaranjem prozora engine nastavlja raditi u pozadini, pa swap dovršava bez sučelja. {app} možete ponovno otvoriti bilo kada da ga provjerite.",
     forceQuitWarn: "Prisilni izlaz sada zaustavlja engine i može izgubiti sredstva.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Za prisilni izlaz unatoč tome, upišite {word} ispod.",
@@ -892,24 +892,24 @@ export const hr: Bundle = {
     forceQuit: "Prisilni izlaz",
     offersTitle: "Imate objavljene ponude",
     offersBodyOne:
-      "1 vaša ponuda je još na Corkboardu. Ponude ništa ne zaključavaju, ali ako je ostavite, druge strane je i dalje mogu preuzeti dok je Satchel zatvoren — engine će obraditi preuzimanje.",
+      "1 vaša ponuda je još na Corkboardu. Ponude ništa ne zaključavaju, ali ako je ostavite, druge strane je i dalje mogu preuzeti dok je {app} zatvoren — engine će obraditi preuzimanje.",
     offersBodyMany:
-      "{count} vaših ponuda je još na Corkboardu. Ponude ništa ne zaključavaju, ali ako ih ostavite, druge strane ih i dalje mogu preuzeti dok je Satchel zatvoren — engine će obraditi preuzimanja.",
+      "{count} vaših ponuda je još na Corkboardu. Ponude ništa ne zaključavaju, ali ako ih ostavite, druge strane ih i dalje mogu preuzeti dok je {app} zatvoren — engine će obraditi preuzimanja.",
     withdrawExit: "Povuci sve i izađi",
     handoffFailed:
-      "Motor se nije mogao predati za rad u pozadini: {err}. Satchel ostaje otvoren i motor i dalje prati vaše zamjene — otklonite problem i pokušajte ponovno.",
+      "Motor se nije mogao predati za rad u pozadini: {err}. {app} ostaje otvoren i motor i dalje prati vaše zamjene — otklonite problem i pokušajte ponovno.",
   },
   unlock: {
     title: "Otključaj trgovca",
     body:
-      "Seed ovog trgovca je šifriran. Unesite njegovu zaporku da ga otključate za ovu sesiju — Satchel ga drži samo u memoriji i zaboravlja pri izlasku.",
+      "Seed ovog trgovca je šifriran. Unesite njegovu zaporku da ga otključate za ovu sesiju — {app} ga drži samo u memoriji i zaboravlja pri izlasku.",
     switchMerchant: "Zamijeni trgovca",
     unlock: "Otključaj",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Koliko za vas vrijedi 1 {sym} u vašem vlastitom novcu — EUR, USD, RMB, u čemu god razmišljate. Svaka ~Cash brojka izvodi se iz vaših tečajeva, zapamćenih po kovanici. Samo za prikaz — Satchel nikad ne dohvaća cijene.",
+      "Koliko za vas vrijedi 1 {sym} u vašem vlastitom novcu — EUR, USD, RMB, u čemu god razmišljate. Svaka ~Cash brojka izvodi se iz vaših tečajeva, zapamćenih po kovanici. Samo za prikaz — {app} nikad ne dohvaća cijene.",
     cashrateNoContext:
       "Ovdje je zasivljeno — tečaj se veže uz par koji gledate. Otvorite Corkboard ili obrazac ponude da postavite tečaj za njegovu kotiranu kovanicu.",
     cashUnit: "~Cash",

@@ -1,0 +1,9 @@
+[package]
+name = "brand"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Build-script helper: reads brands/<name>/brand.json and exposes it to the crate being built as BRAND_* compile-time variables"
+
+[dependencies]
+serde_json = "1"

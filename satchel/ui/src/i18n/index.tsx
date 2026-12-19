@@ -1,3 +1,4 @@
+import { BRAND } from "../brand";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { en } from "./en";
 import { bg } from "./bg";
@@ -117,9 +118,12 @@ function lookup(bundle: unknown, key: string): string | undefined {
   return typeof cur === "string" ? cur : undefined;
 }
 
+// `{app}` is always the brand's product name (brands/<name>/brand.json), so
+// no bundle spells the name out; every other placeholder comes from `vars`.
 function fill(s: string, vars?: Record<string, string | number>): string {
-  if (!vars) return s;
-  return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return s.replace(/\{(\w+)\}/g, (m, k) =>
+    vars && k in vars ? String(vars[k]) : k === "app" ? BRAND.name : m,
+  );
 }
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;

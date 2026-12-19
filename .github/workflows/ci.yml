@@ -42,6 +42,7 @@ jobs:
           cargo fmt --manifest-path corkboard/Cargo.toml --all --check
           cargo fmt --manifest-path pact-proto/Cargo.toml --all --check
           cargo fmt --manifest-path crier/Cargo.toml --all --check
+          cargo fmt --manifest-path brand/Cargo.toml --all --check
 
   engine:
     name: Engine (clippy + tests)
@@ -77,6 +78,7 @@ jobs:
           cargo clippy --locked --manifest-path corkboard/Cargo.toml --all-targets -- -D warnings
           cargo clippy --locked --manifest-path pact-proto/Cargo.toml --all-targets -- -D warnings
           cargo clippy --locked --manifest-path crier/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path brand/Cargo.toml --all-targets -- -D warnings
       - name: Test pact workspace (libswap + pactd + cli)
         run: cargo test --locked --manifest-path pact/Cargo.toml --workspace
       - name: Test pact-nostr
@@ -87,6 +89,8 @@ jobs:
         run: cargo test --locked --manifest-path pact-proto/Cargo.toml
       - name: Test crier
         run: cargo test --locked --manifest-path crier/Cargo.toml
+      - name: Test brand
+        run: cargo test --locked --manifest-path brand/Cargo.toml
 
   app:
     name: Satchel app (clippy + build + tests)

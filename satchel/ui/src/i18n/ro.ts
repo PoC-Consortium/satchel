@@ -3,7 +3,7 @@ import type { Bundle } from "./en";
 
 export const ro: Bundle = {
   app: {
-    name: "Satchel",
+    name: "{app}",
   },
   // In-app update notifications (sidebar version badge + dialog).
   update: {
@@ -21,7 +21,7 @@ export const ro: Bundle = {
   // Risk disclaimer (first-run welcome + Settings → About).
   disclaimer: {
     title: "Auto-custodie — cheile tale, responsabilitatea ta",
-    body: "Satchel efectuează atomic swap-uri non-custodiale: doar tu îți deții cheile, iar seed-ul unui merchant păstrează cheile fierbinți de tranzit cât timp un swap este în desfășurare. Protocoalele de swap (v1 HTLC și v2 Taproot/MuSig2) sunt revizuite și active pe mainnet. Licențiate MIT și oferite ca atare, fără nicio garanție — fă o copie de rezervă a frazei de recuperare și folosește pe propriul risc.",
+    body: "{app} efectuează atomic swap-uri non-custodiale: doar tu îți deții cheile, iar seed-ul unui merchant păstrează cheile fierbinți de tranzit cât timp un swap este în desfășurare. Protocoalele de swap (v1 HTLC și v2 Taproot/MuSig2) sunt revizuite și active pe mainnet. Licențiate MIT și oferite ca atare, fără nicio garanție — fă o copie de rezervă a frazei de recuperare și folosește pe propriul risc.",
   },
   nav: {
     public: "Public",
@@ -92,7 +92,7 @@ export const ro: Bundle = {
     makeSlip: "Creează bilet",
     slipTitle: "Biletul tău de ofertă privată",
     slipExplainer:
-      "Trimite asta prietenului tău. El o lipește în Satchel pentru a o accepta. Nimic nu este blocat; expiră în {ttl}.",
+      "Trimite asta prietenului tău. El o lipește în {app} pentru a o accepta. Nimic nu este blocat; expiră în {ttl}.",
     copy: "Copiază",
     copied: "Copiat",
     makeAnother: "Creează altul",
@@ -179,9 +179,9 @@ export const ro: Bundle = {
     intro:
       "Un merchant este o singură identitate de tranzacționare — cu propriul seed și istoric de swap-uri. Tranzacționarea sub un merchant diferit menține contextele neasociabile (o identitate de unică folosință). Monedele tale principale stau în propriul portofel, nu aici.",
     // First-run welcome (empty merchant manager).
-    welcomeTitle: "Bun venit la Satchel",
+    welcomeTitle: "Bun venit la {app}",
     welcomeIntro:
-      "Satchel tranzacționează sub un „merchant” — o identitate de tranzacționare cu propriul seed. Nu ai încă niciunul: creează unul nou sau importă o frază de recuperare existentă pentru a începe.",
+      "{app} tranzacționează sub un „merchant” — o identitate de tranzacționare cu propriul seed. Nu ai încă niciunul: creează unul nou sau importă o frază de recuperare existentă pentru a începe.",
     importMerchant: "Importă un merchant",
     none: "Niciun merchant încă.",
     switch: "schimbă",
@@ -215,7 +215,7 @@ export const ro: Bundle = {
     recoveryLabel: "Frază de recuperare",
     encrypt: "Criptează",
     encryptDesc:
-      "O parolă protejează seed-ul în repaus. O introduci o dată pe sesiune — Satchel nu o stochează niciodată. Notă: rambursarea automată nesupravegheată se întrerupe după o repornire până când o reintroduci.",
+      "O parolă protejează seed-ul în repaus. O introduci o dată pe sesiune — {app} nu o stochează niciodată. Notă: rambursarea automată nesupravegheată se întrerupe după o repornire până când o reintroduci.",
     noPassphrase: "Fără parolă (recomandat)",
     noPassphraseDesc:
       "Rambursarea automată continuă să funcționeze peste reporniri fără nimic de introdus — acesta este doar un seed fierbinte de tranzit. Cost: accesul la fișier/gazdă expune cheile de tranzit + identitatea acestui merchant.",
@@ -223,7 +223,7 @@ export const ro: Bundle = {
     passphrasePlaceholder: "alege o parolă",
     revealTitle: "Notează-ți fraza de recuperare",
     revealBody:
-      "Oricine deține aceste cuvinte controlează cheile fierbinți ale acestui merchant. Satchel nu păstrează nicio copie — stochează-o offline. În continuare vei confirma câteva cuvinte.",
+      "Oricine deține aceste cuvinte controlează cheile fierbinți ale acestui merchant. {app} nu păstrează nicio copie — stochează-o offline. În continuare vei confirma câteva cuvinte.",
     ackLabel: "Mi-am notat fraza de recuperare.",
     // Multi-step onboarding (create/import -> secret -> confirm -> passphrase).
     chooseTitle: "Configurează {label}",
@@ -304,10 +304,10 @@ export const ro: Bundle = {
   status: {
     notConnectedTitle: "Neconectat la engine",
     disconnectedBody:
-      "Satchel nu poate ajunge la engine. Poate că încă pornește sau conexiunile la noduri ale merchant-ului activ sunt oprite. Reîncearcă sau schimbă merchant-ul din selectorul de sus.",
-    openInSatchel: "Deschide asta în Satchel",
+      "{app} nu poate ajunge la engine. Poate că încă pornește sau conexiunile la noduri ale merchant-ului activ sunt oprite. Reîncearcă sau schimbă merchant-ul din selectorul de sus.",
+    openInSatchel: "Deschide asta în {app}",
     noTauriBody:
-      "Aceasta este interfața Satchel — are nevoie de puntea Tauri pentru a ajunge la engine. Lansează aplicația desktop (cargo tauri dev) în loc de un browser.",
+      "Aceasta este interfața {app} — are nevoie de puntea Tauri pentru a ajunge la engine. Lansează aplicația desktop (cargo tauri dev) în loc de un browser.",
   },
   settings: {
     title: "Setări",
@@ -322,7 +322,7 @@ export const ro: Bundle = {
     themeDark: "Întunecat",
     themeLight: "Luminos",
     themeSystem: "Sistem",
-    themeHint: "Alege cum arată Satchel. Sistem urmează setarea sistemului tău de operare.",
+    themeHint: "Alege cum arată {app}. Sistem urmează setarea sistemului tău de operare.",
     language: "Limbă",
     languageHint: "Mai multe limbi apar pe măsură ce sunt contribuite traduceri.",
     network: "Rețea",
@@ -371,11 +371,11 @@ export const ro: Bundle = {
       "Id-ul acestei instalări. Dacă rulezi același seed pe mai mult de o mașină, fiecare își conduce propriile swap-uri — celelalte apar doar pentru citire ca „Altă mașină” în dock-ul de swap-uri, iar dacă una se oprește le poți prelua aici. Utilizarea pe mai multe mașini este pentru failover și recuperare, nu pentru a tranzacționa de pe două mașini deodată (împart un singur sold).",
     trustModel: "Unde stau cheile tale",
     trustModelBody:
-      "Secretele stau în engine, niciodată în Satchel. Seed-ul merchant-ului stă în folderul de date al engine-ului (criptat sau în text simplu — alegerea ta); Satchel nu stochează niciun seed sau parolă. Seed-ul este fierbinte prin design (doar chei de tranzit) — mută câștigurile considerabile în propriul tău portofel rece.",
+      "Secretele stau în engine, niciodată în {app}. Seed-ul merchant-ului stă în folderul de date al engine-ului (criptat sau în text simplu — alegerea ta); {app} nu stochează niciun seed sau parolă. Seed-ul este fierbinte prin design (doar chei de tranzit) — mută câștigurile considerabile în propriul tău portofel rece.",
   },
   coins: {
     intro:
-      "Conectează fiecare monedă la propriul tău nod. Primul URL este chiar portofelul nodului tău — finanțează picioarele swap-ului și primește câștigurile. Înainte de a salva orice, Satchel verifică blocul genesis al nodului astfel încât fondurile să nu poată fi trimise niciodată pe lanțul greșit. Conexiunile sunt partajate între toate merchant-urile tale.",
+      "Conectează fiecare monedă la propriul tău nod. Primul URL este chiar portofelul nodului tău — finanțează picioarele swap-ului și primește câștigurile. Înainte de a salva orice, {app} verifică blocul genesis al nodului astfel încât fondurile să nu poată fi trimise niciodată pe lanțul greșit. Conexiunile sunt partajate între toate merchant-urile tale.",
     networkBadge: "Se configurează pentru rețeaua {network}",
     needMerchant:
       "Conectează mai întâi un merchant — configurarea monedelor necesită engine-ul în funcțiune. Folosește selectorul de merchant din dreapta sus.",
@@ -403,7 +403,7 @@ export const ro: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Conectează {coin}",
     setupIntro:
-      "Îndreaptă Satchel către propriul tău nod {sym}. Nimic nu este salvat până când nodul nu trece o verificare a blocului genesis — fondurile tale ating doar lanțul {sym} real.",
+      "Îndreaptă {app} către propriul tău nod {sym}. Nimic nu este salvat până când nodul nu trece o verificare a blocului genesis — fondurile tale ating doar lanțul {sym} real.",
     confirmationsLabel: "Confirmări înainte de finalizare",
     confirmationsHint:
       "Cât de adânc trebuie să fie o finanțare sau un redeem pe acest lanț înainte ca un swap să acționeze pe el — marja de siguranță împotriva reorg-urilor. Interval permis {min}–{max}; lasă gol pentru valoarea implicită recomandată ({default}), care este și maximul.",
@@ -476,7 +476,7 @@ export const ro: Bundle = {
     degradedWalletTip: "Serverul portofelului este inaccesibil — soldul poate fi învechit, iar trimiterile trec pe serverele de rezervă.",
     degradedViewsTip: "{down} din {total} servere Electrum sunt căzute — serverele de rezervă acoperă.",
     intro:
-      "Acestea sunt portofelele propriilor tale noduri (cele pe care engine-ul le folosește pentru a finanța swap-uri și a primi câștiguri) — cheile tale, mașina ta. Satchel nu îți deține niciodată monedele.",
+      "Acestea sunt portofelele propriilor tale noduri (cele pe care engine-ul le folosește pentru a finanța swap-uri și a primi câștiguri) — cheile tale, mașina ta. {app} nu îți deține niciodată monedele.",
     hotSeedNudge:
       "Acesta este un portofel de cheltuieli pe un seed fierbinte, nu un seif — mută soldurile considerabile în propriul tău portofel rece/core.",
     notConnected: "Neconectat",
@@ -562,7 +562,7 @@ export const ro: Bundle = {
   corkboard: {
     noBoardTitle: "Niciun Corkboard conectat",
     noBoardBody:
-      "Un Corkboard este un avizier partajat unde maker-ii fixează oferte. Nu potrivește niciodată tranzacții și nu deține monede — îndreaptă Satchel către unul în care ai încredere pentru a răsfoi și posta.",
+      "Un Corkboard este un avizier partajat unde maker-ii fixează oferte. Nu potrivește niciodată tranzacții și nu deține monede — îndreaptă {app} către unul în care ai încredere pentru a răsfoi și posta.",
     noPairs: "Nicio pereche disponibilă",
     board: "Corkboard",
     boardSettings: "Configurează în Setări",
@@ -570,7 +570,7 @@ export const ro: Bundle = {
     filterMine: "Ale mele",
     allPairs: "Toate perechile",
     wireMismatchTip:
-      "Această ofertă a fost publicată de o versiune incompatibilă de Satchel — unul dintre voi trebuie să actualizeze înainte de a putea tranzacționa.",
+      "Această ofertă a fost publicată de o versiune incompatibilă de {app} — unul dintre voi trebuie să actualizeze înainte de a putea tranzacționa.",
     allPairsTip:
       "Răsfoiește fiecare pereche de pe board, inclusiv monedele pe care nu le-ai configurat — acele oferte sunt doar de vizualizat până conectezi moneda.",
     noOffers: "Nicio ofertă pe care o poți accepta acum",
@@ -667,7 +667,7 @@ export const ro: Bundle = {
     cancelConfirm: "Anulează swap-ul",
     cancelKeep: "Păstrează-l",
     // Abort reason recorded on the swap when cancelled from Satchel.
-    cancelReason: "anulat în Satchel",
+    cancelReason: "anulat în {app}",
     cancelBody:
       "Aceasta abandonează swap-ul înainte să fi finanțat. Nimic de-al tău nu este blocat încă, deci nu pierzi nimic — doar că oferta nu se va finaliza.",
     foreignGroup: "Altă mașină · {machine}",
@@ -743,7 +743,7 @@ export const ro: Bundle = {
     expand: "Extinde jurnalul",
     // Activity-log lines emitted by the frontend. `{err}` carries a raw engine
     // message (itself not translated — it comes from pactd over the wire).
-    noTauri: "nu rulează în interiorul Satchel — această interfață are nevoie de puntea Tauri",
+    noTauri: "nu rulează în interiorul {app} — această interfață are nevoie de puntea Tauri",
     startupError: "pornire: {err}",
     notConnected: "neconectat: {err}",
     connected: "conectat la pactd {version}",
@@ -838,7 +838,7 @@ export const ro: Bundle = {
     tab: "Notificări",
     section: "Notificări desktop",
     intro:
-      "Swap-urile durează o vreme și rulează de la sine — primește o notificare de la sistemul de operare când unul atinge o etapă importantă cât timp Satchel este în fundal. Nimic nu se declanșează cât timp te uiți la fereastră.",
+      "Swap-urile durează o vreme și rulează de la sine — primește o notificare de la sistemul de operare când unul atinge o etapă importantă cât timp {app} este în fundal. Nimic nu se declanșează cât timp te uiți la fereastră.",
     master: "Activează notificările",
     masterHint: "Întrerupător principal — pornește sau oprește fiecare notificare de mai jos.",
     evStarted: "Swap pornit",
@@ -854,22 +854,22 @@ export const ro: Bundle = {
     evReorgHint:
       "O reorganizare a lanțului a atins un swap în care ești implicat — se reverifică.",
     test: "Trimite o notificare de test",
-    testTitle: "Satchel",
+    testTitle: "{app}",
     testBody: "Notificările funcționează.",
     denied:
-      "Sistemul de operare blochează notificările — permite Satchel în setările de notificări ale sistemului.",
+      "Sistemul de operare blochează notificările — permite {app} în setările de notificări ale sistemului.",
     testSent:
-      "Predată sistemului de operare. Dacă nu a apărut nicio notificare: build-urile de dezvoltare (neîmpachetate) sunt adesea suprimate — Windows afișează fiabil notificări doar pentru aplicațiile instalate. Satchel instalat notifică normal; verifică și modul Nu deranjați / setările de notificări.",
+      "Predată sistemului de operare. Dacă nu a apărut nicio notificare: build-urile de dezvoltare (neîmpachetate) sunt adesea suprimate — Windows afișează fiabil notificări doar pentru aplicațiile instalate. {app} instalat notifică normal; verifică și modul Nu deranjați / setările de notificări.",
     titleStarted: "Swap pornit",
     titleLocks: "Actualizare swap",
     titleCompleted: "Swap finalizat",
     titleFailed: "Swap nefinalizat",
     titleReorg: "Avertisment de reorganizare",
     reorgBody: "{coin}: reorganizare a lanțului detectată — confirmările se reverifică.",
-    trayNone: "Satchel — niciun swap în desfășurare",
-    trayOne: "Satchel — 1 swap în desfășurare",
-    trayMany: "Satchel — {count} swap-uri în desfășurare",
-    trayOpen: "Deschide Satchel",
+    trayNone: "{app} — niciun swap în desfășurare",
+    trayOne: "{app} — 1 swap în desfășurare",
+    trayMany: "{app} — {count} swap-uri în desfășurare",
+    trayOpen: "Deschide {app}",
     trayQuit: "Ieși",
   },
   exit: {
@@ -881,7 +881,7 @@ export const ro: Bundle = {
     liveBodyMany:
       "{count} swap-uri sunt în plină desfășurare. Sunt guvernate de timelock-uri on-chain — engine-ul trebuie să continue să ruleze pentru a face redeem sau rambursare înainte de termenul-limită.",
     keepRunningExplain:
-      "Închiderea ferestrei menține engine-ul în funcțiune în fundal, astfel încât finalizează swap-ul fără interfață. Poți redeschide Satchel oricând pentru a-l verifica.",
+      "Închiderea ferestrei menține engine-ul în funcțiune în fundal, astfel încât finalizează swap-ul fără interfață. Poți redeschide {app} oricând pentru a-l verifica.",
     forceQuitWarn: "Forțarea închiderii acum oprește engine-ul și poate duce la pierderea fondurilor.",
     // {word} is the confirm word below; a translation may localize both together.
     typeToConfirm: "Pentru a forța totuși închiderea, scrie {word} mai jos.",
@@ -892,24 +892,24 @@ export const ro: Bundle = {
     forceQuit: "Forțează închiderea",
     offersTitle: "Ai oferte postate",
     offersBodyOne:
-      "1 ofertă de-a ta este încă pe Corkboard. Ofertele nu blochează nimic, dar lăsând-o activă înseamnă că contrapartidele o pot încă accepta cât timp Satchel este închis — engine-ul va deservi acceptarea.",
+      "1 ofertă de-a ta este încă pe Corkboard. Ofertele nu blochează nimic, dar lăsând-o activă înseamnă că contrapartidele o pot încă accepta cât timp {app} este închis — engine-ul va deservi acceptarea.",
     offersBodyMany:
-      "{count} oferte de-ale tale sunt încă pe Corkboard. Ofertele nu blochează nimic, dar lăsându-le active înseamnă că contrapartidele le pot încă accepta cât timp Satchel este închis — engine-ul va deservi acceptările.",
+      "{count} oferte de-ale tale sunt încă pe Corkboard. Ofertele nu blochează nimic, dar lăsându-le active înseamnă că contrapartidele le pot încă accepta cât timp {app} este închis — engine-ul va deservi acceptările.",
     withdrawExit: "Retrage tot și ieși",
     handoffFailed:
-      "Motorul nu a putut fi predat pentru a rula în fundal: {err}. Satchel rămâne deschis, iar motorul continuă să supravegheze schimburile tale — remediază problema și încearcă din nou.",
+      "Motorul nu a putut fi predat pentru a rula în fundal: {err}. {app} rămâne deschis, iar motorul continuă să supravegheze schimburile tale — remediază problema și încearcă din nou.",
   },
   unlock: {
     title: "Deblochează merchant-ul",
     body:
-      "Seed-ul acestui merchant este criptat. Introdu parola lui pentru a-l debloca pentru această sesiune — Satchel îl ține doar în memorie și îl uită la ieșire.",
+      "Seed-ul acestui merchant este criptat. Introdu parola lui pentru a-l debloca pentru această sesiune — {app} îl ține doar în memorie și îl uită la ieșire.",
     switchMerchant: "Schimbă merchant-ul",
     unlock: "Deblochează",
   },
   fx: {
     cashrate: "Cashrate ({sym})",
     cashrateTip:
-      "Cât valorează pentru tine 1 {sym} în banii tăi — EUR, USD, RMB, orice monedă în care gândești. Fiecare valoare ~Cash derivă din ratele tale, memorate per monedă. Doar pentru afișare — Satchel nu preia niciodată prețuri.",
+      "Cât valorează pentru tine 1 {sym} în banii tăi — EUR, USD, RMB, orice monedă în care gândești. Fiecare valoare ~Cash derivă din ratele tale, memorate per monedă. Doar pentru afișare — {app} nu preia niciodată prețuri.",
     cashrateNoContext:
       "Gri aici — rata se leagă de perechea la care te uiți. Deschide Corkboard-ul sau un formular de ofertă pentru a seta rata monedei sale de cotare.",
     cashUnit: "~Cash",
