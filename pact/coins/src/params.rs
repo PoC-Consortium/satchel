@@ -26,6 +26,7 @@ pub const BTC_MAINNET: ChainParams = ChainParams {
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
     bip32_coin_type: COIN_BTC,
+    dust_floor_sat: 0,
 };
 
 pub const BTC_TESTNET: ChainParams = ChainParams {
@@ -42,6 +43,7 @@ pub const BTC_TESTNET: ChainParams = ChainParams {
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
     bip32_coin_type: COIN_BTC,
+    dust_floor_sat: 0,
 };
 
 pub const BTC_REGTEST: ChainParams = ChainParams {
@@ -58,6 +60,7 @@ pub const BTC_REGTEST: ChainParams = ChainParams {
     target_spacing_secs: 600,
     min_feerate_sat_kvb: 100,
     bip32_coin_type: COIN_BTC,
+    dust_floor_sat: 0,
 };
 
 /// Parse "btcx:50.0" / "btc:0.001" into (coin_id, base units). The coin must

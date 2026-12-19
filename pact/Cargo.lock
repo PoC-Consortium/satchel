@@ -789,8 +789,8 @@ dependencies = [
 
 [[package]]
 name = "chain-electrum"
-version = "0.3.0"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=b359bbe887b16dfe50947ed40c545cc05dc1eecf#b359bbe887b16dfe50947ed40c545cc05dc1eecf"
+version = "0.4.0"
+source = "git+https://github.com/PoC-Consortium/btcx?rev=33b65d7ddc3f5a767d2887aebfbaea8e6170e133#33b65d7ddc3f5a767d2887aebfbaea8e6170e133"
 dependencies = [
  "anyhow",
  "bdk_wallet",
@@ -808,8 +808,8 @@ dependencies = [
 
 [[package]]
 name = "chain-keys"
-version = "0.3.0"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=b359bbe887b16dfe50947ed40c545cc05dc1eecf#b359bbe887b16dfe50947ed40c545cc05dc1eecf"
+version = "0.4.0"
+source = "git+https://github.com/PoC-Consortium/btcx?rev=33b65d7ddc3f5a767d2887aebfbaea8e6170e133#33b65d7ddc3f5a767d2887aebfbaea8e6170e133"
 dependencies = [
  "anyhow",
  "bip39 3.0.0",
@@ -818,8 +818,8 @@ dependencies = [
 
 [[package]]
 name = "chain-params"
-version = "0.3.0"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=b359bbe887b16dfe50947ed40c545cc05dc1eecf#b359bbe887b16dfe50947ed40c545cc05dc1eecf"
+version = "0.4.0"
+source = "git+https://github.com/PoC-Consortium/btcx?rev=33b65d7ddc3f5a767d2887aebfbaea8e6170e133#33b65d7ddc3f5a767d2887aebfbaea8e6170e133"
 dependencies = [
  "anyhow",
  "bech32 0.12.0",
@@ -830,8 +830,8 @@ dependencies = [
 
 [[package]]
 name = "chain-wallet"
-version = "0.3.0"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=b359bbe887b16dfe50947ed40c545cc05dc1eecf#b359bbe887b16dfe50947ed40c545cc05dc1eecf"
+version = "0.4.0"
+source = "git+https://github.com/PoC-Consortium/btcx?rev=33b65d7ddc3f5a767d2887aebfbaea8e6170e133#33b65d7ddc3f5a767d2887aebfbaea8e6170e133"
 dependencies = [
  "anyhow",
  "bdk_wallet",
@@ -2286,8 +2286,8 @@ dependencies = [
 
 [[package]]
 name = "params-btcx"
-version = "0.3.0"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=b359bbe887b16dfe50947ed40c545cc05dc1eecf#b359bbe887b16dfe50947ed40c545cc05dc1eecf"
+version = "0.4.0"
+source = "git+https://github.com/PoC-Consortium/btcx?rev=33b65d7ddc3f5a767d2887aebfbaea8e6170e133#33b65d7ddc3f5a767d2887aebfbaea8e6170e133"
 dependencies = [
  "chain-params",
 ]
@@ -2769,8 +2769,8 @@ dependencies = [
 
 [[package]]
 name = "seedstore"
-version = "0.3.0"
-source = "git+https://github.com/PoC-Consortium/btcx?rev=b359bbe887b16dfe50947ed40c545cc05dc1eecf#b359bbe887b16dfe50947ed40c545cc05dc1eecf"
+version = "0.4.0"
+source = "git+https://github.com/PoC-Consortium/btcx?rev=33b65d7ddc3f5a767d2887aebfbaea8e6170e133#33b65d7ddc3f5a767d2887aebfbaea8e6170e133"
 dependencies = [
  "anyhow",
  "bip39 3.0.0",

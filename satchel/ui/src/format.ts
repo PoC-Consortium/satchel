@@ -123,7 +123,10 @@ export function offerProtocols(
   give: Capabilities | undefined,
   get: Capabilities | undefined,
 ): { options: string[]; preferred: string | null } {
-  const htlc = !!give?.cltv && !!give?.segwit_v0 && !!get?.cltv && !!get?.segwit_v0;
+  // v1 HTLC needs only CLTV on both legs — the engine wraps the script in
+  // P2WSH where the chain has SegWit and in classic P2SH where it doesn't.
+  // Mirrors libswap registry::protocols_for.
+  const htlc = !!give?.cltv && !!get?.cltv;
   const adaptor = !!give?.taproot && !!get?.taproot;
   // HTLC first so it's the default-selected option; v2 is the opt-in alternative.
   const options: string[] = [];
