@@ -501,11 +501,15 @@ fn check_timelock_profile(now: u64, t1: u32, t2: u32, skew_a: u64, skew_b: u64) 
     Ok(())
 }
 
-/// Minimum `T1 − T2` (spec §7.3: 4h), grown by how much more chain A's
-/// timelock is skewed than chain B's, so the participant keeps the same
-/// window to redeem chain A after the secret is revealed as on BIP113 chains.
-fn min_timelock_gap(skew_a: u64, skew_b: u64) -> u64 {
-    4 * 3600 + skew_a.saturating_sub(skew_b)
+/// Minimum `T1 − T2` (spec §7.3: 4h), grown by chain A's lock-time skew.
+/// The secret can be revealed as late as about T2 (an honest participant
+/// refunds chain B only once its median time passes T2), while the
+/// initiator's chain-A refund can confirm from `T1 − skew_a`: the
+/// participant's window to claim chain A is `T1 − skew_a − T2`, whatever
+/// chain B's skew is. (`_skew_b` moves the funding and reveal deadlines
+/// instead — see [`action_margins_for`].)
+fn min_timelock_gap(skew_a: u64, _skew_b: u64) -> u64 {
+    4 * 3600 + skew_a
 }
 
 /// Spec §7.4 action-deadline margins — the lead-time before a timelock by
@@ -542,6 +546,15 @@ pub(crate) fn action_margins_for(chain: &ChainRef) -> (u64, u64, u64) {
         .map(|p| crate::registry::swap_policy(p).locktime_skew_secs)
         .unwrap_or(0);
     (fund + skew, reveal + skew, redeem_a + skew)
+}
+
+/// How far ahead of its lock-time a refund on `chain` can confirm (0 on
+/// BIP113 chains; regtest stays exempt like [`action_margins_for`]).
+pub(crate) fn refund_skew(chain: &ChainRef) -> u64 {
+    if chain.network == Network::Regtest {
+        return 0;
+    }
+    locktime_skew(&chain.coin_id, chain.network)
 }
 
 /// The conservative "now" for a §7.4 action-deadline gate against a timelock
@@ -9098,7 +9111,7 @@ impl Engine {
         let Some(index) = tx.input.iter().position(|i| i.previous_output == op) else {
             return Ok(None);
         };
-        let witness = spend_items(&tx.input[index]).unwrap_or_default();
+        let witness = crate::htlc::spend_items_lossy(&tx.input[index]);
         let Some(secret) = extract_preimage(&witness, &p.hash_h) else {
             return Ok(None);
         };
@@ -9802,7 +9815,9 @@ impl Engine {
         // guard: the final band escalates cadence too.
         let remaining = if is_redeem {
             let deadline = match rec.role {
-                Role::Initiator => u64::from(rec.t2),
+                // Our chain-B claim races the participant's refund, which
+                // on a chain without BIP113 can confirm `skew` before T2.
+                Role::Initiator => u64::from(rec.t2).saturating_sub(refund_skew(chain)),
                 _ => u64::from(rec.t1).saturating_sub(action_margins_for(chain).2),
             };
             let now = deadline_clock(chain.network, local_now(), backend.tip_median_time()?);
@@ -12880,7 +12895,7 @@ fn settlement_spend_is_ours(
     if !is_redeem {
         return false;
     }
-    let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
+    let witness: Vec<Vec<u8>> = crate::htlc::spend_items_lossy(input);
     extract_preimage(&witness, hash_h).is_some()
 }
 
@@ -16552,8 +16567,13 @@ mod tests {
         // Skewed chain A only: T1 − T2 must be ≥ 4 h + 2 h.
         assert!(check_timelock_profile(now, at(11), at(6), s, 0).is_err());
         assert!(check_timelock_profile(now, at(12), at(6), s, 0).is_ok());
-        // Both skewed: the gap rule is back to 4 h, the T2 lead stays widened.
-        assert!(check_timelock_profile(now, at(9), at(5), s, s).is_ok());
+        // Both skewed: BOTH rules stay widened — chain B's skew buys the
+        // participant nothing back on chain A.
+        assert!(check_timelock_profile(now, at(9), at(5), s, s).is_err());
+        assert!(check_timelock_profile(now, at(11), at(5), s, s).is_ok());
+        assert_eq!(min_timelock_gap(s, s), min_timelock_gap(s, 0));
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 9 * h, 5 * h, s, s).is_err());
+        assert!(validate_offer_offsets_skewed(Network::Mainnet, 11 * h, 5 * h, s, s).is_ok());
         // Inverted order and the 48 h cap are unaffected.
         assert!(check_timelock_profile(now, at(5), at(6), 0, 0).is_err());
         assert!(check_timelock_profile(now, at(49), at(6), 0, 0).is_err());

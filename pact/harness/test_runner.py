@@ -37,6 +37,7 @@ TEST_LIST = [
     "swap_v1_rescue.py",
     "swap_v2_adaptor.py",
     "nodeless.py",
+    "dogefam.py",
     "follow.py",
     "takeover.py",
     "upgrade.py",

@@ -40,7 +40,7 @@ use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 use crate::chain::ChainBackend;
-use crate::htlc::{extract_preimage, spend_items};
+use crate::htlc::extract_preimage;
 use crate::params::Network;
 
 /// How a swap-leg funding output was spent, judged from the spending
@@ -113,10 +113,19 @@ pub fn classify_v1_spend(witness: &[Vec<u8>], hash_h: &[u8; 32]) -> SpendKind {
     if extract_preimage(witness, hash_h).is_some() {
         return SpendKind::Redeem;
     }
-    if witness.len() == 4 && witness[2].is_empty() {
+    if witness.len() == 4 && !script_bool(&witness[2]) {
         return SpendKind::Refund;
     }
     SpendKind::Unknown
+}
+
+/// Script's cast-to-bool: false for the empty item and for any encoding of
+/// zero (all zero bytes, optionally with the sign bit set on the last one).
+fn script_bool(item: &[u8]) -> bool {
+    match item.split_last() {
+        None => false,
+        Some((last, rest)) => rest.iter().any(|b| *b != 0) || (*last != 0 && *last != 0x80),
+    }
 }
 
 /// Classify a v2 (Taproot) spend from its witness. The leg has exactly ONE
@@ -174,7 +183,9 @@ fn v1_items_authentic(
         return false; // not the v1 HTLC template
     }
     let pk_hash = bitcoin::hashes::hash160::Hash::hash(pk_bytes);
-    let is_refund = selector.is_empty();
+    // OP_IF takes the refund (ELSE) branch for ANY false value, not just the
+    // empty one — a legacy scriptSig may carry `00` or `80` there.
+    let is_refund = !script_bool(selector);
     let required = if is_refund { hashes[1] } else { hashes[0] };
     if pk_hash.as_byte_array() != required {
         return false;
@@ -499,7 +510,7 @@ pub fn classify_leg(
             for (index, input) in tx.input.iter().enumerate() {
                 if input.previous_output == *op {
                     // Witness or P2SH scriptSig items alike.
-                    let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
+                    let witness: Vec<Vec<u8>> = crate::htlc::spend_items_lossy(input);
                     return Some(SpendHit {
                         txid,
                         height: *height,
@@ -568,7 +579,7 @@ pub fn classify_spent_by_scan(
     let Some(index) = tx.input.iter().position(|i| i.previous_output == *outpoint) else {
         return Ok(None); // a hit that doesn't spend our outpoint is not evidence
     };
-    let witness: Vec<Vec<u8>> = spend_items(&tx.input[index]).unwrap_or_default();
+    let witness: Vec<Vec<u8>> = crate::htlc::spend_items_lossy(&tx.input[index]);
     // Same trust boundary as `classify_leg`: an unsigned/mis-signed spend
     // is not evidence (the scan result may come from an untrusted view).
     let kind = if witness_authentic(watch_spk, funding_value_sat, &tx, index) {
@@ -687,7 +698,7 @@ pub fn classify_leg_wallet(
     for (tx, height) in wallet_txs {
         for input in &tx.input {
             if let Some((op, fh)) = fundings.iter().find(|(op, _)| input.previous_output == *op) {
-                let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
+                let witness: Vec<Vec<u8>> = crate::htlc::spend_items_lossy(input);
                 return Some(spent_leg(*op, *fh, tx, *height, witness));
             }
         }
@@ -698,7 +709,7 @@ pub fn classify_leg_wallet(
     for (tx, height) in wallet_txs {
         for (idx, input) in tx.input.iter().enumerate() {
             if claim_probe(tx, idx) {
-                let witness: Vec<Vec<u8>> = spend_items(input).unwrap_or_default();
+                let witness: Vec<Vec<u8>> = crate::htlc::spend_items_lossy(input);
                 return Some(spent_leg(input.previous_output, 0, tx, *height, witness));
             }
         }

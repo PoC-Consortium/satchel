@@ -431,6 +431,39 @@ consensus = { p2pkh_prefix = 111, p2sh_prefix = 196, genesis_hash = "0f9188f13cb
     }
 
     /// Every shipped pack parses with this engine's reader.
+    /// The Dogecoin-family packs in the repo (not shipped until validated):
+    /// values checked against the upstream node sources.
+    #[test]
+    fn doge_family_packs_parse() {
+        for (toml, id, coin_type, mainnet_p2pkh) in [
+            (include_str!("../../../coins/doge/coin.toml"), "doge", 3, 30),
+            (
+                include_str!("../../../coins/pep/coin.toml"),
+                "pep",
+                3434,
+                56,
+            ),
+        ] {
+            let built = parse_pack(toml).unwrap_or_else(|e| panic!("{id}: {e:#}"));
+            assert_eq!(built.id, id);
+            assert_eq!(built.bip32_coin_type, coin_type);
+            let caps = built.capabilities;
+            assert!(caps.cltv && !caps.segwit_v0 && !caps.taproot);
+            for params in [&built.mainnet, &built.testnet, &built.regtest] {
+                let params = params.as_ref().unwrap();
+                assert_eq!(params.header_format, HeaderFormat::AuxPow);
+                assert!(params.bech32_hrp.is_empty());
+                assert_eq!(params.dust_floor_sat, 1_000_000);
+                assert_eq!(params.min_feerate_sat_kvb, 1_000_000);
+                assert_eq!(params.policy.locktime_skew_secs, 7200);
+            }
+            let mainnet = built.mainnet.as_ref().unwrap();
+            assert_eq!(mainnet.p2pkh_prefix, mainnet_p2pkh);
+            assert_eq!(mainnet.p2sh_prefix, 22);
+            assert_eq!(mainnet.policy.default_confirmations, Some(20));
+        }
+    }
+
     #[test]
     fn shipped_packs_parse() {
         for pack in coin_packs::SHIPPED {

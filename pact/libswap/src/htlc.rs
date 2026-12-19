@@ -21,7 +21,7 @@ use anyhow::{bail, Result};
 use bitcoin::hashes::{hash160, sha256, Hash};
 use bitcoin::opcodes::all::{
     OP_CHECKSIG, OP_CLTV, OP_DROP, OP_DUP, OP_ELSE, OP_ENDIF, OP_EQUALVERIFY, OP_HASH160, OP_IF,
-    OP_PUSHBYTES_0, OP_PUSHNUM_1, OP_PUSHNUM_16, OP_SHA256, OP_SIZE,
+    OP_PUSHBYTES_0, OP_PUSHNUM_1, OP_PUSHNUM_16, OP_PUSHNUM_NEG1, OP_SHA256, OP_SIZE,
 };
 use bitcoin::script::{Builder, Instruction, PushBytesBuf};
 use bitcoin::secp256k1::PublicKey;
@@ -200,6 +200,11 @@ pub fn script_sig_items(script_sig: &Script) -> Option<Vec<Vec<u8>>> {
                 let code = op.to_u8();
                 if (OP_PUSHNUM_1.to_u8()..=OP_PUSHNUM_16.to_u8()).contains(&code) {
                     out.push(vec![code - OP_PUSHNUM_1.to_u8() + 1]);
+                } else if code == OP_PUSHNUM_NEG1.to_u8() {
+                    // The one other opcode a P2SH scriptSig may hold
+                    // (consensus demands push-only): the number -1, which is
+                    // as truthy a branch selector as OP_1.
+                    out.push(vec![0x81]);
                 } else {
                     return None;
                 }
@@ -209,9 +214,26 @@ pub fn script_sig_items(script_sig: &Script) -> Option<Vec<Vec<u8>>> {
     Some(out)
 }
 
+/// The items of a spend for the purpose of FINDING THE SECRET in it: the
+/// structured items when the input parses, otherwise every 32-byte window of
+/// its scriptSig. Learning the secret must never depend on the counterparty
+/// (or anyone who can rewrite an unsigned scriptSig) shaping the claim the
+/// way we would: every candidate is checked against `H` anyway. Not for
+/// judging what kind of spend it is — use [`spend_items`] for that.
+pub fn spend_items_lossy(input: &TxIn) -> Vec<Vec<u8>> {
+    spend_items(input).unwrap_or_else(|| {
+        input
+            .script_sig
+            .as_bytes()
+            .windows(32)
+            .map(|w| w.to_vec())
+            .collect()
+    })
+}
+
 /// [`extract_preimage`] over any input, SegWit or legacy.
 pub fn extract_preimage_from_input(input: &TxIn, hash_h: &[u8; 32]) -> Option<[u8; 32]> {
-    extract_preimage(&spend_items(input)?, hash_h)
+    extract_preimage(&spend_items_lossy(input), hash_h)
 }
 
 /// Extract the swap preimage from the witness of a transaction input that
@@ -233,6 +255,56 @@ pub fn extract_preimage(witness_items: &[Vec<u8>], hash_h: &[u8; 32]) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Learning the secret must not depend on how the claimer shaped the
+    /// scriptSig. `OP_1NEGATE` is a standard, truthy branch selector that
+    /// anyone can swap in for `OP_1` (the scriptSig is not signed); and
+    /// whatever else a scriptSig holds, a 32-byte value hashing to `H` in
+    /// it is the secret.
+    #[test]
+    fn preimage_is_found_in_any_script_sig_shape() {
+        use bitcoin::blockdata::script::Builder;
+        use bitcoin::opcodes::all::{OP_NOP, OP_PUSHNUM_NEG1};
+        let secret = [7u8; 32];
+        let hash = sha256::Hash::hash(&secret).to_byte_array();
+        let input = |script_sig: ScriptBuf| TxIn {
+            script_sig,
+            ..TxIn::default()
+        };
+        let claim = |selector: bitcoin::Opcode| {
+            Builder::new()
+                .push_slice([0x30u8; 71])
+                .push_slice([2u8; 33])
+                .push_slice(secret)
+                .push_opcode(selector)
+                .push_slice([0xaau8; 70])
+                .into_script()
+        };
+
+        let ours = input(claim(OP_PUSHNUM_1));
+        assert_eq!(spend_items(&ours).unwrap()[3], vec![1]);
+        assert_eq!(extract_preimage_from_input(&ours, &hash), Some(secret));
+
+        let neg1 = input(claim(OP_PUSHNUM_NEG1));
+        let items = spend_items(&neg1).expect("OP_1NEGATE is a push");
+        assert_eq!(items.len(), 5);
+        assert_eq!(items[3], vec![0x81]);
+        assert_eq!(extract_preimage_from_input(&neg1, &hash), Some(secret));
+
+        // Not push-only: no structured items (so never judged authentic),
+        // yet the secret is still found.
+        let odd = input(claim(OP_NOP));
+        assert!(spend_items(&odd).is_none());
+        assert_eq!(extract_preimage_from_input(&odd, &hash), Some(secret));
+        // A truncated trailing push defeats the parser, not the search.
+        let mut raw = claim(OP_PUSHNUM_1).into_bytes();
+        raw.extend_from_slice(&[0x4c, 0xff, 0x01]);
+        let broken = input(ScriptBuf::from_bytes(raw));
+        assert!(spend_items(&broken).is_none());
+        assert_eq!(extract_preimage_from_input(&broken, &hash), Some(secret));
+        // And nothing is found where the secret is not.
+        assert_eq!(extract_preimage_from_input(&ours, &[0u8; 32]), None);
+    }
     use bitcoin::hashes::{sha256, Hash};
     use std::str::FromStr;
 

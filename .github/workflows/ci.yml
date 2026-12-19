@@ -166,6 +166,23 @@ jobs:
       # cache is a no-op and a partial one (cancelled run) self-heals.
       - name: Fetch/build harness binaries
         run: bash pact/harness/ci/fetch-binaries.sh
+      # Dogecoin-family nodes: their own script and cache key, so a pin
+      # change here never discards the source builds cached above.
+      - name: Cache Dogecoin-family nodes
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            pact/harness/bin/dogecoind
+            pact/harness/bin/pepecoind
+          key: harness-dogefam-${{ runner.os }}-${{ hashFiles('pact/harness/ci/fetch-dogefam.sh') }}
+      - name: Fetch Dogecoin-family nodes
+        run: bash pact/harness/ci/fetch-dogefam.sh
+      # ElectrumX serves those chains to the nodeless wallet (tests/dogefam.py).
+      - name: Install ElectrumX
+        run: |
+          python3 -m venv "$RUNNER_TEMP/electrumx"
+          "$RUNNER_TEMP/electrumx/bin/pip" install e-x==2.0.1
+          echo "PACT_ELECTRUMX_PYTHON=$RUNNER_TEMP/electrumx/bin/python" >> "$GITHUB_ENV"
       # The funded-datadir cache (stack.py §2.3) self-invalidates on a node
       # binary fingerprint, so restoring it is always safe; it saves once per
       # binary pin and shaves the funding bringup off every scenario.

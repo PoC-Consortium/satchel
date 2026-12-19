@@ -1,0 +1,48 @@
+# Dogecoin. Consensus values from dogecoin/dogecoin v1.14.9
+# src/chainparams.cpp, checked 2026-12-19.
+# No SegWit and no Taproot: swaps run as v1 HTLCs wrapped in P2SH
+# (spec/protocol.md §14.1), addresses are base58 only (no bech32_hrp), and the
+# Electrum wallet is BIP-44 P2PKH.
+# BIP113 is not relied on: it rides on the CSV deployment, whose mainnet
+# signalling window in src/chainparams.cpp closed in May 2017. Without it a
+# block's own timestamp gates lock-times and may run up to two hours ahead of
+# real time, hence locktime_skew_secs = 7200 (§14.2). The value only widens
+# safety margins, so it is the safe choice either way.
+# Policy (src/policy/policy.h, src/validation.h): recommended fee 0.01 coin
+# per kB (= 1000 base units per vB; relay minimum is a tenth of that), dust
+# limit 0.01 coin per output.
+# Merge-mined with Litecoin: Electrum headers carry an AuxPoW proof after
+# the 80-byte base header, hence header_format = "auxpow".
+# One-minute blocks: 20 confirmations is about 20 minutes.
+pack_version = 1
+coin_id = "doge"
+display_name = "Dogecoin"
+symbol = "DOGE"
+decimals = 8
+bip32_coin_type = 3          # SLIP-44
+target_spacing_secs = 60
+icon = "icon.svg"
+capabilities = { cltv = true, segwit_v0 = false, taproot = false }
+
+[mainnet]
+min_feerate_sat_vb = 1000
+dust_floor_sat = 1000000
+locktime_skew_secs = 7200
+default_confirmations = 20
+consensus  = { header_format = "auxpow", magic = "c0c0c0c0", default_p2p_port = 22556, p2pkh_prefix = 30, p2sh_prefix = 22, wif_prefix = 158, genesis_hash = "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 22555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://doge.electrum1.cipig.net:20060", "ssl://doge.electrum2.cipig.net:20060"] }
+
+[testnet]
+min_feerate_sat_vb = 1000
+dust_floor_sat = 1000000
+locktime_skew_secs = 7200
+default_confirmations = 20
+consensus  = { header_format = "auxpow", magic = "fcc1b7dc", default_p2p_port = 44556, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, genesis_hash = "bb0a78264637406b6360aad926284d544d7049f45189db5664f3c4d07350559e" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 44555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
+
+[regtest]
+min_feerate_sat_vb = 1000
+dust_floor_sat = 1000000
+locktime_skew_secs = 7200
+consensus  = { header_format = "auxpow", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, genesis_hash = "3d2160a3b5dc4a9d62e7e66a295f70313ac808440ef7400d6c0772171ce973a5" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 18801, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "regtest/.cookie", wallet = "" }
