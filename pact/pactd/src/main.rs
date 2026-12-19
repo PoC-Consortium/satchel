@@ -2252,6 +2252,8 @@ async fn main() -> Result<()> {
     // and the relays never reach Connected; ws:// works because it skips TLS).
     // Install the provider explicitly, before any relay connection is attempted.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    // The name Electrum servers see in `server.version`.
+    libswap::set_electrum_client_name("satchel");
     let mut args = Args::parse();
     if let Some(path) = &args.coin_config_file {
         let coins: Vec<String> = serde_json::from_slice(&std::fs::read(path)?)?;

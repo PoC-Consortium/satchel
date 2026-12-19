@@ -7,7 +7,7 @@
 //! The [`ChainBackend`] trait, the Core-RPC backend (the user's own pocx
 //! node / bitcoind; wallet-qualified URL = the user's core wallet on that
 //! node) and the [`MultiBackend`] quorum live here. The Electrum transport
-//! itself was extracted to the `electrum-btcx` crate ([`ElectrumBackend`],
+//! itself was extracted to the `chain-electrum` crate ([`ElectrumBackend`],
 //! [`ElectrumPool`]); this module re-exports it and adapts it to the trait.
 
 use anyhow::{bail, Context, Result};
@@ -22,13 +22,13 @@ use crate::rpc::{RpcClient, RpcError};
 
 // The Electrum layer and the shared send/fee/txout types moved to the
 // extracted crates; re-exported so `crate::chain::…` callers are unchanged.
-pub use electrum_btcx::{
+pub use chain_electrum::{
     ChainMismatch, ElectrumBackend, ElectrumPool, SendFee, SendFeeEstimates, TxOutInfo,
 };
-pub use wallet_btcx::WalletTxInfo;
+pub use chain_wallet::WalletTxInfo;
 
-use electrum_btcx::backend::{btc_kvb_to_sat_kvb, kvb_to_vb_round};
-use electrum_btcx::SANITY_MAX_SAT_PER_VB;
+use chain_electrum::backend::{btc_kvb_to_sat_kvb, kvb_to_vb_round};
+use chain_electrum::SANITY_MAX_SAT_PER_VB;
 
 /// A wallet's balance split for DISPLAY (the wallet card's headline +
 /// pending row): `spendable_sat` matches [`ChainBackend::wallet_balance`]
@@ -1919,7 +1919,7 @@ impl ChainBackend for CoreRpcBackend {
 }
 
 /// [`ChainBackend`] for the extracted Electrum transport
-/// ([`electrum_btcx::ElectrumBackend`]) — a 1:1 delegation to its inherent
+/// ([`chain_electrum::ElectrumBackend`]) — a 1:1 delegation to its inherent
 /// methods. Chain data only: it has no wallet, so it cannot be the primary
 /// backend (funding and sweep addresses come from a Core-RPC wallet URL).
 impl ChainBackend for ElectrumBackend {
@@ -3006,7 +3006,7 @@ mod multi_backend_tests {
         // The Down state is manufactured through the public surface: a
         // dead-server dial (refused instantly on loopback) records the
         // connect failure into the shared health cell — the recorder
-        // itself is private to electrum-btcx. Unique URL — the health
+        // itself is private to chain-electrum. Unique URL — the health
         // cells are process-global, keyed by (coin, url).
         let dead = ElectrumBackend::new(btc_params(), "tcp://127.0.0.1:1").unwrap();
         assert!(dead.tip_height().is_err(), "the dead dial must fail");

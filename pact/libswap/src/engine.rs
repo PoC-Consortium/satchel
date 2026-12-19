@@ -1147,7 +1147,7 @@ impl Engine {
             Ok(seed) => {
                 // The nodeless wallet is the BIP-86 branch of the same
                 // mnemonic (docs/design/NODELESS_WALLET.md D1) — the descriptor
-                // kind is now explicit at open (wallet-btcx).
+                // kind is now explicit at open (chain-wallet).
                 let handle = self.wallet_manager.open(
                     coin_id,
                     params,
