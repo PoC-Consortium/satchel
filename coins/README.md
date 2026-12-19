@@ -40,6 +40,13 @@ locktime_skew_secs = 7200       # chain without BIP113: refunds can confirm this
 default_confirmations = 60      # default confirmation depth (default: by block spacing)
 ```
 
+`header_format` is `"bitcoin"` (default), `"pocx"` or `"auxpow"` (merged-mined
+chains whose Electrum headers carry a proof after the 80-byte base).
+
+The Electrum (nodeless) wallet follows the capabilities: Taproot chains get a
+BIP-86 wallet, SegWit-only chains BIP-84, chains with neither a BIP-44 P2PKH
+wallet.
+
 A chain without SegWit (`segwit_v0 = false`, `taproot = false`) leaves out
 `bech32_hrp` and must give `p2pkh_prefix` and `p2sh_prefix`; its HTLCs are
 wrapped as P2SH (spec §14).

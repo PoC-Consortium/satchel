@@ -1233,14 +1233,14 @@ impl Engine {
             .collect::<Result<_>>()?;
         let wallet = match self.store.seed() {
             Ok(seed) => {
-                // The nodeless wallet is the BIP-86 branch of the same
-                // mnemonic (docs/design/NODELESS_WALLET.md D1) — the descriptor
-                // kind is now explicit at open (chain-wallet).
+                // The nodeless wallet is a branch of the same mnemonic
+                // (docs/design/NODELESS_WALLET.md D1): BIP-86 on every
+                // Taproot chain, the best the chain supports otherwise.
                 let handle = self.wallet_manager.open(
                     coin_id,
                     params,
                     seed.wallet(),
-                    crate::keys::DescriptorKind::Bip86,
+                    wallet_kind_for(coin_id)?,
                 )?;
                 let worker = self
                     .wallet_manager
@@ -12841,6 +12841,27 @@ fn settlement_spend_is_ours(
     extract_preimage(&witness, hash_h).is_some()
 }
 
+/// The nodeless wallet's descriptor family for a coin, from its
+/// capabilities: BIP-86 for Taproot chains (BTCX, BTC, LTC — unchanged),
+/// BIP-84 for SegWit without Taproot, BIP-44 P2PKH for chains with neither.
+fn wallet_kind_for(coin_id: &str) -> Result<crate::keys::DescriptorKind> {
+    let caps = registry::get(coin_id)
+        .with_context(|| format!("unknown coin {coin_id:?}"))?
+        .capabilities;
+    Ok(wallet_kind(caps))
+}
+
+fn wallet_kind(caps: registry::Capabilities) -> crate::keys::DescriptorKind {
+    use crate::keys::DescriptorKind;
+    if caps.taproot {
+        DescriptorKind::Bip86
+    } else if caps.segwit_v0 {
+        DescriptorKind::Bip84
+    } else {
+        DescriptorKind::Bip44
+    }
+}
+
 /// Does this input reveal `script` as its last spend item — the witness
 /// script of a P2WSH spend or the redeem script of a P2SH spend?
 fn spends_script(input: &bitcoin::TxIn, script: &bitcoin::Script) -> bool {
@@ -16432,6 +16453,25 @@ mod tests {
 
     /// Chains without BIP113 (lock-time skew 2 h) push Bob's fund
     /// deadline and the T1 − T2 gap; a per-chain confirmation default wins.
+    #[test]
+    fn wallet_kind_follows_capabilities() {
+        use crate::keys::DescriptorKind;
+        let caps = |segwit_v0, taproot| registry::Capabilities {
+            cltv: true,
+            segwit_v0,
+            taproot,
+        };
+        assert_eq!(wallet_kind(caps(true, true)), DescriptorKind::Bip86);
+        assert_eq!(wallet_kind(caps(true, false)), DescriptorKind::Bip84);
+        assert_eq!(wallet_kind(caps(false, false)), DescriptorKind::Bip44);
+        // Every shipped coin keeps the BIP-86 wallet it always had.
+        for def in registry::all() {
+            if def.official {
+                assert_eq!(wallet_kind_for(def.id).unwrap(), DescriptorKind::Bip86);
+            }
+        }
+    }
+
     #[test]
     fn locktime_skew_widens_offer_rules_and_conf_default_overrides() {
         let h = 3600u32;

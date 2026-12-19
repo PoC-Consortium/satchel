@@ -99,10 +99,11 @@ pub struct ConsensusEntry {
     #[serde(default)]
     pub bech32_hrp: String,
 
-    /// `"bitcoin"` (80-byte header) | `"pocx"` (286-byte header). **Optional** —
-    /// only consulted when a coin is reached over an Electrum/light backend;
-    /// a Core-RPC coin ignores it. Defaults to `"bitcoin"`. An exotic header
-    /// (e.g. AuxPoW) needs a code change.
+    /// `"bitcoin"` (80-byte header) | `"pocx"` (286-byte header) | `"auxpow"`
+    /// (80-byte base plus a variable merged-mining proof, Dogecoin family).
+    /// **Optional** — only consulted when a coin is reached over an
+    /// Electrum/light backend; a Core-RPC coin ignores it. Defaults to
+    /// `"bitcoin"`. Any other layout needs a code change.
     #[serde(default)]
     pub header_format: Option<String>,
     /// P2P network magic as 4-byte hex, e.g. `"f9beb4d9"`. Optional/unused at
@@ -408,6 +409,9 @@ consensus = { p2pkh_prefix = 111, p2sh_prefix = 196, genesis_hash = "0f9188f13cb
         let rt = coin.regtest.as_ref().unwrap();
         assert!(rt.bech32_hrp.is_empty());
         assert_eq!(rt.dust_floor_sat, 1_000_000);
+        let auxpow = LEGACY.replace("consensus = {", "consensus = { header_format = \"auxpow\",");
+        let rt = parse_pack(&auxpow).unwrap().regtest.unwrap();
+        assert_eq!(rt.header_format, HeaderFormat::AuxPow);
         assert_eq!(rt.policy.locktime_skew_secs, 7200);
         assert_eq!(rt.policy.default_confirmations, Some(40));
         // Defaults: BIP113 chain, generic confirmation rule, no dust floor.
