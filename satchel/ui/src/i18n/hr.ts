@@ -359,6 +359,10 @@ export const hr: Bundle = {
     feeReset: "Vrati na zadano",
     coins: "Kovanice i čvorovi",
     coinsHint: "Povežite svaku kovanicu s vlastitim čvorom. Genesis se provjerava prije nego što se išta spremi.",
+    expert: "Stručne opcije",
+    allCoins: "Prikaži sve kovanice",
+    allCoinsHint:
+      "{app} skriva neke kovanice koje engine za zamjene podržava. Uključite ovo kako biste i njih mogli postaviti i njima trgovati. Ovdje su manje testirane: počnite s malim iznosima.",
     about: "O aplikaciji",
     version: "Verzija {version}",
     updateUpToDate: "Ažurirano",

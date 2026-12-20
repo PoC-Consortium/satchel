@@ -359,6 +359,10 @@ export const tr: Bundle = {
     feeReset: "Varsayılanlara sıfırla",
     coins: "Coin'ler ve düğümler",
     coinsHint: "Her coin'i kendi düğümünüze bağlayın. Hiçbir şey kaydedilmeden önce genesis kontrol edilir.",
+    expert: "Uzman seçenekleri",
+    allCoins: "Tüm coin'leri göster",
+    allCoinsHint:
+      "{app}, takas motorunun desteklediği bazı coin'leri gizler. Onları da kurmak ve takas etmek için bunu açın. Burada daha az test edildiler: küçük tutarlarla başlayın.",
     about: "Hakkında",
     version: "Sürüm {version}",
     updateUpToDate: "Güncel",

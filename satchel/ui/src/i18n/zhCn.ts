@@ -359,6 +359,10 @@ export const zhCn: Bundle = {
     feeReset: "重置为默认值",
     coins: "币种与节点",
     coinsHint: "将每种币连接到你自己的节点。在保存任何内容前会先检查创世区块。",
+    expert: "专家选项",
+    allCoins: "显示所有币种",
+    allCoinsHint:
+      "{app} 隐藏了交换引擎支持的部分币种。开启后即可设置并交易这些币种。它们在这里测试较少：请从小额开始。",
     about: "关于",
     version: "版本 {version}",
     updateUpToDate: "已是最新",

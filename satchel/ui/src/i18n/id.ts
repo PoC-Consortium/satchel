@@ -359,6 +359,10 @@ export const id: Bundle = {
     feeReset: "Setel ulang ke bawaan",
     coins: "Koin & node",
     coinsHint: "Hubungkan tiap koin ke node Anda sendiri. Genesis diperiksa sebelum apa pun disimpan.",
+    expert: "Opsi ahli",
+    allCoins: "Tampilkan semua koin",
+    allCoinsHint:
+      "{app} menyembunyikan beberapa koin yang didukung engine swap. Aktifkan ini untuk menyiapkan dan memperdagangkannya juga. Koin tersebut kurang teruji di sini: mulailah dengan jumlah kecil.",
     about: "Tentang",
     version: "Versi {version}",
     updateUpToDate: "Versi terbaru",

@@ -359,6 +359,10 @@ export const ca: Bundle = {
     feeReset: "Restableix els valors per defecte",
     coins: "Monedes i nodes",
     coinsHint: "Connecta cada moneda al teu propi node. El bloc gènesi es comprova abans de desar res.",
+    expert: "Opcions per a experts",
+    allCoins: "Mostra totes les monedes",
+    allCoinsHint:
+      "{app} amaga algunes monedes que el motor d'intercanvi admet. Activa-ho per configurar-les i operar-hi també. Aquí estan menys provades: comença amb imports petits.",
     about: "Quant a",
     version: "Versió {version}",
     updateUpToDate: "Al dia",

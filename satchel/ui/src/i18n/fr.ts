@@ -359,6 +359,10 @@ export const fr: Bundle = {
     feeReset: "Réinitialiser aux valeurs par défaut",
     coins: "Coins et nœuds",
     coinsHint: "Connectez chaque coin à votre propre nœud. Le genesis est vérifié avant que quoi que ce soit ne soit enregistré.",
+    expert: "Options expert",
+    allCoins: "Afficher tous les coins",
+    allCoinsHint:
+      "{app} masque certains coins que le moteur de swap prend en charge. Activez cette option pour les configurer et les échanger aussi. Ils sont moins testés ici : commencez par de petits montants.",
     about: "À propos",
     version: "Version {version}",
     updateUpToDate: "À jour",

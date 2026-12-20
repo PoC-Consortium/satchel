@@ -359,6 +359,10 @@ export const it: Bundle = {
     feeReset: "Ripristina i valori predefiniti",
     coins: "Coin e nodi",
     coinsHint: "Collega ogni coin al tuo nodo. Il genesis viene verificato prima che qualcosa venga salvato.",
+    expert: "Opzioni per esperti",
+    allCoins: "Mostra tutti i coin",
+    allCoinsHint:
+      "{app} nasconde alcuni coin supportati dall'engine di swap. Attiva questa opzione per configurarli e scambiarli. Qui sono meno testati: inizia con piccoli importi.",
     about: "Informazioni",
     version: "Versione {version}",
     updateUpToDate: "Aggiornato",

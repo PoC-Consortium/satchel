@@ -29,6 +29,7 @@ import { ensureNotifyPermission, sendTestNotification } from "../notify";
 import type { NotifyPrefs, UiPrefs } from "../api/types";
 import { useUpdate } from "../update";
 import { C } from "../theme";
+import { BRAND } from "../brand";
 import { errMsg, listCoinConfig, rpc, saveBoard, saveNostrRelays } from "../api/tauri";
 import CoinsScreen from "./CoinsScreen";
 
@@ -96,14 +97,31 @@ function GeneralTab() {
 
 function CoinsTab() {
   const t = useT();
+  const { prefs, update } = usePrefs();
   return (
-    <Section title={t("settings.coins")}>
-      <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>
-        {t("settings.coinsHint")}
-      </Typography>
-      {/* Coins moved out of the top-level nav: node setup is configuration. */}
-      <CoinsScreen />
-    </Section>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+      <Section title={t("settings.coins")}>
+        <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>
+          {t("settings.coinsHint")}
+        </Typography>
+        {/* Coins moved out of the top-level nav: node setup is configuration. */}
+        <CoinsScreen />
+      </Section>
+      {/* Expert options. Only when this brand leaves shipped coins out: the
+          switch shows them all (persisted as UiPrefs.all_coins). The coin
+          cards above, the pair list and the noticeboard follow at once. */}
+      {BRAND.hidden_coins.length > 0 && (
+        <Section title={t("settings.expert")}>
+          <Row label={t("settings.allCoins")} hint={t("settings.allCoinsHint")}>
+            <Switch
+              checked={prefs.all_coins}
+              onChange={(_, on) => update({ all_coins: on })}
+              slotProps={{ input: { "aria-label": t("settings.allCoins") } }}
+            />
+          </Row>
+        </Section>
+      )}
+    </Box>
   );
 }
 

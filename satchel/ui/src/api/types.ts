@@ -38,6 +38,9 @@ export interface UiPrefs {
   offer_ttl_min: number;
   /** Desktop-notification switches (issue #55). */
   notify: NotifyPrefs;
+  /** Expert option: show every shipped coin, not only the ones the brand
+   *  lists. Off by default. */
+  all_coins: boolean;
 }
 
 /** OS-notification toggles (issue #55): one master switch + one per event kind

@@ -13,6 +13,7 @@ import { adaptorToSwap, fmtBare, isActive, pendingTakeToSwap, v1ToSwap } from ".
 import { notifySwapEvents, updateTray } from "./notify";
 import { tr, useI18n } from "./i18n";
 import { showsCoin } from "./brand";
+import { usePrefs } from "./prefs";
 import { COIN_ICON } from "./assets/coins";
 import type {
   AdaptorSwapRecord,
@@ -453,6 +454,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const t = setInterval(() => void refreshCoins(), 10000);
     return () => clearInterval(t);
   }, [ready, refreshCoins]);
+
+  // The expert "show all coins" option changes which coins `showsCoin` lets
+  // through: re-read the coin list at once when it flips (or when the persisted
+  // value arrives after boot), not on the next poll tick.
+  const allCoins = usePrefs().prefs.all_coins;
+  useEffect(() => {
+    if (ready) void refreshCoins();
+  }, [ready, allCoins, refreshCoins]);
 
   // Relay connectivity for the header dot (every 8s while connected).
   useEffect(() => {

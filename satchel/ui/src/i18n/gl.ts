@@ -359,6 +359,10 @@ export const gl: Bundle = {
     feeReset: "Restablecer aos valores predeterminados",
     coins: "Moedas e nodos",
     coinsHint: "Conecta cada moeda ao teu propio nodo. Compróbase o xénese antes de gardar nada.",
+    expert: "Opcións para expertos",
+    allCoins: "Amosar todas as moedas",
+    allCoinsHint:
+      "{app} agocha algunhas moedas que o motor de intercambio admite. Actívao para configuralas e operar tamén con elas. Aquí están menos probadas: comeza con importes pequenos.",
     about: "Acerca de",
     version: "Versión {version}",
     updateUpToDate: "Ao día",

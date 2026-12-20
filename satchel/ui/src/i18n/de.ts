@@ -359,6 +359,10 @@ export const de: Bundle = {
     feeReset: "Auf Standard zurücksetzen",
     coins: "Coins & Nodes",
     coinsHint: "Verbinde jeden Coin mit deiner eigenen Node. Der Genesis-Block wird geprüft, bevor irgendetwas gespeichert wird.",
+    expert: "Expertenoptionen",
+    allCoins: "Alle Coins anzeigen",
+    allCoinsHint:
+      "{app} blendet einige Coins aus, die die Swap-Engine unterstützt. Schalte dies ein, um auch sie einzurichten und zu handeln. Sie sind hier weniger getestet: Beginne mit kleinen Beträgen.",
     about: "Über",
     version: "Version {version}",
     updateUpToDate: "Aktuell",

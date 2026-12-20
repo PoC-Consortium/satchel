@@ -359,6 +359,10 @@ export const pl: Bundle = {
     feeReset: "Przywróć domyślne",
     coins: "Monety i węzły",
     coinsHint: "Połącz każdą monetę z własnym węzłem. Blok genesis jest sprawdzany przed zapisaniem czegokolwiek.",
+    expert: "Opcje dla ekspertów",
+    allCoins: "Pokaż wszystkie monety",
+    allCoinsHint:
+      "{app} ukrywa niektóre monety obsługiwane przez silnik swapów. Włącz tę opcję, aby je także skonfigurować i nimi handlować. Są tu słabiej przetestowane: zacznij od małych kwot.",
     about: "O programie",
     version: "Wersja {version}",
     updateUpToDate: "Aktualne",

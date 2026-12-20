@@ -359,6 +359,10 @@ export const nl: Bundle = {
     feeReset: "Terug naar standaardwaarden",
     coins: "Munten & nodes",
     coinsHint: "Verbind elke munt met je eigen node. Genesis wordt gecontroleerd voordat er iets wordt opgeslagen.",
+    expert: "Expertopties",
+    allCoins: "Alle munten tonen",
+    allCoinsHint:
+      "{app} verbergt enkele munten die de swap-engine ondersteunt. Zet dit aan om ook die in te stellen en te verhandelen. Ze zijn hier minder getest: begin met kleine bedragen.",
     about: "Over",
     version: "Versie {version}",
     updateUpToDate: "Up-to-date",

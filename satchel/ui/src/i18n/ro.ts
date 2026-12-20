@@ -359,6 +359,10 @@ export const ro: Bundle = {
     feeReset: "Resetează la valorile implicite",
     coins: "Monede și noduri",
     coinsHint: "Conectează fiecare monedă la propriul tău nod. Genesis-ul este verificat înainte de a salva orice.",
+    expert: "Opțiuni pentru experți",
+    allCoins: "Arată toate monedele",
+    allCoinsHint:
+      "{app} ascunde unele monede pe care engine-ul de swap le acceptă. Activează opțiunea pentru a le configura și tranzacționa și pe ele. Aici sunt mai puțin testate: începe cu sume mici.",
     about: "Despre",
     version: "Versiunea {version}",
     updateUpToDate: "La zi",
