@@ -465,7 +465,18 @@ export const ca: Bundle = {
     unofficialTip:
       "Aquesta moneda prové d'un paquet de moneda afegit en aquest ordinador, no d'un inclòs amb {app}. Opera-hi només si confies en l'origen del paquet.",
   },
+  errors: {
+    funds: "No hi ha prou monedes (comissions incloses).",
+    network: "No hi ha connexió amb el servidor. Revisa internet i torna-ho a provar d'aquí a un moment.",
+    engine: "{app} encara s'està iniciant. Espera un moment i torna-ho a provar.",
+    passphrase: "La contrasenya no és correcta.",
+    address: "Aquesta adreça no és vàlida per a aquesta moneda.",
+    tooSmall: "L'import és massa petit.",
+  },
   coinWizard: {
+    connectAll: "Connecta-ho tot via Electrum",
+    connectAllHint: "No cal cap node: connecta totes les monedes que tenen servidors públics.",
+    connectAllFailed: "No s'ha pogut connectar: {coins}",
     title: "Connecta les teves monedes",
     intro:
       "Tria almenys dues monedes i apunta cadascuna al teu propi node. Un intercanvi necessita dues cadenes, així que la negociació es desbloqueja quan dos nodes estan connectats i actius. Pots afegir o canviar monedes més tard a Configuració.",
@@ -508,6 +519,8 @@ export const ca: Bundle = {
       "Una adreça nova de la teva cartera de llavor Pact. Les monedes enviades aquí apareixen al saldo un cop confirmades.",
     receiveIntroRpc:
       "Una adreça nova de la cartera del teu node. Les monedes enviades aquí apareixen al saldo un cop confirmades.",
+    qrAlt: "Codi QR de l'adreça",
+    copyAddress: "Copia l'adreça",
     receiveFreshNote:
       "Cada vegada que obres aquest diàleg obtens una adreça nova. Les adreces antigues continuen funcionant — les noves simplement són millors per a la privadesa.",
     sendTitle: "Envia {sym}",
@@ -718,6 +731,9 @@ export const ca: Bundle = {
     summary: "Un intercanvi són 2 transaccions on-chain que pagues: el finançament a la cadena que dones, el bescanvi a la cadena que reps.",
     fallbackTip: "Un node era inaccessible, així que s'ha fet servir un feerate per defecte conservador — tracta-ho com una estimació.",
     ifItStalls: "(si s'encalla)",
+    total: "Comissions en total: uns {give} + {get}",
+    details: "Mostra els detalls",
+    hideDetails: "Amaga els detalls",
   },
   funds: {
     checking: "Comprovant els fons…",

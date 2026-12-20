@@ -485,7 +485,18 @@ export const en = {
     unofficialTip:
       "This coin comes from a coin pack added on this computer, not one shipped with {app}. Only trade it if you trust where the pack came from.",
   },
+  errors: {
+    funds: "Not enough coins for this (fees included).",
+    network: "No connection to the server. Check your internet and try again in a moment.",
+    engine: "{app} is still starting. Please wait a moment and try again.",
+    passphrase: "The password is not correct.",
+    address: "This address is not valid for this coin.",
+    tooSmall: "The amount is too small.",
+  },
   coinWizard: {
+    connectAll: "Connect all via Electrum",
+    connectAllHint: "No node needed: connects every coin that has public servers.",
+    connectAllFailed: "Could not connect: {coins}",
     title: "Connect your coins",
     intro:
       "Pick at least two coins and point each at your own node. A swap needs two chains, so trading unlocks once two nodes are connected and live. You can add or change coins later in Settings.",
@@ -533,6 +544,8 @@ export const en = {
       "A fresh address from your pact-seed wallet. Coins sent here appear in the balance once confirmed.",
     receiveIntroRpc:
       "A fresh address from your node's wallet. Coins sent here appear in the balance once confirmed.",
+    qrAlt: "QR code of the address",
+    copyAddress: "Copy address",
     receiveFreshNote:
       "Every time you open this dialog you get a fresh address. Old addresses keep working — fresh ones are just better for privacy.",
     sendTitle: "Send {sym}",
@@ -749,6 +762,9 @@ export const en = {
     summary: "A swap is 2 on-chain transactions you pay for: funding on the give-chain, redeem on the receive-chain.",
     fallbackTip: "A node was unreachable, so a conservative default fee rate was used — treat these as a guess.",
     ifItStalls: "(if it stalls)",
+    total: "Fees in total: about {give} + {get}",
+    details: "Show details",
+    hideDetails: "Hide details",
   },
   funds: {
     // Shown in the review dialog while the pre-flight balance/fee check streams

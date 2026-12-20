@@ -466,7 +466,18 @@ export const ptBR: Bundle = {
     unofficialTip:
       "Esta moeda vem de um pacote de moeda adicionado neste computador, não de um fornecido com {app}. Negocie-a apenas se você confia na origem do pacote.",
   },
+  errors: {
+    funds: "Moedas insuficientes para isso (taxas incluídas).",
+    network: "Sem conexão com o servidor. Verifique sua internet e tente de novo em instantes.",
+    engine: "O {app} ainda está iniciando. Aguarde um momento e tente de novo.",
+    passphrase: "A senha não está correta.",
+    address: "Este endereço não é válido para esta moeda.",
+    tooSmall: "O valor é pequeno demais.",
+  },
   coinWizard: {
+    connectAll: "Conectar tudo via Electrum",
+    connectAllHint: "Sem nó: conecta todas as moedas que têm servidores públicos.",
+    connectAllFailed: "Não foi possível conectar: {coins}",
     title: "Conecte suas moedas",
     intro:
       "Escolha pelo menos duas moedas e aponte cada uma para o seu próprio node. Um swap precisa de duas chains, então a negociação é liberada assim que dois nodes estiverem conectados e ativos. Você pode adicionar ou alterar moedas depois em Configurações.",
@@ -510,6 +521,8 @@ export const ptBR: Bundle = {
       "Um endereço novo da sua carteira da seed do Pact. Moedas enviadas para cá aparecem no saldo assim que confirmadas.",
     receiveIntroRpc:
       "Um endereço novo da carteira do seu node. Moedas enviadas para cá aparecem no saldo assim que confirmadas.",
+    qrAlt: "Código QR do endereço",
+    copyAddress: "Copiar endereço",
     receiveFreshNote:
       "Toda vez que você abre este diálogo, recebe um endereço novo. Os endereços antigos continuam funcionando — os novos são apenas melhores para a privacidade.",
     sendTitle: "Enviar {sym}",
@@ -716,6 +729,9 @@ export const ptBR: Bundle = {
     summary: "Um swap são 2 transações on-chain que você paga: o funding na chain de origem, o redeem na chain de destino.",
     fallbackTip: "Um node estava inacessível, então uma feerate padrão conservadora foi usada — trate isto como uma estimativa.",
     ifItStalls: "(se travar)",
+    total: "Taxas no total: cerca de {give} + {get}",
+    details: "Mostrar detalhes",
+    hideDetails: "Ocultar detalhes",
   },
   funds: {
     checking: "Verificando fundos…",

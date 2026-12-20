@@ -465,7 +465,18 @@ export const fr: Bundle = {
     unofficialTip:
       "Ce coin provient d'un pack de coin ajouté sur cet ordinateur, et non d'un pack fourni avec {app}. Ne l'échangez que si vous faites confiance à l'origine du pack.",
   },
+  errors: {
+    funds: "Pas assez de cryptos pour cela (frais inclus).",
+    network: "Pas de connexion au serveur. Vérifiez votre internet et réessayez dans un instant.",
+    engine: "{app} démarre encore. Patientez un instant et réessayez.",
+    passphrase: "Le mot de passe est incorrect.",
+    address: "Cette adresse n'est pas valide pour cette crypto.",
+    tooSmall: "Le montant est trop petit.",
+  },
   coinWizard: {
+    connectAll: "Tout connecter via Electrum",
+    connectAllHint: "Sans nœud : connecte chaque monnaie disposant de serveurs publics.",
+    connectAllFailed: "Connexion impossible : {coins}",
     title: "Connectez vos coins",
     intro:
       "Choisissez au moins deux coins et pointez chacun vers votre propre nœud. Un swap a besoin de deux chaînes, donc le trading se débloque une fois que deux nœuds sont connectés et en service. Vous pourrez ajouter ou changer des coins plus tard dans Paramètres.",
@@ -508,6 +519,8 @@ export const fr: Bundle = {
       "Une adresse fraîche de votre portefeuille de seed Pact. Les coins envoyés ici apparaissent dans le solde une fois confirmés.",
     receiveIntroRpc:
       "Une adresse fraîche du portefeuille de votre nœud. Les coins envoyés ici apparaissent dans le solde une fois confirmés.",
+    qrAlt: "Code QR de l'adresse",
+    copyAddress: "Copier l'adresse",
     receiveFreshNote:
       "Chaque fois que vous ouvrez ce dialogue, vous obtenez une adresse fraîche. Les anciennes adresses restent valables — les fraîches sont simplement meilleures pour la confidentialité.",
     sendTitle: "Envoyer {sym}",
@@ -718,6 +731,9 @@ export const fr: Bundle = {
     summary: "Un swap est composé de 2 transactions on-chain que vous payez : le financement sur la chaîne donnée, le redeem sur la chaîne reçue.",
     fallbackTip: "Un nœud était injoignable, donc un feerate par défaut prudent a été utilisé — traitez-les comme une estimation.",
     ifItStalls: "(en cas de blocage)",
+    total: "Frais au total : environ {give} + {get}",
+    details: "Afficher les détails",
+    hideDetails: "Masquer les détails",
   },
   funds: {
     checking: "Vérification des fonds…",

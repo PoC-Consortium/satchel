@@ -466,7 +466,18 @@ export const ro: Bundle = {
     unofficialTip:
       "Această monedă provine dintr-un pachet de monedă adăugat pe acest computer, nu dintr-unul livrat cu {app}. Tranzacționați-o doar dacă aveți încredere în sursa pachetului.",
   },
+  errors: {
+    funds: "Nu sunt destule monede (inclusiv comisioane).",
+    network: "Nu există conexiune la server. Verifică internetul și încearcă din nou peste puțin timp.",
+    engine: "{app} încă pornește. Așteaptă puțin și încearcă din nou.",
+    passphrase: "Parola nu este corectă.",
+    address: "Această adresă nu este validă pentru această monedă.",
+    tooSmall: "Suma este prea mică.",
+  },
   coinWizard: {
+    connectAll: "Conectează tot prin Electrum",
+    connectAllHint: "Fără nod: conectează fiecare monedă care are servere publice.",
+    connectAllFailed: "Conectare eșuată: {coins}",
     title: "Conectează-ți monedele",
     intro:
       "Alege cel puțin două monede și îndreaptă fiecare către propriul tău nod. Un swap are nevoie de două lanțuri, așa că tranzacționarea se deblochează odată ce două noduri sunt conectate și active. Poți adăuga sau schimba monede mai târziu în Setări.",
@@ -510,6 +521,8 @@ export const ro: Bundle = {
       "O adresă proaspătă din portofelul tău pe seed-ul Pact. Monedele trimise aici apar în sold odată confirmate.",
     receiveIntroRpc:
       "O adresă proaspătă din portofelul nodului tău. Monedele trimise aici apar în sold odată confirmate.",
+    qrAlt: "Cod QR al adresei",
+    copyAddress: "Copiază adresa",
     receiveFreshNote:
       "De fiecare dată când deschizi acest dialog primești o adresă proaspătă. Adresele vechi continuă să funcționeze — cele proaspete sunt doar mai bune pentru confidențialitate.",
     sendTitle: "Trimite {sym}",
@@ -716,6 +729,9 @@ export const ro: Bundle = {
     summary: "Un swap înseamnă 2 tranzacții on-chain pe care le plătești: finanțarea pe lanțul-dat, redeem-ul pe lanțul-primit.",
     fallbackTip: "Un nod a fost inaccesibil, deci s-a folosit un feerate implicit conservator — tratează-le ca pe o estimare.",
     ifItStalls: "(dacă se blochează)",
+    total: "Comisioane totale: circa {give} + {get}",
+    details: "Arată detaliile",
+    hideDetails: "Ascunde detaliile",
   },
   funds: {
     checking: "Se verifică fondurile…",

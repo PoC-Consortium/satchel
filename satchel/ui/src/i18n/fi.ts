@@ -466,7 +466,18 @@ export const fi: Bundle = {
     unofficialTip:
       "Tämä kolikko on peräisin tälle tietokoneelle lisätystä kolikkopaketista, ei {app}-sovelluksen mukana toimitetusta. Käy sillä kauppaa vain, jos luotat paketin alkuperään.",
   },
+  errors: {
+    funds: "Kolikot eivät riitä (kulut mukaan lukien).",
+    network: "Ei yhteyttä palvelimeen. Tarkista internet ja yritä hetken päästä uudelleen.",
+    engine: "{app} käynnistyy vielä. Odota hetki ja yritä uudelleen.",
+    passphrase: "Salasana on väärä.",
+    address: "Tämä osoite ei kelpaa tälle kolikolle.",
+    tooSmall: "Summa on liian pieni.",
+  },
   coinWizard: {
+    connectAll: "Yhdistä kaikki Electrumin kautta",
+    connectAllHint: "Solmua ei tarvita: yhdistää jokaisen kolikon, jolla on julkisia palvelimia.",
+    connectAllFailed: "Yhdistäminen epäonnistui: {coins}",
     title: "Yhdistä kolikkosi",
     intro:
       "Valitse vähintään kaksi kolikkoa ja osoita kukin omaan solmuusi. Swap tarvitsee kaksi ketjua, joten kaupankäynti avautuu, kun kaksi solmua on yhdistetty ja toiminnassa. Voit lisätä tai muuttaa kolikoita myöhemmin Asetuksissa.",
@@ -510,6 +521,8 @@ export const fi: Bundle = {
       "Tuore osoite pact-seed-lompakostasi. Tänne lähetetyt kolikot näkyvät saldossa, kun ne on vahvistettu.",
     receiveIntroRpc:
       "Tuore osoite solmusi lompakosta. Tänne lähetetyt kolikot näkyvät saldossa, kun ne on vahvistettu.",
+    qrAlt: "Osoitteen QR-koodi",
+    copyAddress: "Kopioi osoite",
     receiveFreshNote:
       "Joka kerta kun avaat tämän ikkunan, saat tuoreen osoitteen. Vanhat osoitteet toimivat edelleen — tuoreet ovat vain parempia yksityisyydelle.",
     sendTitle: "Lähetä {sym}",
@@ -719,6 +732,9 @@ export const fi: Bundle = {
     summary: "Swap on 2 ketjutransaktiota, jotka maksat: rahoitus anto-ketjussa, lunastus saanti-ketjussa.",
     fallbackTip: "Solmuun ei saatu yhteyttä, joten käytettiin varovaista oletusmaksutasoa — kohtele näitä arvauksena.",
     ifItStalls: "(jos se jumiutuu)",
+    total: "Kulut yhteensä: noin {give} + {get}",
+    details: "Näytä tiedot",
+    hideDetails: "Piilota tiedot",
   },
   funds: {
     checking: "Tarkistetaan varoja…",

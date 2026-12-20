@@ -466,7 +466,18 @@ export const de: Bundle = {
     unofficialTip:
       "Dieser Coin stammt aus einem Coin-Paket, das auf diesem Computer hinzugefügt wurde, nicht aus einem mit {app} ausgelieferten. Handle ihn nur, wenn du der Quelle des Pakets vertraust.",
   },
+  errors: {
+    funds: "Nicht genug Coins dafür (inklusive Gebühren).",
+    network: "Keine Verbindung zum Server. Prüfe dein Internet und versuche es gleich noch einmal.",
+    engine: "{app} startet noch. Bitte warte kurz und versuche es erneut.",
+    passphrase: "Das Passwort stimmt nicht.",
+    address: "Diese Adresse ist für diesen Coin nicht gültig.",
+    tooSmall: "Der Betrag ist zu klein.",
+  },
   coinWizard: {
+    connectAll: "Alle über Electrum verbinden",
+    connectAllHint: "Kein Node nötig: verbindet jeden Coin, für den es öffentliche Server gibt.",
+    connectAllFailed: "Verbindung fehlgeschlagen: {coins}",
     title: "Verbinde deine Coins",
     intro:
       "Wähle mindestens zwei Coins und richte jeden auf deine eigene Node. Ein Swap braucht zwei Chains, daher wird der Handel freigeschaltet, sobald zwei Nodes verbunden und live sind. Du kannst Coins später in den Einstellungen hinzufügen oder ändern.",
@@ -510,6 +521,8 @@ export const de: Bundle = {
       "Eine frische Adresse aus deiner Pact-Seed-Wallet. Coins, die hierher gesendet werden, erscheinen im Guthaben, sobald sie bestätigt sind.",
     receiveIntroRpc:
       "Eine frische Adresse aus der Wallet deiner Node. Coins, die hierher gesendet werden, erscheinen im Guthaben, sobald sie bestätigt sind.",
+    qrAlt: "QR-Code der Adresse",
+    copyAddress: "Adresse kopieren",
     receiveFreshNote:
       "Jedes Mal, wenn du diesen Dialog öffnest, bekommst du eine frische Adresse. Alte Adressen funktionieren weiter — frische sind nur besser für die Privatsphäre.",
     sendTitle: "{sym} senden",
@@ -719,6 +732,9 @@ export const de: Bundle = {
     summary: "Ein Swap besteht aus 2 On-Chain-Transaktionen, die du bezahlst: Finanzierung auf der Geben-Chain, Redeem auf der Erhalten-Chain.",
     fallbackTip: "Eine Node war nicht erreichbar, daher wurde eine konservative Standard-Feerate verwendet — betrachte diese als Schätzung.",
     ifItStalls: "(falls er stockt)",
+    total: "Gebühren gesamt: ca. {give} + {get}",
+    details: "Details anzeigen",
+    hideDetails: "Details ausblenden",
   },
   funds: {
     checking: "Guthaben wird geprüft…",

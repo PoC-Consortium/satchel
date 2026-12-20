@@ -466,7 +466,18 @@ export const id: Bundle = {
     unofficialTip:
       "Koin ini berasal dari paket koin yang ditambahkan di komputer ini, bukan yang disertakan dengan {app}. Perdagangkan hanya jika Anda memercayai asal paket tersebut.",
   },
+  errors: {
+    funds: "Koin tidak cukup (termasuk biaya).",
+    network: "Tidak ada koneksi ke server. Periksa internetmu dan coba lagi sebentar lagi.",
+    engine: "{app} masih memulai. Tunggu sebentar dan coba lagi.",
+    passphrase: "Kata sandinya salah.",
+    address: "Alamat ini tidak valid untuk koin ini.",
+    tooSmall: "Jumlahnya terlalu kecil.",
+  },
   coinWizard: {
+    connectAll: "Hubungkan semua lewat Electrum",
+    connectAllHint: "Tanpa node: menghubungkan setiap koin yang memiliki server publik.",
+    connectAllFailed: "Gagal terhubung: {coins}",
     title: "Hubungkan koin Anda",
     intro:
       "Pilih setidaknya dua koin dan arahkan masing-masing ke node Anda sendiri. Swap membutuhkan dua chain, jadi perdagangan terbuka begitu dua node terhubung dan aktif. Anda bisa menambah atau mengubah koin nanti di Pengaturan.",
@@ -510,6 +521,8 @@ export const id: Bundle = {
       "Alamat baru dari dompet seed pact Anda. Koin yang dikirim ke sini muncul di saldo setelah terkonfirmasi.",
     receiveIntroRpc:
       "Alamat baru dari dompet node Anda. Koin yang dikirim ke sini muncul di saldo setelah terkonfirmasi.",
+    qrAlt: "Kode QR alamat",
+    copyAddress: "Salin alamat",
     receiveFreshNote:
       "Setiap kali Anda membuka dialog ini, Anda mendapat alamat baru. Alamat lama tetap berfungsi — alamat baru hanya lebih baik untuk privasi.",
     sendTitle: "Kirim {sym}",
@@ -716,6 +729,9 @@ export const id: Bundle = {
     summary: "Sebuah swap adalah 2 transaksi on-chain yang Anda bayar: pendanaan di chain-pemberi, redeem di chain-penerima.",
     fallbackTip: "Sebuah node tidak terjangkau, jadi feerate bawaan konservatif dipakai — anggap ini sebagai perkiraan.",
     ifItStalls: "(jika macet)",
+    total: "Total biaya: sekitar {give} + {get}",
+    details: "Tampilkan detail",
+    hideDetails: "Sembunyikan detail",
   },
   funds: {
     checking: "Memeriksa dana…",

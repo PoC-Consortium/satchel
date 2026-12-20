@@ -466,7 +466,18 @@ export const pl: Bundle = {
     unofficialTip:
       "Ta moneta pochodzi z pakietu monety dodanego na tym komputerze, a nie z pakietu dostarczonego z {app}. Handluj nią tylko wtedy, gdy ufasz źródłu pakietu.",
   },
+  errors: {
+    funds: "Za mało monet (wliczając opłaty).",
+    network: "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie za chwilę.",
+    engine: "{app} jeszcze się uruchamia. Poczekaj chwilę i spróbuj ponownie.",
+    passphrase: "Hasło jest nieprawidłowe.",
+    address: "Ten adres jest nieprawidłowy dla tej monety.",
+    tooSmall: "Kwota jest za mała.",
+  },
   coinWizard: {
+    connectAll: "Połącz wszystkie przez Electrum",
+    connectAllHint: "Bez węzła: łączy każdą monetę, która ma publiczne serwery.",
+    connectAllFailed: "Nie udało się połączyć: {coins}",
     title: "Połącz swoje monety",
     intro:
       "Wybierz co najmniej dwie monety i wskaż każdej własny węzeł. Swap potrzebuje dwóch łańcuchów, więc handel odblokowuje się, gdy dwa węzły są połączone i aktywne. Możesz później dodać lub zmienić monety w Ustawieniach.",
@@ -510,6 +521,8 @@ export const pl: Bundle = {
       "Świeży adres z Twojego portfela na seedzie Pact. Monety wysłane tutaj pojawią się w saldzie po potwierdzeniu.",
     receiveIntroRpc:
       "Świeży adres z portfela Twojego węzła. Monety wysłane tutaj pojawią się w saldzie po potwierdzeniu.",
+    qrAlt: "Kod QR adresu",
+    copyAddress: "Kopiuj adres",
     receiveFreshNote:
       "Za każdym otwarciem tego okna dostajesz świeży adres. Stare adresy nadal działają — świeże są po prostu lepsze dla prywatności.",
     sendTitle: "Wyślij {sym}",
@@ -716,6 +729,9 @@ export const pl: Bundle = {
     summary: "Swap to 2 transakcje on-chain, za które płacisz: finansowanie na łańcuchu oddawanym, wykup na łańcuchu otrzymywanym.",
     fallbackTip: "Węzeł był nieosiągalny, więc użyto zachowawczej domyślnej stawki opłaty — traktuj te wartości jako oszacowanie.",
     ifItStalls: "(jeśli utknie)",
+    total: "Opłaty łącznie: ok. {give} + {get}",
+    details: "Pokaż szczegóły",
+    hideDetails: "Ukryj szczegóły",
   },
   funds: {
     checking: "Sprawdzanie środków…",

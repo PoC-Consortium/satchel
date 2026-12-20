@@ -466,7 +466,18 @@ export const nl: Bundle = {
     unofficialTip:
       "Deze munt komt uit een muntpakket dat op deze computer is toegevoegd, niet uit een pakket dat met {app} is meegeleverd. Handel er alleen in als je de herkomst van het pakket vertrouwt.",
   },
+  errors: {
+    funds: "Niet genoeg munten hiervoor (inclusief kosten).",
+    network: "Geen verbinding met de server. Controleer je internet en probeer het zo opnieuw.",
+    engine: "{app} start nog op. Wacht even en probeer het opnieuw.",
+    passphrase: "Het wachtwoord klopt niet.",
+    address: "Dit adres is niet geldig voor deze munt.",
+    tooSmall: "Het bedrag is te klein.",
+  },
   coinWizard: {
+    connectAll: "Alles verbinden via Electrum",
+    connectAllHint: "Geen node nodig: verbindt elke munt die openbare servers heeft.",
+    connectAllFailed: "Verbinden mislukt: {coins}",
     title: "Verbind je munten",
     intro:
       "Kies minstens twee munten en wijs elk naar je eigen node. Een swap heeft twee ketens nodig, dus handelen ontgrendelt zodra twee nodes verbonden en live zijn. Je kunt later munten toevoegen of wijzigen in Instellingen.",
@@ -510,6 +521,8 @@ export const nl: Bundle = {
       "Een vers adres uit je Pact-seed-wallet. Munten die hierheen gestuurd worden verschijnen in het saldo zodra ze bevestigd zijn.",
     receiveIntroRpc:
       "Een vers adres uit de wallet van je node. Munten die hierheen gestuurd worden verschijnen in het saldo zodra ze bevestigd zijn.",
+    qrAlt: "QR-code van het adres",
+    copyAddress: "Adres kopiëren",
     receiveFreshNote:
       "Elke keer dat je dit venster opent krijg je een vers adres. Oude adressen blijven werken — verse zijn alleen beter voor je privacy.",
     sendTitle: "{sym} versturen",
@@ -716,6 +729,9 @@ export const nl: Bundle = {
     summary: "Een swap bestaat uit 2 on-chain transacties waarvoor je betaalt: funding op de geef-keten, redeem op de ontvang-keten.",
     fallbackTip: "Een node was onbereikbaar, dus is een conservatieve standaard-feerate gebruikt — beschouw deze als een schatting.",
     ifItStalls: "(als het vastloopt)",
+    total: "Kosten in totaal: ongeveer {give} + {get}",
+    details: "Details tonen",
+    hideDetails: "Details verbergen",
   },
   funds: {
     checking: "Saldo controleren…",

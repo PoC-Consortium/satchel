@@ -466,7 +466,18 @@ export const lt: Bundle = {
     unofficialTip:
       "Ši moneta yra iš monetos paketo, pridėto šiame kompiuteryje, o ne iš pateikto su {app}. Prekiaukite ja tik tada, jei pasitikite paketo šaltiniu.",
   },
+  errors: {
+    funds: "Nepakanka monetų (su mokesčiais).",
+    network: "Nėra ryšio su serveriu. Patikrink internetą ir netrukus bandyk dar kartą.",
+    engine: "{app} dar paleidžiama. Palauk šiek tiek ir bandyk dar kartą.",
+    passphrase: "Slaptažodis neteisingas.",
+    address: "Šis adresas netinka šiai monetai.",
+    tooSmall: "Suma per maža.",
+  },
   coinWizard: {
+    connectAll: "Prijungti visas per Electrum",
+    connectAllHint: "Mazgo nereikia: prijungia kiekvieną monetą, turinčią viešų serverių.",
+    connectAllFailed: "Nepavyko prijungti: {coins}",
     title: "Prijunkite savo monetas",
     intro:
       "Pasirinkite bent dvi monetas ir kiekvieną nukreipkite į savo paties mazgą. Mainams reikia dviejų grandinių, todėl prekyba atsirakina, kai prijungiamos ir veikia dvi monetos. Vėliau monetas galite pridėti ar pakeisti skiltyje Nustatymai.",
@@ -510,6 +521,8 @@ export const lt: Bundle = {
       "Naujas adresas iš jūsų Pact sėklos piniginės. Čia atsiųstos monetos likutyje pasirodys, kai bus patvirtintos.",
     receiveIntroRpc:
       "Naujas adresas iš jūsų mazgo piniginės. Čia atsiųstos monetos likutyje pasirodys, kai bus patvirtintos.",
+    qrAlt: "Adreso QR kodas",
+    copyAddress: "Kopijuoti adresą",
     receiveFreshNote:
       "Kaskart atidarę šį langą gausite naują adresą. Seni adresai veikia toliau — nauji tiesiog geresni privatumui.",
     sendTitle: "Siųsti {sym}",
@@ -716,6 +729,9 @@ export const lt: Bundle = {
     summary: "Mainai — tai 2 grandinės operacijos, už kurias mokate: finansavimas duodamoje grandinėje, atpirkimas gaunamoje grandinėje.",
     fallbackTip: "Mazgas buvo nepasiekiamas, todėl naudota konservatyvi numatytoji mokesčio norma — laikykite tai spėjimu.",
     ifItStalls: "(jei užstringa)",
+    total: "Iš viso mokesčių: apie {give} + {get}",
+    details: "Rodyti išsamiau",
+    hideDetails: "Slėpti išsamumą",
   },
   funds: {
     checking: "Tikrinamos lėšos…",

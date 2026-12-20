@@ -466,7 +466,18 @@ export const zhCn: Bundle = {
     unofficialTip:
       "此币种来自在这台电脑上添加的币种包，而非随 {app} 附带的币种包。仅在你信任该包的来源时才进行交易。",
   },
+  errors: {
+    funds: "币不足（含手续费）。",
+    network: "无法连接服务器。请检查网络，稍后再试。",
+    engine: "{app} 仍在启动中。请稍候再试。",
+    passphrase: "密码不正确。",
+    address: "该地址不适用于此币。",
+    tooSmall: "金额太小。",
+  },
   coinWizard: {
+    connectAll: "全部通过 Electrum 连接",
+    connectAllHint: "无需节点：连接所有拥有公共服务器的币种。",
+    connectAllFailed: "连接失败：{coins}",
     title: "连接你的币种",
     intro:
       "至少选择两种币，并将每种各自指向你自己的节点。一笔交换需要两条链，因此当两个节点连接并上线后即可开始交易。你之后可在设置中添加或更改币种。",
@@ -510,6 +521,8 @@ export const zhCn: Bundle = {
       "来自你 pact 种子钱包的一个全新地址。发送到这里的币在确认后会计入余额。",
     receiveIntroRpc:
       "来自你节点钱包的一个全新地址。发送到这里的币在确认后会计入余额。",
+    qrAlt: "地址二维码",
+    copyAddress: "复制地址",
     receiveFreshNote:
       "每次打开此对话框都会得到一个全新地址。旧地址仍然有效 — 新地址只是更有利于隐私。",
     sendTitle: "发送 {sym}",
@@ -716,6 +729,9 @@ export const zhCn: Bundle = {
     summary: "一笔交换包含 2 笔需由你支付的链上交易：在支付链上注资，在收款链上赎回。",
     fallbackTip: "某个节点无法连接，因此采用了保守的默认费率 — 请将这些视为估计值。",
     ifItStalls: "（若停滞）",
+    total: "手续费合计：约 {give} + {get}",
+    details: "显示详情",
+    hideDetails: "隐藏详情",
   },
   funds: {
     checking: "正在检查资金…",

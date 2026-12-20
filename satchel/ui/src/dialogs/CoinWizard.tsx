@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -13,7 +14,7 @@ import {
 } from "@mui/material";
 import { useApp } from "../AppContext";
 import { useT } from "../i18n";
-import { getCoinIcon, listCoinTemplates } from "../api/tauri";
+import { composeCoinUrl, errMsg, getCoinIcon, listCoinTemplates, rpc, saveCoin } from "../api/tauri";
 import CoinGlyph from "../components/CoinGlyph";
 import UnofficialChip from "../components/UnofficialChip";
 import CoinSetup from "./CoinSetup";
@@ -78,6 +79,41 @@ export default function CoinWizard({ onDone }: { onDone: () => void | Promise<vo
     await refreshCoins();
   };
 
+  // One click instead of a setup per coin: every coin that is not connected
+  // yet and ships public Electrum servers is connected nodeless (wallet on the
+  // Pact seed). Each one is genesis-checked first, exactly as the per-coin
+  // setup does; a coin that fails is left alone and named.
+  const connectable = coins.filter((c) => !c.configured && (tplOf(c.id)?.defaults.electrum?.length ?? 0) > 0);
+  const [connecting, setConnecting] = useState(false);
+  const [connectErr, setConnectErr] = useState("");
+  const connectAll = async () => {
+    setConnecting(true);
+    setConnectErr("");
+    const failed: string[] = [];
+    // Check every coin while the engine is up, then save: each save restarts
+    // the engine to apply the new backend.
+    const good: { id: string; conn: { funding_wallet: string; extra_backends: string[] } }[] = [];
+    for (const c of connectable) {
+      const conn = { funding_wallet: "pact-seed", extra_backends: tplOf(c.id)?.defaults.electrum ?? [] };
+      try {
+        await rpc("validatecoin", [c.id, await composeCoinUrl(c.id, conn)]);
+        good.push({ id: c.id, conn });
+      } catch (e) {
+        failed.push(`${c.symbol}: ${errMsg(e)}`);
+      }
+    }
+    for (const g of good) {
+      try {
+        await saveCoin(g.id, g.conn, null);
+      } catch (e) {
+        failed.push(`${g.id}: ${errMsg(e)}`);
+      }
+    }
+    await refreshCoins();
+    if (failed.length) setConnectErr(t("coinWizard.connectAllFailed", { coins: failed.join("; ") }));
+    setConnecting(false);
+  };
+
   return (
     <Dialog open maxWidth="sm" fullWidth>
       <DialogTitle>{t("coinWizard.title")}</DialogTitle>
@@ -98,6 +134,22 @@ export default function CoinWizard({ onDone }: { onDone: () => void | Promise<vo
             sx={{ height: 6, borderRadius: 3 }}
           />
         </Box>
+
+        {connectable.length > 0 && (
+          <Box sx={{ mb: 2, display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+            <Button variant="outlined" disabled={connecting} onClick={() => void connectAll()}>
+              {t("coinWizard.connectAll")}
+            </Button>
+            <Typography sx={{ fontSize: 12, color: "text.secondary", flex: "1 1 200px" }}>
+              {t("coinWizard.connectAllHint")}
+            </Typography>
+          </Box>
+        )}
+        {connectErr && (
+          <Alert icon={false} variant="outlined" severity="warning" sx={{ mb: 2, wordBreak: "break-word" }}>
+            {connectErr}
+          </Alert>
+        )}
 
         <Stack spacing={1}>
           {coins.map((c) => (

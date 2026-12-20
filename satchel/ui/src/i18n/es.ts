@@ -465,7 +465,18 @@ export const es: Bundle = {
     unofficialTip:
       "Esta moneda proviene de un paquete de moneda añadido en este ordenador, no de uno incluido con {app}. Opera con ella solo si confías en el origen del paquete.",
   },
+  errors: {
+    funds: "No hay suficientes monedas para esto (comisiones incluidas).",
+    network: "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo en un momento.",
+    engine: "{app} todavía se está iniciando. Espera un momento e inténtalo de nuevo.",
+    passphrase: "La contraseña no es correcta.",
+    address: "Esta dirección no es válida para esta moneda.",
+    tooSmall: "La cantidad es demasiado pequeña.",
+  },
   coinWizard: {
+    connectAll: "Conectar todo vía Electrum",
+    connectAllHint: "Sin nodo: conecta todas las monedas que tienen servidores públicos.",
+    connectAllFailed: "No se pudo conectar: {coins}",
     title: "Conecta tus monedas",
     intro:
       "Elige al menos dos monedas y apunta cada una a tu propio nodo. Un swap necesita dos cadenas, así que el trading se desbloquea una vez que dos nodos están conectados y activos. Puedes añadir o cambiar monedas más adelante en Ajustes.",
@@ -508,6 +519,8 @@ export const es: Bundle = {
       "Una dirección nueva de tu cartera de semilla Pact. Las monedas enviadas aquí aparecen en el saldo una vez confirmadas.",
     receiveIntroRpc:
       "Una dirección nueva de la cartera de tu nodo. Las monedas enviadas aquí aparecen en el saldo una vez confirmadas.",
+    qrAlt: "Código QR de la dirección",
+    copyAddress: "Copiar dirección",
     receiveFreshNote:
       "Cada vez que abres este diálogo obtienes una dirección nueva. Las direcciones antiguas siguen funcionando — las nuevas simplemente son mejores para la privacidad.",
     sendTitle: "Enviar {sym}",
@@ -718,6 +731,9 @@ export const es: Bundle = {
     summary: "Un swap son 2 transacciones on-chain que pagas: la financiación en la cadena que das, la redención en la cadena que recibes.",
     fallbackTip: "Un nodo estaba inaccesible, así que se usó un feerate por defecto conservador — trátalos como una estimación.",
     ifItStalls: "(si se atasca)",
+    total: "Comisiones en total: unos {give} + {get}",
+    details: "Mostrar detalles",
+    hideDetails: "Ocultar detalles",
   },
   funds: {
     checking: "Comprobando fondos…",

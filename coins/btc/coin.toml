@@ -10,11 +10,12 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = true }
 
 [mainnet]
 consensus  = { header_format = "bitcoin", magic = "f9beb4d9", default_p2p_port = 8333, p2pkh_prefix = 0, p2sh_prefix = 5, wif_prefix = 128, bech32_hrp = "bc", genesis_hash = "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f" }
-# Six endpoints verified 2026-09-11 with the strict TLS verifier, protocol
-# 1.4+ and BTC genesis: cargo run -p libswap --example electrum_probe -- btc --all.
+# Ten endpoints from nine operators, verified 2026-12-20 with the
+# strict TLS verifier, protocol 1.4+ and BTC genesis:
+# cargo run -p libswap --example electrum_probe -- btc --all.
 # Legacy/invalid certificates were pruned; see handbook ch06. Cold backups
 # supplement the active home + two views. Re-run this probe before editing.
-connection = { rpc_host = "127.0.0.1", rpc_port = 8332, auth_method = "cookie", datadir = "%NODEDIR%/Bitcoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum.blockstream.info:50002", "ssl://electrum.hodlister.co:50002", "ssl://electrum3.hodlister.co:50002", "ssl://e.keff.org:50002", "ssl://guichet.centure.cc:50002", "ssl://electrum.acinq.co:50002"] }
+connection = { rpc_host = "127.0.0.1", rpc_port = 8332, auth_method = "cookie", datadir = "%NODEDIR%/Bitcoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum.blockstream.info:50002", "ssl://electrum.hodlister.co:50002", "ssl://electrum3.hodlister.co:50002", "ssl://e.keff.org:50002", "ssl://guichet.centure.cc:50002", "ssl://electrum.acinq.co:50002", "ssl://electrum.jhoenicke.de:50002", "ssl://fulcrum.grey.pw:51002", "ssl://alviss.coinjoined.com:50002", "ssl://exs.dyshek.org:50002"] }
 
 [testnet]
 consensus  = { header_format = "bitcoin", magic = "0b110907", default_p2p_port = 18333, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, bech32_hrp = "tb", genesis_hash = "000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943" }
