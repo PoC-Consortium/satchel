@@ -55,13 +55,23 @@ deliberately does not model:
 - **Finality.** The spike's "confirmed" is instamine; TRON finality is the
   solidified-block rule (~19 blocks, design §2.3).
 
-## What is NOT yet proven — the remaining P0 step (blocker)
+## Live run on the Nile testnet (real TVM)
 
-A live **claim/refund on the Nile testnet** against a real `java-tron` node and
-the real SHA-256 precompile. That needs network access, a funded Nile account
-(testnet TRX from the faucet), and a TRON key — see the owner decision noted in
-the session. The offline proof above covers the mechanism; Nile covers the
-real-node/energy integration.
+`test/nile.live.mjs` runs the same lifecycle on the **Nile testnet** — a real
+TRON node, the real SHA-256 precompile, real `block.timestamp`, real
+solidification — closing the one item the local EVM can't cover. It needs no
+Docker and no local node (public endpoint), only free testnet TRX.
+
+```
+node test/nile.live.mjs     # 1st run: prints a funder address + the faucet link
+#   fund that address at https://nileex.io/join/getJoinPage (~1000 TRX)
+node test/nile.live.mjs     # 2nd run: deploys token+HTLC, approve->newSwap->
+                            #          claim(s) with the Bitcoin vector, refund
+```
+
+The throwaway testnet key and the deployed addresses are written to
+`.nile-key.json` / `.nile-state.json` (both gitignored); the key is **not**
+derived from any real Pact seed.
 
 ## TRON wallet/wire primitives (P3/P4 building blocks)
 
