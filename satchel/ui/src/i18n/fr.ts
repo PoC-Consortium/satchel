@@ -59,7 +59,7 @@ export const fr: Bundle = {
     balance: "Solde : {amt} {sym}",
     balanceLoading: "Solde : …",
     noCoins: "Aucun coin configuré",
-    legDown: "Le nœud de l'un de ces coins est hors service — démarrez-le (ou vérifiez Paramètres → Coins) avant de publier.",
+    legDown: "L'un de ces coins n'est pas connecté — vérifiez-le dans Paramètres → Coins avant de publier.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Type de swap",
@@ -358,7 +358,7 @@ export const fr: Bundle = {
     feeSaved: "Enregistré",
     feeReset: "Réinitialiser aux valeurs par défaut",
     coins: "Coins et nœuds",
-    coinsHint: "Connectez chaque coin à votre propre nœud. Le genesis est vérifié avant que quoi que ce soit ne soit enregistré.",
+    coinsHint: "Connectez chaque coin via des serveurs Electrum ou votre propre nœud. Le genesis est vérifié avant tout enregistrement.",
     expert: "Options expert",
     allCoins: "Afficher tous les coins",
     allCoinsHint:
@@ -379,7 +379,7 @@ export const fr: Bundle = {
   },
   coins: {
     intro:
-      "Connectez chaque coin à votre propre nœud. La première URL est le portefeuille de votre nœud — il finance vos jambes de swap et reçoit les gains. Avant tout enregistrement, {app} vérifie le bloc genesis du nœud afin que les fonds ne puissent jamais être envoyés sur la mauvaise chaîne. Les connexions sont partagées entre tous vos merchants.",
+      "Connectez chaque coin via des serveurs Electrum publics (aucun nœud requis ; le portefeuille vit sur votre seed Pact) ou, si le coin le permet, via votre propre nœud et son portefeuille. Ce portefeuille finance vos jambes de swap et reçoit les gains. Avant tout enregistrement, {app} vérifie le bloc genesis afin que les fonds ne puissent jamais être envoyés sur la mauvaise chaîne. Les connexions sont partagées entre tous vos merchants.",
     networkBadge: "Configuration pour le réseau {network}",
     needMerchant:
       "Connectez d'abord un merchant — la configuration des coins nécessite que le moteur tourne. Utilisez le sélecteur de merchant en haut à droite.",
@@ -407,7 +407,7 @@ export const fr: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Connecter {coin}",
     setupIntro:
-      "Pointez {app} vers votre propre nœud {sym}. Rien n'est enregistré tant que le nœud n'a pas passé un contrôle de bloc genesis — vos fonds ne touchent jamais que la vraie chaîne {sym}.",
+      "Choisissez comment {app} se connecte à {sym}. Rien n'est enregistré tant que la connexion n'a pas passé un contrôle de bloc genesis — vos fonds ne touchent jamais que la vraie chaîne {sym}.",
     confirmationsLabel: "Confirmations avant finalisation",
     confirmationsHint:
       "À quelle profondeur un financement ou un redeem sur cette chaîne doit se trouver avant qu'un swap n'agisse dessus — la marge de sécurité contre les réorgs. Plage autorisée {min}–{max} ; laissez vide pour la valeur par défaut recommandée ({default}), qui est aussi le maximum.",
@@ -483,18 +483,18 @@ export const fr: Bundle = {
     connectAllFailed: "Connexion impossible : {coins}",
     title: "Connectez vos coins",
     intro:
-      "Choisissez au moins deux coins et pointez chacun vers votre propre nœud. Un swap a besoin de deux chaînes, donc le trading se débloque une fois que deux nœuds sont connectés et en service. Vous pourrez ajouter ou changer des coins plus tard dans Paramètres.",
+      "Choisissez au moins deux coins et connectez chacun via des serveurs Electrum (aucun nœud requis) ou votre propre nœud. Un swap a besoin de deux chaînes, donc le trading se débloque une fois que deux coins sont connectés et en service. Vous pourrez ajouter ou changer des coins plus tard dans Paramètres.",
     progress: "{count} sur {min} coins connectés",
     continue: "Continuer",
     live: "En service",
-    nodeDown: "Nœud hors service",
+    nodeDown: "Non connecté",
   },
   wallets: {
     degraded: "dégradé",
     degradedWalletTip: "Le serveur du portefeuille est injoignable — le solde peut être obsolète et les envois basculent sur les serveurs de secours.",
     degradedViewsTip: "{down} des {total} serveurs Electrum sont hors service — les serveurs de secours prennent le relais.",
     intro:
-      "Ce sont les portefeuilles de vos propres nœuds (ceux que le moteur utilise pour financer les swaps et recevoir les gains) — vos clés, votre machine. {app} ne détient jamais vos coins.",
+      "Ce sont vos propres portefeuilles, sur votre seed Pact ou dans votre propre nœud (ceux que le moteur utilise pour financer les swaps et recevoir les gains) — vos clés, votre machine. {app} ne détient jamais vos coins.",
     hotSeedNudge:
       "Ceci est un portefeuille de dépense sur une seed chaude, pas un coffre — balayez les soldes conséquents vers votre propre portefeuille froid/core.",
     notConnected: "Non connecté",
@@ -604,7 +604,7 @@ export const fr: Bundle = {
     offerStagedTip:
       "Publiée depuis cet appareil et en attente de confirmation par un relay. Elle est en cours de diffusion ; elle devient active dès qu'un relay la renvoie.",
     take: "Prendre l'offre",
-    legDown: "Le nœud de l'un des coins de cette paire est hors service — démarrez-le (ou vérifiez Paramètres → Coins) avant de prendre.",
+    legDown: "L'un des coins de cette paire n'est pas connecté — vérifiez-le dans Paramètres → Coins avant de prendre.",
     withdraw: "Retirer",
     withdrawTip: "Retirez instantanément — une offre ne verrouille jamais de fonds",
     safetyRefund: "remboursement de sécurité",

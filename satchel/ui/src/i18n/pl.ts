@@ -59,7 +59,7 @@ export const pl: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "Nie skonfigurowano monet",
-    legDown: "Węzeł jednej z tych monet jest niedostępny — uruchom go (lub sprawdź Ustawienia → Monety) przed wystawieniem.",
+    legDown: "Jedna z tych monet nie jest połączona — sprawdź ją w Ustawienia → Monety przed wystawieniem.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Typ swapa",
@@ -358,7 +358,7 @@ export const pl: Bundle = {
     feeSaved: "Zapisano",
     feeReset: "Przywróć domyślne",
     coins: "Monety i węzły",
-    coinsHint: "Połącz każdą monetę z własnym węzłem. Blok genesis jest sprawdzany przed zapisaniem czegokolwiek.",
+    coinsHint: "Połącz każdą monetę przez serwery Electrum lub własny węzeł. Blok genesis jest sprawdzany przed zapisaniem czegokolwiek.",
     expert: "Opcje dla ekspertów",
     allCoins: "Pokaż wszystkie monety",
     allCoinsHint:
@@ -379,7 +379,7 @@ export const pl: Bundle = {
   },
   coins: {
     intro:
-      "Połącz każdą monetę z własnym węzłem. Pierwszy adres URL to portfel Twojego węzła — finansuje on Twoje strony swapa i odbiera zyski. Przed zapisaniem czegokolwiek {app} sprawdza blok genesis węzła, aby środki nigdy nie trafiły do niewłaściwego łańcucha. Połączenia są wspólne dla wszystkich Twoich sprzedawców.",
+      "Połącz każdą monetę przez publiczne serwery Electrum (węzeł niepotrzebny; portfel żyje na Twoim seedzie Pact) albo, jeśli moneta to obsługuje, przez własny węzeł i jego portfel. Ten portfel finansuje Twoje strony swapa i odbiera zyski. Przed zapisaniem czegokolwiek {app} sprawdza blok genesis, aby środki nigdy nie trafiły do niewłaściwego łańcucha. Połączenia są wspólne dla wszystkich Twoich sprzedawców.",
     networkBadge: "Konfiguracja dla sieci {network}",
     needMerchant:
       "Najpierw połącz sprzedawcę — konfiguracja monet wymaga działającego silnika. Użyj selektora sprzedawcy w prawym górnym rogu.",
@@ -407,7 +407,7 @@ export const pl: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Połącz {coin}",
     setupIntro:
-      "Wskaż {app} swój własny węzeł {sym}. Nic nie jest zapisywane, dopóki węzeł nie przejdzie kontroli bloku genesis — Twoje środki dotykają wyłącznie prawdziwego łańcucha {sym}.",
+      "Wybierz, jak {app} łączy się z {sym}. Nic nie jest zapisywane, dopóki połączenie nie przejdzie kontroli bloku genesis — Twoje środki dotykają wyłącznie prawdziwego łańcucha {sym}.",
     confirmationsLabel: "Potwierdzeń przed finalizacją",
     confirmationsHint:
       "Jak głęboko finansowanie lub wykup na tym łańcuchu musi być, zanim swap na nim zadziała — margines bezpieczeństwa na reorg. Dozwolony zakres {min}–{max}; pozostaw puste dla zalecanej wartości domyślnej ({default}), która jest też maksimum.",
@@ -484,18 +484,18 @@ export const pl: Bundle = {
     connectAllFailed: "Nie udało się połączyć: {coins}",
     title: "Połącz swoje monety",
     intro:
-      "Wybierz co najmniej dwie monety i wskaż każdej własny węzeł. Swap potrzebuje dwóch łańcuchów, więc handel odblokowuje się, gdy dwa węzły są połączone i aktywne. Możesz później dodać lub zmienić monety w Ustawieniach.",
+      "Wybierz co najmniej dwie monety i połącz każdą przez serwery Electrum (węzeł niepotrzebny) lub własny węzeł. Swap potrzebuje dwóch łańcuchów, więc handel odblokowuje się, gdy dwie monety są połączone i aktywne. Możesz później dodać lub zmienić monety w Ustawieniach.",
     progress: "{count} z {min} połączonych monet",
     continue: "Kontynuuj",
     live: "Aktywny",
-    nodeDown: "Węzeł niedostępny",
+    nodeDown: "Brak połączenia",
   },
   wallets: {
     degraded: "ograniczony",
     degradedWalletTip: "Serwer portfela jest nieosiągalny — saldo może być nieaktualne, a wysyłki przechodzą na serwery zapasowe.",
     degradedViewsTip: "{down} z {total} serwerów Electrum nie działa — serwery zapasowe przejmują ruch.",
     intro:
-      "To są portfele Twoich własnych węzłów (tych, których silnik używa do finansowania swapów i odbierania zysków) — Twoje klucze, Twoja maszyna. {app} nigdy nie przechowuje Twoich monet.",
+      "To są Twoje własne portfele, na Twoim seedzie Pact lub w Twoim własnym węźle (te, których silnik używa do finansowania swapów i odbierania zysków) — Twoje klucze, Twoja maszyna. {app} nigdy nie przechowuje Twoich monet.",
     hotSeedNudge:
       "To portfel wydatkowy na gorącym seedzie, nie skarbiec — przelej znaczące salda do własnego zimnego/core portfela.",
     notConnected: "Brak połączenia",
@@ -602,7 +602,7 @@ export const pl: Bundle = {
     offerStagedTip:
       "Wystawiona z tego urządzenia i oczekująca na potwierdzenie zwrotne z relaya. Jest ogłaszana; staje się aktywna, gdy relay ją powtórzy.",
     take: "Przyjmij ofertę",
-    legDown: "Węzeł jednej z monet tej pary jest niedostępny — uruchom go (lub sprawdź Ustawienia → Monety) przed przyjęciem.",
+    legDown: "Jedna z monet tej pary nie jest połączona — sprawdź ją w Ustawienia → Monety przed przyjęciem.",
     withdraw: "Wycofaj",
     withdrawTip: "Wycofaj natychmiast — oferta nigdy nie blokuje środków",
     safetyRefund: "zwrot bezpieczeństwa",

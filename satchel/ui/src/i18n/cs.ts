@@ -59,7 +59,7 @@ export const cs: Bundle = {
     balance: "Zůstatek: {amt} {sym}",
     balanceLoading: "Zůstatek: …",
     noCoins: "Žádné mince nejsou nakonfigurované",
-    legDown: "Uzel jedné z těchto mincí je mimo provoz — spusťte ho (nebo zkontrolujte Nastavení → Mince) před vystavením.",
+    legDown: "Jedna z těchto mincí není připojena — zkontrolujte ji v Nastavení → Mince před vystavením.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Typ swapu",
@@ -358,7 +358,7 @@ export const cs: Bundle = {
     feeSaved: "Uloženo",
     feeReset: "Obnovit na výchozí",
     coins: "Mince a uzly",
-    coinsHint: "Připojte každou minci ke svému vlastnímu uzlu. Před uložením čehokoli se kontroluje genesis.",
+    coinsHint: "Připojte každou minci přes Electrum servery nebo svůj vlastní uzel. Před uložením čehokoli se kontroluje genesis.",
     expert: "Možnosti pro pokročilé",
     allCoins: "Zobrazit všechny mince",
     allCoinsHint:
@@ -379,7 +379,7 @@ export const cs: Bundle = {
   },
   coins: {
     intro:
-      "Připojte každou minci ke svému vlastnímu uzlu. První URL je vlastní peněženka vašeho uzlu — financuje vaše swapové části a přijímá výnosy. Než se cokoli uloží, {app} zkontroluje genesis blok uzlu, aby prostředky nikdy nemohly být poslány do nesprávného řetězce. Připojení jsou sdílena mezi všemi vašimi merchanty.",
+      "Připojte každou minci přes veřejné Electrum servery (žádný uzel není potřeba; peněženka žije na vašem Pact seedu) nebo, pokud to mince podporuje, přes svůj vlastní uzel a jeho peněženku. Tato peněženka financuje vaše swapové části a přijímá výnosy. Než se cokoli uloží, {app} zkontroluje genesis blok, aby prostředky nikdy nemohly být poslány do nesprávného řetězce. Připojení jsou sdílena mezi všemi vašimi merchanty.",
     networkBadge: "Konfigurace pro síť {network}",
     needMerchant:
       "Nejprve připojte merchanta — nastavení mincí vyžaduje spuštěný engine. Použijte selektor merchanta vpravo nahoře.",
@@ -407,7 +407,7 @@ export const cs: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Připojit {coin}",
     setupIntro:
-      "Nasměrujte {app} na svůj vlastní uzel {sym}. Nic se neuloží, dokud uzel neprojde kontrolou genesis bloku — vaše prostředky se vždy dotknou jen skutečného řetězce {sym}.",
+      "Zvolte, jak se {app} připojí k {sym}. Nic se neuloží, dokud připojení neprojde kontrolou genesis bloku — vaše prostředky se vždy dotknou jen skutečného řetězce {sym}.",
     confirmationsLabel: "Potvrzení před finalizací",
     confirmationsHint:
       "Jak hluboko musí být financování nebo výplata na tomto řetězci, než na ni swap zareaguje — rezerva pro bezpečnost při reorganizaci. Povolený rozsah {min}–{max}; nechte prázdné pro doporučenou výchozí hodnotu ({default}), která je zároveň maximem.",
@@ -484,18 +484,18 @@ export const cs: Bundle = {
     connectAllFailed: "Nepodařilo se připojit: {coins}",
     title: "Připojte své mince",
     intro:
-      "Vyberte alespoň dvě mince a každou nasměrujte na svůj vlastní uzel. Swap potřebuje dva řetězce, takže obchodování se odemkne, jakmile jsou připojeny a v provozu dva uzly. Mince můžete přidat nebo změnit později v Nastavení.",
+      "Vyberte alespoň dvě mince a každou připojte přes Electrum servery (žádný uzel není potřeba) nebo svůj vlastní uzel. Swap potřebuje dva řetězce, takže obchodování se odemkne, jakmile jsou připojeny a v provozu dvě mince. Mince můžete přidat nebo změnit později v Nastavení.",
     progress: "Připojeno {count} z {min} mincí",
     continue: "Pokračovat",
     live: "V provozu",
-    nodeDown: "Uzel mimo provoz",
+    nodeDown: "Nepřipojeno",
   },
   wallets: {
     degraded: "omezeno",
     degradedWalletTip: "Server peněženky je nedostupný — zůstatek může být zastaralý a odesílání přechází na záložní servery.",
     degradedViewsTip: "{down} z {total} Electrum serverů je nedostupných — kryjí je záložní servery.",
     intro:
-      "Toto jsou peněženky vašich vlastních uzlů (těch, které engine používá k financování swapů a přijímání výnosů) — vaše klíče, váš počítač. {app} nikdy nedrží vaše mince.",
+      "Toto jsou vaše vlastní peněženky, na vašem Pact seedu nebo ve vašem vlastním uzlu (ty, které engine používá k financování swapů a přijímání výnosů) — vaše klíče, váš počítač. {app} nikdy nedrží vaše mince.",
     hotSeedNudge:
       "Toto je útratová peněženka na horkém seedu, ne trezor — přesuňte výrazné zůstatky do své vlastní studené/core peněženky.",
     notConnected: "Nepřipojeno",
@@ -605,7 +605,7 @@ export const cs: Bundle = {
     offerStagedTip:
       "Vystaveno z tohoto zařízení a čeká na potvrzení zpět z relaye. Inzeruje se; jakmile ho relay zopakuje, stane se aktivním.",
     take: "Přijmout nabídku",
-    legDown: "Uzel jedné z mincí tohoto páru je mimo provoz — spusťte ho (nebo zkontrolujte Nastavení → Mince) před přijetím.",
+    legDown: "Jedna z mincí tohoto páru není připojena — zkontrolujte ji v Nastavení → Mince před přijetím.",
     withdraw: "Stáhnout",
     withdrawTip: "Stáhněte okamžitě — nabídka nikdy neuzamyká prostředky",
     safetyRefund: "bezpečnostní vrácení",

@@ -59,7 +59,7 @@ export const ptBR: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "Nenhuma moeda configurada",
-    legDown: "O node de uma dessas moedas está fora do ar — inicie-o (ou verifique Configurações → Moedas) antes de publicar.",
+    legDown: "Uma dessas moedas não está conectada — verifique-a em Configurações → Moedas antes de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Tipo de swap",
@@ -358,7 +358,7 @@ export const ptBR: Bundle = {
     feeSaved: "Salvo",
     feeReset: "Restaurar padrões",
     coins: "Moedas e nodes",
-    coinsHint: "Conecte cada moeda ao seu próprio node. O bloco gênese é verificado antes de qualquer coisa ser salva.",
+    coinsHint: "Conecte cada moeda por servidores Electrum ou pelo seu próprio node. O bloco gênese é verificado antes de qualquer coisa ser salva.",
     expert: "Opções avançadas",
     allCoins: "Mostrar todas as moedas",
     allCoinsHint:
@@ -379,7 +379,7 @@ export const ptBR: Bundle = {
   },
   coins: {
     intro:
-      "Conecte cada moeda ao seu próprio node. A primeira URL é a carteira do seu próprio node — ela financia as pernas do seu swap e recebe os ganhos. Antes de salvar qualquer coisa, o {app} verifica o bloco gênese do node para que os fundos nunca sejam enviados à chain errada. As conexões são compartilhadas entre todos os seus merchants.",
+      "Conecte cada moeda por servidores Electrum públicos (nenhum node necessário; a carteira vive na sua seed do Pact) ou, se a moeda permitir, pelo seu próprio node e a carteira dele. Essa carteira financia as pernas do seu swap e recebe os ganhos. Antes de salvar qualquer coisa, o {app} verifica o bloco gênese para que os fundos nunca sejam enviados à chain errada. As conexões são compartilhadas entre todos os seus merchants.",
     networkBadge: "Configurando para a rede {network}",
     needMerchant:
       "Conecte um merchant primeiro — a configuração de moedas precisa da engine rodando. Use o seletor de merchant no canto superior direito.",
@@ -407,7 +407,7 @@ export const ptBR: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Conectar {coin}",
     setupIntro:
-      "Aponte o {app} para o seu próprio node {sym}. Nada é salvo até o node passar na verificação do bloco gênese — seus fundos só tocam a chain real do {sym}.",
+      "Escolha como o {app} se conecta ao {sym}. Nada é salvo até a conexão passar na verificação do bloco gênese — seus fundos só tocam a chain real do {sym}.",
     confirmationsLabel: "Confirmações antes de final",
     confirmationsHint:
       "Quão profundo um funding ou redeem nesta chain deve estar antes de um swap agir sobre ele — a margem de segurança contra reorg. Faixa permitida {min}–{max}; deixe em branco para o padrão recomendado ({default}), que também é o máximo.",
@@ -484,18 +484,18 @@ export const ptBR: Bundle = {
     connectAllFailed: "Não foi possível conectar: {coins}",
     title: "Conecte suas moedas",
     intro:
-      "Escolha pelo menos duas moedas e aponte cada uma para o seu próprio node. Um swap precisa de duas chains, então a negociação é liberada assim que dois nodes estiverem conectados e ativos. Você pode adicionar ou alterar moedas depois em Configurações.",
+      "Escolha pelo menos duas moedas e conecte cada uma por servidores Electrum (nenhum node necessário) ou pelo seu próprio node. Um swap precisa de duas chains, então a negociação é liberada assim que duas moedas estiverem conectadas e ativas. Você pode adicionar ou alterar moedas depois em Configurações.",
     progress: "{count} de {min} moedas conectadas",
     continue: "Continuar",
     live: "Ativo",
-    nodeDown: "Node fora do ar",
+    nodeDown: "Não conectado",
   },
   wallets: {
     degraded: "degradado",
     degradedWalletTip: "O servidor da carteira está inacessível — o saldo pode estar desatualizado e os envios usam os servidores de backup.",
     degradedViewsTip: "{down} de {total} servidores Electrum fora do ar — os servidores de backup estão cobrindo.",
     intro:
-      "Estas são as carteiras dos seus próprios nodes (as que a engine usa para financiar swaps e receber ganhos) — suas chaves, sua máquina. O {app} nunca guarda suas moedas.",
+      "Estas são as suas próprias carteiras, na sua seed do Pact ou no seu próprio node (as que a engine usa para financiar swaps e receber ganhos) — suas chaves, sua máquina. O {app} nunca guarda suas moedas.",
     hotSeedNudge:
       "Esta é uma carteira de gastos em uma seed quente, não um cofre — varra saldos consideráveis para sua própria carteira fria/core.",
     notConnected: "Não conectado",
@@ -602,7 +602,7 @@ export const ptBR: Bundle = {
     offerStagedTip:
       "Publicada deste dispositivo e aguardando confirmação de retorno de um relay. Já está anunciando; torna-se ativa assim que um relay a ecoar.",
     take: "Aceitar oferta",
-    legDown: "O node de uma das moedas deste par está fora do ar — inicie-o (ou verifique Configurações → Moedas) antes de aceitar.",
+    legDown: "Uma das moedas deste par não está conectada — verifique-a em Configurações → Moedas antes de aceitar.",
     withdraw: "Retirar",
     withdrawTip: "Retire na hora — uma oferta nunca bloqueia fundos",
     safetyRefund: "refund de segurança",

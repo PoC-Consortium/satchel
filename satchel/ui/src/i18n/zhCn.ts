@@ -59,7 +59,7 @@ export const zhCn: Bundle = {
     balance: "余额：{amt} {sym}",
     balanceLoading: "余额：…",
     noCoins: "尚未配置币种",
-    legDown: "这两种币中有一个节点已下线 — 请在发布前启动它（或检查设置 → 币种）。",
+    legDown: "这两种币中有一种未连接 — 请在发布前到设置 → 币种中检查。",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "交换类型",
@@ -358,7 +358,7 @@ export const zhCn: Bundle = {
     feeSaved: "已保存",
     feeReset: "重置为默认值",
     coins: "币种与节点",
-    coinsHint: "将每种币连接到你自己的节点。在保存任何内容前会先检查创世区块。",
+    coinsHint: "通过 Electrum 服务器或你自己的节点连接每种币。在保存任何内容前会先检查创世区块。",
     expert: "专家选项",
     allCoins: "显示所有币种",
     allCoinsHint:
@@ -379,7 +379,7 @@ export const zhCn: Bundle = {
   },
   coins: {
     intro:
-      "将每种币连接到你自己的节点。第一个 URL 是你节点自身的钱包 — 它为你的交换腿注资并接收收益。在保存任何内容之前，{app} 会检查节点的创世区块，以确保资金绝不会被发往错误的链。连接在你的所有商户之间共享。",
+      "通过公共 Electrum 服务器（无需节点；钱包依托你的 Pact 种子）连接每种币，或在该币支持时通过你自己的节点及其钱包连接。该钱包为你的交换腿注资并接收收益。在保存任何内容之前，{app} 会检查创世区块，以确保资金绝不会被发往错误的链。连接在你的所有商户之间共享。",
     networkBadge: "正在为 {network} 网络配置",
     needMerchant:
       "请先连接商户 — 币种设置需要引擎运行。请使用右上角的商户选择器。",
@@ -407,7 +407,7 @@ export const zhCn: Bundle = {
     // CoinSetup dialog.
     setupTitle: "连接 {coin}",
     setupIntro:
-      "将 {app} 指向你自己的 {sym} 节点。在节点通过创世区块检查之前不会保存任何内容 — 你的资金始终只会触及真正的 {sym} 链。",
+      "选择 {app} 连接 {sym} 的方式。在连接通过创世区块检查之前不会保存任何内容 — 你的资金始终只会触及真正的 {sym} 链。",
     confirmationsLabel: "确认数（达到即视为最终）",
     confirmationsHint:
       "在此链上，一笔注资或赎回需要达到多深才会被交换据以行动 — 即重组安全余量。允许范围为 {min}–{max}；留空则使用推荐的默认值（{default}），该值同时也是最大值。",
@@ -484,18 +484,18 @@ export const zhCn: Bundle = {
     connectAllFailed: "连接失败：{coins}",
     title: "连接你的币种",
     intro:
-      "至少选择两种币，并将每种各自指向你自己的节点。一笔交换需要两条链，因此当两个节点连接并上线后即可开始交易。你之后可在设置中添加或更改币种。",
+      "至少选择两种币，并通过 Electrum 服务器（无需节点）或你自己的节点连接每一种。一笔交换需要两条链，因此当两种币连接并上线后即可开始交易。你之后可在设置中添加或更改币种。",
     progress: "已连接 {count} / {min} 种币",
     continue: "继续",
     live: "在线",
-    nodeDown: "节点下线",
+    nodeDown: "未连接",
   },
   wallets: {
     degraded: "降级",
     degradedWalletTip: "钱包服务器不可达 — 余额可能过期，发送将切换到备用服务器。",
     degradedViewsTip: "{total} 台中有 {down} 台 Electrum 服务器离线 — 备用服务器正在接管。",
     intro:
-      "这些是你自己节点的钱包（引擎用来为交换注资并接收收益的那些）— 你的密钥，你的机器。{app} 绝不持有你的资金。",
+      "这些是你自己的钱包，位于你的 Pact 种子上或你自己的节点中（引擎用来为交换注资并接收收益的那些）— 你的密钥，你的机器。{app} 绝不持有你的资金。",
     hotSeedNudge:
       "这是热种子上的一个消费钱包，而非金库 — 请将可观的余额清扫到你自己的冷/核心钱包。",
     notConnected: "未连接",
@@ -602,7 +602,7 @@ export const zhCn: Bundle = {
     offerStagedTip:
       "已从本设备发布，正等待中继回传确认。它正在广告中；一旦有中继回显，它就会上线。",
     take: "接受报价",
-    legDown: "此交易对中有一个节点已下线 — 请在接受前启动它（或检查设置 → 币种）。",
+    legDown: "此交易对中有一种币未连接 — 请在接受前到设置 → 币种中检查。",
     withdraw: "撤回",
     withdrawTip: "立即撤回 — 报价从不锁定资金",
     safetyRefund: "安全退款",
