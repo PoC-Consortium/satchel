@@ -93,43 +93,63 @@ async function main() {
   const hc = await tw.contract(htlc.abi, state.htlc);
   const receiver = privToTronBase58(ethers.Wallet.createRandom().privateKey); // receives USDT; needs no TRX
 
+  // Send a state-changing call and WAIT for its on-chain receipt. TRON .send()
+  // returns a txid immediately and does NOT surface a revert, and a dependent
+  // call must not race ahead of an unconfirmed parent (~3s blocks) — exactly
+  // what made an un-waited claim read 0. This also turns an on-chain revert
+  // (REVERT / OUT_OF_ENERGY) into a thrown error.
+  const send = async (method, label) => {
+    const txid = await method.send({ feeLimit: 1_000_000_000 });
+    for (let i = 0; i < 40; i++) {
+      await sleep(3000);
+      const info = await tw.trx.getTransactionInfo(txid);
+      if (info && info.blockNumber) {
+        const res = info.receipt?.result;
+        if (res && res !== "SUCCESS")
+          throw new Error(`${label} reverted on-chain: ${res} ${JSON.stringify(info.contractResult || [])}`);
+        return info;
+      }
+    }
+    throw new Error(`${label}: tx ${txid} not confirmed in time`);
+  };
+  let ok = 0;
+  const check = (c, m) => { if (!c) throw new Error("ASSERT FAILED: " + m); ok++; console.log("    \u2713 " + m); };
+
   // [1] REAL TVM SHA-256 precompile accepts the Bitcoin vector -------------
   const raw = await hc.sha256Of(S).call();
   // TronWeb may return a bytes32 as a hex string or a BigNumber-like; normalize.
   const hex = typeof raw === "string" ? raw : (raw?._hex ?? raw?.toString?.() ?? String(raw));
   const got = "0x" + hex.replace(/^0x/, "").toLowerCase().padStart(64, "0");
   console.log("[1] real-TVM sha256Of(s):", got);
-  console.log("    Bitcoin vector H     :", H);
-  console.log("    MATCH:", got.toLowerCase() === H.toLowerCase(), "\n");
+  check(got.toLowerCase() === H.toLowerCase(), "real TVM SHA-256 precompile == Bitcoin vector H");
 
-  // ensure the funder holds USDT to escrow
-  await token.mint(me, 10_000_000000n.toString()).send({ feeLimit: 1_000_000_000 });
+  // ensure the funder holds USDT to escrow (wait for it to confirm)
+  await send(token.mint(me, (10_000_000000n).toString()), "mint");
 
   // [2] happy path: approve -> newSwap -> claim(s) --------------------------
-  const now = Math.floor(Date.now() / 1000);
-  const tClaim = now + 3600;
-  await token.approve(state.htlc, AMOUNT.toString()).send({ feeLimit: 1_000_000_000 });
-  await hc.newSwap(H, receiver, AMOUNT.toString(), tClaim).send({ feeLimit: 1_000_000_000 });
-  console.log("[2] funded a swap; claiming with the preimage…");
-  await hc.claim(H, me, receiver, AMOUNT.toString(), tClaim, S).send({ feeLimit: 1_000_000_000 });
-  await sleep(6000);
+  console.log("[2] happy path (approve -> newSwap -> claim with the preimage)");
+  const tClaim = Math.floor(Date.now() / 1000) + 3600;
+  await send(token.approve(state.htlc, AMOUNT.toString()), "approve");
+  await send(hc.newSwap(H, receiver, AMOUNT.toString(), tClaim), "newSwap");
+  await send(hc.claim(H, me, receiver, AMOUNT.toString(), tClaim, S), "claim");
   const rbal = BigInt((await token.balanceOf(receiver).call()).toString());
-  console.log("    receiver USDT:", (Number(rbal) / 1e6).toString(), "-> claim OK:", rbal === AMOUNT, "\n");
+  check(rbal === AMOUNT, `receiver got ${Number(rbal) / 1e6} USDT via claim(s) on Nile`);
 
   // [3] refund path with a real short timelock ------------------------------
+  console.log("[3] refund path (real 60s block.timestamp timelock)");
   const tRefund = Math.floor(Date.now() / 1000) + 60;
   const H2 = ethers.sha256("0x" + "22".repeat(32));
-  await token.approve(state.htlc, AMOUNT.toString()).send({ feeLimit: 1_000_000_000 });
-  await hc.newSwap(H2, receiver, AMOUNT.toString(), tRefund).send({ feeLimit: 1_000_000_000 });
+  await send(token.approve(state.htlc, AMOUNT.toString()), "approve");
+  await send(hc.newSwap(H2, receiver, AMOUNT.toString(), tRefund), "newSwap");
   const before = BigInt((await token.balanceOf(me).call()).toString());
-  console.log("[3] funded a swap with a 60s timelock; waiting for it to pass…");
+  console.log("    waiting for the timelock to pass…");
   await sleep(70000);
-  await hc.refund(H2, me, receiver, AMOUNT.toString(), tRefund).send({ feeLimit: 1_000_000_000 });
-  await sleep(6000);
+  await send(hc.refund(H2, me, receiver, AMOUNT.toString(), tRefund), "refund");
   const after = BigInt((await token.balanceOf(me).call()).toString());
-  console.log("    funder refunded:", after - before === AMOUNT, "\n");
+  check(after - before === AMOUNT, "funder refunded after the timelock on Nile");
 
-  console.log("LIVE NILE RUN COMPLETE.");
+  console.log(`\nLIVE NILE RUN COMPLETE — ${ok}/3 on-chain checks passed.`);
+  console.log("  USDT:", state.usdt, " HTLC:", state.htlc, " (Nile)");
 }
 
 main().catch((e) => { console.error("\nNILE LIVE RUN FAILED:\n" + (e.stack || e.message)); process.exit(1); });

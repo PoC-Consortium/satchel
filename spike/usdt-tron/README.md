@@ -73,6 +73,14 @@ The throwaway testnet key and the deployed addresses are written to
 `.nile-key.json` / `.nile-state.json` (both gitignored); the key is **not**
 derived from any real Pact seed.
 
+**Status: PASSED on Nile (3/3 on-chain checks).** A real run deployed the token
+and HTLC and confirmed: (1) the real TVM SHA-256 precompile returns the Bitcoin
+vector `H` from `s`; (2) `claim(s)` moved 100 USDT to the receiver; (3) `refund`
+succeeded after a real 60s `block.timestamp` timelock. Reference deployment on
+Nile (hex): HTLC `4169af206426b27f9e4d0654a3066fee7c85cc6b2e`, mock USDT
+`41d3c0af0514176a0dee4d1a5a59b9376ea3f00128`. So the mechanism holds on a real
+TRON node, not only the local EVM stand-in.
+
 ## TRON wallet/wire primitives (P3/P4 building blocks)
 
 `src/tron.mjs` + `test/tron.spec.mjs` prove, offline, the pieces the engine
