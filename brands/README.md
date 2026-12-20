@@ -8,6 +8,7 @@ brands/<name>/
   brand.json   identity: name, app identifier, ports, update source, theme
   logo.svg     sidebar logo
   icons/       optional: 32x32.png, 128x128.png, 128x128@2x.png, icon.icns, icon.ico
+  wording/     optional: <language>.json, the brand's own interface texts
 ```
 
 ## What a brand may change
@@ -23,6 +24,7 @@ brands/<name>/
 | `user_agent` | HTTP user agent of the update check |
 | `theme.dark` / `theme.light` | `primary` and `primary_contrast` colours |
 | `coins` | optional: the shipped coins this face shows, by coin id (see [`coins/`](../coins/README.md)); omitted = all of them |
+| `wording/` (folder) | optional: the brand's own interface texts per language, see "Own wording" |
 
 ## What a brand may NOT change
 
@@ -53,6 +55,38 @@ packs are always shown.
 The user can show all shipped coins anyway with the expert option "Show all
 coins" in Settings (Coins tab); the option appears only in a face that hides
 coins and is off by default. A brand's list is therefore a default, not a lock.
+
+## Own wording
+
+A brand may reword any text of the interface, per language, without touching
+the shared language files:
+
+```
+brands/<name>/wording/en.json
+brands/<name>/wording/de-de.json
+```
+
+```json
+{
+  "nav.corkboard": "Marketplace",
+  "coinWizard.title": "Connect your coins to {app}"
+}
+```
+
+- The file name is the language code the app uses (`en`, `de-de`, `es-es`,
+  `pt-br`, `zh-cn`, ...; the list is `LANGUAGES` in
+  `satchel/ui/src/i18n/index.tsx`).
+- A key is the dotted path of a text in `satchel/ui/src/i18n/en.ts`.
+- A text may use the placeholders the standard text has, and `{app}`.
+- Texts a brand does not list keep the standard wording, so a brand carries
+  only what it changes. For a language without a wording file, or a key a file
+  leaves out, the order is: brand wording in the user's language, standard
+  text in that language, brand wording in English, standard English.
+
+The UI build checks every file: an unknown language, an unknown key or a
+placeholder the standard text does not have stops the build. When the standard
+texts change upstream, a brand's wording keeps applying to the same keys; a
+key that was removed upstream fails the build, so it cannot go stale unnoticed.
 
 ## Two faces on one machine
 
@@ -88,4 +122,5 @@ shipped coin).
 
 `brands/demo` ("Demo Swap") is not a product. It exists so the brand switch
 is built and tested on every change: CI builds the UI and the app's tests with
-it, and it exercises the coin selection (it leaves out `btcx`).
+it, and it exercises the coin selection (it leaves out `btcx`) and the brand wording
+(it renames one menu entry in English and German).
