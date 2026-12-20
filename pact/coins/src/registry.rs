@@ -444,7 +444,7 @@ mod tests {
         assert_eq!(get("btc").unwrap().symbol, "BTC");
         assert_eq!(get("btcx").unwrap().display_name, "Bitcoin PoCX");
         assert_eq!(get("btcx").unwrap().symbol, "BTCX");
-        assert!(get("doge").is_none());
+        assert!(get("wow").is_none());
         assert!(get("BTCX").is_none(), "ids are case-sensitive, lowercase");
 
         // Per-network params resolve through the registry.
@@ -456,12 +456,12 @@ mod tests {
             lookup("btc", Network::Mainnet).unwrap().bech32_hrp,
             BTC_MAINNET.bech32_hrp
         );
-        assert!(lookup("doge", Network::Regtest).is_none());
+        assert!(lookup("wow", Network::Regtest).is_none());
 
         // BIP32 coin-types match the per-asset constants (spec §4.1).
         assert_eq!(bip32_coin_type("btcx").unwrap(), COIN_BTCX);
         assert_eq!(bip32_coin_type("btc").unwrap(), COIN_BTC);
-        assert!(bip32_coin_type("doge").is_err());
+        assert!(bip32_coin_type("wow").is_err());
 
         // With no user packs loaded, the registry is exactly the shipped
         // coins, in index order, all official.
@@ -475,7 +475,7 @@ mod tests {
 
     const DOGE_TOML: &str = r#"
 pack_version = 1
-coin_id = "doge"
+coin_id = "wow"
 display_name = "Dogecoin"
 symbol = "DOGE"
 decimals = 8
@@ -494,10 +494,10 @@ consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 
         let (merged, dropped) = merge(vec![def]);
         assert!(dropped.is_empty());
         let ids: Vec<_> = merged.iter().map(|c| c.id).collect();
-        assert_eq!(ids.last(), Some(&"doge"));
+        assert_eq!(ids.last(), Some(&"wow"));
         assert_eq!(ids.len(), coin_packs::SHIPPED.len() + 1);
 
-        let doge = merged.iter().copied().find(|c| c.id == "doge").unwrap();
+        let doge = merged.iter().copied().find(|c| c.id == "wow").unwrap();
         assert!(!doge.official);
         assert_eq!(doge.bip32_coin_type, 3);
         assert!(!doge.capabilities.taproot);
@@ -505,7 +505,7 @@ consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 
         assert!(doge.params(Network::Mainnet).is_none());
         let rt = doge.params(Network::Regtest).unwrap();
         assert_eq!(rt.bech32_hrp, "dcrt");
-        assert_eq!(rt.coin_id, "doge");
+        assert_eq!(rt.coin_id, "wow");
         assert_eq!(rt.bip32_coin_type, 3);
     }
 
@@ -515,7 +515,7 @@ consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 
     fn shipped_id_collision_is_dropped() {
         for id in ["btc", "ltc"] {
             let evil = DOGE_TOML
-                .replace("coin_id = \"doge\"", &format!("coin_id = \"{id}\""))
+                .replace("coin_id = \"wow\"", &format!("coin_id = \"{id}\""))
                 .replace("bech32_hrp = \"dcrt\"", "bech32_hrp = \"evil\"");
             let (merged, dropped) = merge(vec![build_user_def(&evil).unwrap()]);
             assert_eq!(dropped, vec![id.to_string()]);
@@ -620,6 +620,14 @@ consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 
                 "6c17efa3f6870a2bddf0d1b6498f2f80".to_string()
             ]
         );
+
+        assert_eq!(
+            [fp("doge"), fp("pep")],
+            [
+                "fd60ce3cd6ab3e95923b30d032fbce63".to_string(),
+                "d9f31ccb130e766f517151d385ef422c".to_string()
+            ]
+        );
     }
 
     #[test]
@@ -649,10 +657,10 @@ consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 
             std::fs::create_dir_all(dir.join(folder)).unwrap();
             std::fs::write(dir.join(folder).join(coin_packs::PACK_FILE), body).unwrap();
         };
-        put("doge", DOGE_TOML);
+        put("wow", DOGE_TOML);
         put("broken", "this is not toml = [");
-        put("mismatch", DOGE_TOML); // coin_id "doge" in a folder named "mismatch"
-        put("btc", &DOGE_TOML.replace("\"doge\"", "\"btc\""));
+        put("mismatch", DOGE_TOML); // coin_id "wow" in a folder named "mismatch"
+        put("btc", &DOGE_TOML.replace("\"wow\"", "\"btc\""));
 
         // Same steps as `init_from_dir`, minus the process-wide OnceLock.
         let found = coin_packs::load_user_packs(&dir);
@@ -663,7 +671,7 @@ consensus = { header_format = "bitcoin", magic = "fabfb5da", default_p2p_port = 
             .filter(|p| pack::parse_pack(&p.toml).is_ok_and(|c| c.id == p.id))
             .map(|p| p.id.as_str())
             .collect();
-        assert_eq!(ok, ["doge"]);
+        assert_eq!(ok, ["wow"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

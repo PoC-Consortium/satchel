@@ -15,6 +15,9 @@
 # Merge-mined with Litecoin: Electrum headers carry an AuxPoW proof after
 # the 80-byte base header, hence header_format = "auxpow".
 # One-minute blocks: 20 confirmations is about 20 minutes.
+# Electrum only: the node is a Bitcoin Core 0.14 fork whose RPC lacks what the
+# node-wallet connection needs, so `connection` carries no rpc_* defaults and
+# the app offers no "own node" option for this coin.
 pack_version = 1
 coin_id = "pep"
 display_name = "Pepecoin"
@@ -31,7 +34,7 @@ dust_floor_sat = 1000000
 locktime_skew_secs = 7200
 default_confirmations = 20
 consensus  = { header_format = "auxpow", magic = "c0a0f0e0", default_p2p_port = 33874, p2pkh_prefix = 56, p2sh_prefix = 22, wif_prefix = 158, genesis_hash = "37981c0c48b8d48965376c8a42ece9a0838daadb93ff975cb091f57f8c2a5faa" }
-connection = { rpc_host = "127.0.0.1", rpc_port = 33873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum.pepeblocks.com:50002", "ssl://electrum.pepe.tips:50002"] }
+connection = { electrum = ["ssl://electrum.pepeblocks.com:50002", "ssl://electrum.pepe.tips:50002"] }
 
 [testnet]
 min_feerate_sat_vb = 1000
@@ -39,11 +42,11 @@ dust_floor_sat = 1000000
 locktime_skew_secs = 7200
 default_confirmations = 20
 consensus  = { header_format = "auxpow", magic = "fec1dbcc", default_p2p_port = 44874, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, genesis_hash = "f9f4ea4ae7f6ea4c55040ede2019ba0a53e262f46ec9bce3dcda2cb11f96fc52" }
-connection = { rpc_host = "127.0.0.1", rpc_port = 44873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
+connection = { electrum = [] }
 
 [regtest]
 min_feerate_sat_vb = 1000
 dust_floor_sat = 1000000
 locktime_skew_secs = 7200
 consensus  = { header_format = "auxpow", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, genesis_hash = "770975b0f98319520694563de107ff94fd501c0d1c16f3a405868faf36b51c28" }
-connection = { rpc_host = "127.0.0.1", rpc_port = 18601, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "regtest/.cookie", wallet = "" }
+connection = { electrum = [] }

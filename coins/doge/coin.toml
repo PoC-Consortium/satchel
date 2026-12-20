@@ -14,6 +14,9 @@
 # Merge-mined with Litecoin: Electrum headers carry an AuxPoW proof after
 # the 80-byte base header, hence header_format = "auxpow".
 # One-minute blocks: 20 confirmations is about 20 minutes.
+# Electrum only: the node is a Bitcoin Core 0.14 fork whose RPC lacks what the
+# node-wallet connection needs, so `connection` carries no rpc_* defaults and
+# the app offers no "own node" option for this coin.
 pack_version = 1
 coin_id = "doge"
 display_name = "Dogecoin"
@@ -30,7 +33,7 @@ dust_floor_sat = 1000000
 locktime_skew_secs = 7200
 default_confirmations = 20
 consensus  = { header_format = "auxpow", magic = "c0c0c0c0", default_p2p_port = 22556, p2pkh_prefix = 30, p2sh_prefix = 22, wif_prefix = 158, genesis_hash = "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691" }
-connection = { rpc_host = "127.0.0.1", rpc_port = 22555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://doge.electrum1.cipig.net:20060", "ssl://doge.electrum2.cipig.net:20060"] }
+connection = { electrum = ["ssl://doge.electrum1.cipig.net:20060", "ssl://doge.electrum2.cipig.net:20060"] }
 
 [testnet]
 min_feerate_sat_vb = 1000
@@ -38,11 +41,11 @@ dust_floor_sat = 1000000
 locktime_skew_secs = 7200
 default_confirmations = 20
 consensus  = { header_format = "auxpow", magic = "fcc1b7dc", default_p2p_port = 44556, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, genesis_hash = "bb0a78264637406b6360aad926284d544d7049f45189db5664f3c4d07350559e" }
-connection = { rpc_host = "127.0.0.1", rpc_port = 44555, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
+connection = { electrum = [] }
 
 [regtest]
 min_feerate_sat_vb = 1000
 dust_floor_sat = 1000000
 locktime_skew_secs = 7200
 consensus  = { header_format = "auxpow", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, genesis_hash = "3d2160a3b5dc4a9d62e7e66a295f70313ac808440ef7400d6c0772171ce973a5" }
-connection = { rpc_host = "127.0.0.1", rpc_port = 18801, auth_method = "cookie", datadir = "%NODEDIR%/Dogecoin", cookie_subpath = "regtest/.cookie", wallet = "" }
+connection = { electrum = [] }

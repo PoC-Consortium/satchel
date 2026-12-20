@@ -293,18 +293,6 @@ class ElectrumXServer:
             self.logf = None
 
 
-def user_packs_dir(workdir, coins):
-    """A --coins-dir holding the repo's packs for `coins` (they are not
-    shipped yet, so pactd loads them as user packs)."""
-    from framework.binaries import REPO_DIR
-    root = os.path.join(workdir, "dogefam-coins")
-    for coin in coins:
-        dst = os.path.join(root, coin)
-        if not os.path.exists(dst):
-            shutil.copytree(os.path.join(REPO_DIR, "coins", coin), dst)
-    return root
-
-
 # --- legacy transaction malleation -------------------------------------------
 # A pre-SegWit transaction's id covers its signatures, and anyone can turn a
 # valid ECDSA signature (r, s) into the equally valid (r, n - s). The result

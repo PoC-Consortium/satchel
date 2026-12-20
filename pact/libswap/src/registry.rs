@@ -216,7 +216,12 @@ mod tests {
         assert!(protocols_for_pair("btcx", "btc")
             .unwrap()
             .contains(&Protocol::Htlc));
-        assert!(protocols_for_pair("btcx", "doge").is_err());
+        assert!(protocols_for_pair("btcx", "nope").is_err());
+        // The Dogecoin family has neither SegWit nor Taproot: HTLC only,
+        // also among themselves.
+        for (a, b) in [("btcx", "doge"), ("pep", "ltc"), ("pep", "doge")] {
+            assert_eq!(protocols_for_pair(a, b).unwrap(), vec![Protocol::Htlc]);
+        }
     }
 
     #[test]
@@ -270,10 +275,16 @@ mod tests {
     #[test]
     fn derive_pairs_reflects_configuration() {
         // Nothing configured: every unordered pair of shipped coins exists
-        // (btcx, btc, ltc → 3 pairs) but none is tradable. The flagship pair
+        // (5 shipped coins → 10 pairs) but none is tradable. The flagship pair
         // leads.
         let none = derive_pairs(&[]);
-        assert_eq!(none.len(), 3, "one unordered pair per two shipped coins");
+        let shipped = all().iter().filter(|d| d.official).count();
+        assert_eq!(shipped, 5);
+        assert_eq!(
+            none.len(),
+            shipped * (shipped - 1) / 2,
+            "one unordered pair per two shipped coins"
+        );
         assert!(none.iter().all(|p| !p.both_configured && !p.available));
         let p = &none[0];
         assert_eq!((p.coin_a.as_str(), p.coin_b.as_str()), ("btcx", "btc"));
@@ -293,7 +304,7 @@ mod tests {
         assert_eq!(both.iter().filter(|p| p.available).count(), 1);
 
         // Configuration order / unknown extras don't change the derivation.
-        let messy = derive_pairs(&["btc", "doge", "btcx"]);
+        let messy = derive_pairs(&["btc", "nope", "btcx"]);
         assert!(messy[0].both_configured && messy[0].available);
     }
 

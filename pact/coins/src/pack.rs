@@ -431,8 +431,8 @@ consensus = { p2pkh_prefix = 111, p2sh_prefix = 196, genesis_hash = "0f9188f13cb
     }
 
     /// Every shipped pack parses with this engine's reader.
-    /// The Dogecoin-family packs in the repo (not shipped until validated):
-    /// values checked against the upstream node sources.
+    /// The Dogecoin-family packs: values checked against the upstream node
+    /// sources.
     #[test]
     fn doge_family_packs_parse() {
         for (toml, id, coin_type, mainnet_p2pkh) in [

@@ -111,6 +111,8 @@ export interface NetConnDefaults {
   wallet: string;
   /** Default Electrum servers for the nodeless mode (pre-fill the URL list). */
   electrum?: string[];
+  /** false = the coin is reached through Electrum servers only. */
+  node_supported?: boolean;
 }
 
 /** One coin template (connection defaults + presentation) for the picker. */

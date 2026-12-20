@@ -209,6 +209,9 @@ pub fn templates_json(config_dir: &Path, network: &str) -> serde_json::Value {
                 "has_icon": c.icon.is_some(),
                 "official": pack.official(),
                 "defaults": {
+                    // A pack without rpc_* connection defaults is reached
+                    // through Electrum servers only (no "own node" option).
+                    "node_supported": conn.rpc_port.is_some(),
                     "rpc_host": conn.rpc_host.unwrap_or_else(|| "127.0.0.1".into()),
                     "rpc_port": conn.rpc_port,
                     "auth_method": conn.auth_method.unwrap_or_else(|| "cookie".into()),
@@ -337,6 +340,12 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
         let shipped: Vec<_> = coin_packs::SHIPPED.iter().map(|p| p.id).collect();
         assert_eq!(ids, shipped);
         assert!(ids.contains(&"btcx") && ids.contains(&"btc") && ids.contains(&"ltc"));
+        // Dogecoin-family packs carry no rpc_* defaults: Electrum only.
+        for coin in list["coins"].as_array().unwrap() {
+            let id = coin["coin_id"].as_str().unwrap();
+            let node = coin["defaults"]["node_supported"].as_bool().unwrap();
+            assert_eq!(node, !matches!(id, "doge" | "pep"), "{id}");
+        }
         for c in list["coins"].as_array().unwrap() {
             assert_eq!(c["official"], true);
             assert_eq!(c["has_icon"], true);

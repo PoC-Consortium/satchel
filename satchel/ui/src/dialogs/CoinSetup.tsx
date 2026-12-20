@@ -61,8 +61,15 @@ export default function CoinSetup({
   // New coins default to Electrum (nodeless) — the quick, no-node path most
   // users want. Editing a saved coin shows its actual mode (a pact-seed coin is
   // Electrum; anything else is a node/RPC connection).
+  // Some coins are reached through Electrum servers only (their pack carries
+  // no node defaults): no "own node" choice, whatever was saved.
+  const nodeSupported = template?.node_supported !== false;
   const [mode, setMode] = useState<ConnMode>(
-    saved ? (saved.funding_wallet === "pact-seed" ? "electrum" : "node") : "electrum",
+    saved && nodeSupported
+      ? saved.funding_wallet === "pact-seed"
+        ? "electrum"
+        : "node"
+      : "electrum",
   );
   const [electrumUrls, setElectrumUrls] = useState(
     saved?.funding_wallet === "pact-seed"
@@ -239,12 +246,14 @@ export default function CoinSetup({
             selected={mode === "electrum"}
             onClick={() => edited(setMode)("electrum")}
           />
-          <ChoiceCard
-            title={t("coins.modeNode")}
-            desc={t("coins.modeNodeDesc")}
-            selected={mode === "node"}
-            onClick={() => edited(setMode)("node")}
-          />
+          {nodeSupported && (
+            <ChoiceCard
+              title={t("coins.modeNode")}
+              desc={t("coins.modeNodeDesc")}
+              selected={mode === "node"}
+              onClick={() => edited(setMode)("node")}
+            />
+          )}
         </Stack>
 
         {mode === "electrum" ? (
