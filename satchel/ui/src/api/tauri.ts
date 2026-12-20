@@ -69,6 +69,7 @@ export const setUiPrefs = (patch: Partial<UiPrefs>) =>
     onboarded: patch.onboarded ?? null,
     offerTtlMin: patch.offer_ttl_min ?? null,
     notify: patch.notify ?? null,
+    allCoins: patch.all_coins ?? null,
   }) as Promise<void>;
 
 /** Push localized tray strings (issue #55): the tooltip mirrors the live-swap

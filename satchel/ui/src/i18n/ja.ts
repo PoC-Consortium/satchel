@@ -359,6 +359,10 @@ export const ja: Bundle = {
     feeReset: "デフォルトにリセット",
     coins: "コインとノード",
     coinsHint: "各コインを Electrum サーバーまたはご自身のノード経由で接続します。保存前にジェネシスを確認します。",
+    expert: "上級者向けオプション",
+    allCoins: "すべてのコインを表示",
+    allCoinsHint:
+      "{app} は、スワップ エンジンが対応している一部のコインを非表示にしています。オンにすると、それらのコインも設定して取引できます。ここでは十分にテストされていないため、少額から始めてください。",
     about: "概要",
     version: "バージョン {version}",
     updateUpToDate: "最新の状態です",

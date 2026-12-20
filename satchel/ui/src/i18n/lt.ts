@@ -359,6 +359,10 @@ export const lt: Bundle = {
     feeReset: "Atstatyti numatytąsias",
     coins: "Monetos ir mazgai",
     coinsHint: "Prijunkite kiekvieną monetą per Electrum serverius arba savo mazgą. Prieš ką nors įrašant patikrinamas genezės blokas.",
+    expert: "Eksperto parinktys",
+    allCoins: "Rodyti visas monetas",
+    allCoinsHint:
+      "{app} slepia kai kurias monetas, kurias palaiko mainų variklis. Įjunkite, kad galėtumėte nustatyti ir jas bei jomis prekiauti. Čia jos mažiau išbandytos: pradėkite nuo mažų sumų.",
     about: "Apie",
     version: "Versija {version}",
     updateUpToDate: "Naujausia versija",

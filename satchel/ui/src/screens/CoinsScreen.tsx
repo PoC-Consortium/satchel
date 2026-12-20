@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Chip, Tooltip, Typography } from "@mui/material";
 import { useApp } from "../AppContext";
+import { usePrefs } from "../prefs";
 import { useConfirm } from "../ui/ConfirmProvider";
 import { useT } from "../i18n";
 import { errMsg, getCoinIcon, listCoinConfig, listCoinTemplates, removeCoin, rpc } from "../api/tauri";
@@ -17,6 +18,8 @@ export default function CoinsScreen() {
   const { network, coins: liveCoins, refreshCoins, setConn, setSymbol, log } = useApp();
   const confirm = useConfirm();
   const t = useT();
+  // Expert option: flipping it re-runs the loads below with the new filter.
+  const allCoins = usePrefs().prefs.all_coins;
 
   const [coins, setCoins] = useState<CoinInfo[] | null>(liveCoins.length ? liveCoins : null);
   const [savedConns, setSavedConns] = useState<Record<string, CoinConn>>({});
@@ -49,7 +52,7 @@ export default function CoinsScreen() {
       return;
     }
     info.coins.forEach((c) => setSymbol(c.id, c.symbol));
-    setCoins(info.coins);
+    setCoins(info.coins.filter((c) => showsCoin(c.id)));
 
     try {
       const all = (await rpc<{ pairs: Pair[] }>("listpairs")).pairs;
@@ -57,7 +60,8 @@ export default function CoinsScreen() {
     } catch {
       /* keep prior */
     }
-  }, [setConn, setSymbol]);
+    // allCoins: `showsCoin` reads it, so a flip must rebuild (and re-run) load.
+  }, [setConn, setSymbol, allCoins]);
 
   useEffect(() => {
     void load();
@@ -86,7 +90,8 @@ export default function CoinsScreen() {
     return () => {
       alive = false;
     };
-  }, []);
+    // allCoins: the backend lists every shipped coin's template when it is on.
+  }, [allCoins]);
 
   async function remove(coinId: string) {
     const ok = await confirm({

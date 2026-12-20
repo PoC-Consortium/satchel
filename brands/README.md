@@ -52,6 +52,10 @@ The engine inside every face is the same and knows every shipped coin, and a
 coin's definition cannot be changed by a brand. Coins a user adds as their own
 packs are always shown.
 
+The user can show all shipped coins anyway with the expert option "Show all
+coins" in Settings (Coins tab); the option appears only in a face that hides
+coins and is off by default. A brand's list is therefore a default, not a lock.
+
 ## Own wording
 
 A brand may reword any text of the interface, per language, without touching
@@ -106,6 +110,13 @@ engine (`pactd`) is built without any brand, and a test keeps it that way.
   the installer file names carry the brand's name.
 - To try a brand's installers without publishing, run the workflow by hand on
   a branch and give it the brand; the installers are attached to the run.
+
+## Coins Satchel shows
+
+The Satchel brand lists `btcx`, `btc` and `ltc`. Dogecoin and Pepecoin ship in
+every build's engine but are not shown in Satchel by default; a face that wants them
+names them in its own `coins` list (or leaves the list out to show every
+shipped coin).
 
 ## The sample brand
 

@@ -359,6 +359,10 @@ export const sk: Bundle = {
     feeReset: "Obnoviť na predvolené",
     coins: "Mince a uzly",
     coinsHint: "Pripojte každú mincu cez Electrum servery alebo svoj vlastný uzol. Genesis sa skontroluje skôr, než sa čokoľvek uloží.",
+    expert: "Možnosti pre pokročilých",
+    allCoins: "Zobraziť všetky mince",
+    allCoinsHint:
+      "{app} skrýva niektoré mince, ktoré swapový engine podporuje. Zapnite túto voľbu, aby ste mohli nastaviť a obchodovať aj s nimi. Sú tu menej otestované: začnite s malými sumami.",
     about: "O aplikácii",
     version: "Verzia {version}",
     updateUpToDate: "Aktuálne",

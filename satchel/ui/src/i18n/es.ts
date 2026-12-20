@@ -359,6 +359,10 @@ export const es: Bundle = {
     feeReset: "Restablecer valores por defecto",
     coins: "Monedas y nodos",
     coinsHint: "Conecta cada moneda mediante servidores Electrum o tu propio nodo. Se comprueba el génesis antes de guardar nada.",
+    expert: "Opciones para expertos",
+    allCoins: "Mostrar todas las monedas",
+    allCoinsHint:
+      "{app} oculta algunas monedas que el motor de swaps admite. Actívalo para configurarlas y operar también con ellas. Aquí están menos probadas: empieza con importes pequeños.",
     about: "Acerca de",
     version: "Versión {version}",
     updateUpToDate: "Al día",

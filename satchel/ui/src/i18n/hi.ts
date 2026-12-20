@@ -359,6 +359,10 @@ export const hi: Bundle = {
     feeReset: "डिफ़ॉल्ट पर रीसेट करें",
     coins: "Coins और nodes",
     coinsHint: "हर coin को Electrum सर्वरों या अपने node के ज़रिए कनेक्ट करें। कुछ भी सहेजने से पहले Genesis जाँचा जाता है।",
+    expert: "विशेषज्ञ विकल्प",
+    allCoins: "सभी coins दिखाएँ",
+    allCoinsHint:
+      "{app} कुछ ऐसे coins छिपाता है जिन्हें स्वैप engine सपोर्ट करता है। उन्हें भी सेट अप और ट्रेड करने के लिए इसे चालू करें। यहाँ उनका परीक्षण कम हुआ है: छोटी राशियों से शुरू करें।",
     about: "बारे में",
     version: "संस्करण {version}",
     updateUpToDate: "अप-टू-डेट",

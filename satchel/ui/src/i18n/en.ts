@@ -377,6 +377,11 @@ export const en = {
     feeReset: "Reset to defaults",
     coins: "Coins & nodes",
     coinsHint: "Connect each coin through Electrum servers or your own node. Genesis is checked before anything is saved.",
+    // Expert options (shown only when the brand hides shipped coins).
+    expert: "Expert options",
+    allCoins: "Show all coins",
+    allCoinsHint:
+      "{app} hides some coins the swap engine supports. Switch this on to set up and trade them too. They are less tested here: start with small amounts.",
     about: "About",
     version: "Version {version}",
     updateUpToDate: "Up to date",

@@ -359,6 +359,10 @@ export const fi: Bundle = {
     feeReset: "Palauta oletukset",
     coins: "Kolikot ja solmut",
     coinsHint: "Yhdistä jokainen kolikko Electrum-palvelimien tai oman solmusi kautta. Genesis tarkistetaan ennen kuin mitään tallennetaan.",
+    expert: "Asiantuntija-asetukset",
+    allCoins: "Näytä kaikki kolikot",
+    allCoinsHint:
+      "{app} piilottaa joitakin kolikoita, joita swap-moottori tukee. Ota tämä käyttöön, niin voit määrittää ne ja käydä niillä kauppaa. Niitä on testattu täällä vähemmän: aloita pienillä summilla.",
     about: "Tietoja",
     version: "Versio {version}",
     updateUpToDate: "Ajan tasalla",

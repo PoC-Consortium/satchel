@@ -359,6 +359,10 @@ export const ptBR: Bundle = {
     feeReset: "Restaurar padrões",
     coins: "Moedas e nodes",
     coinsHint: "Conecte cada moeda por servidores Electrum ou pelo seu próprio node. O bloco gênese é verificado antes de qualquer coisa ser salva.",
+    expert: "Opções avançadas",
+    allCoins: "Mostrar todas as moedas",
+    allCoinsHint:
+      "O {app} oculta algumas moedas que a engine de swap suporta. Ative para configurá-las e negociá-las também. Elas são menos testadas aqui: comece com valores pequenos.",
     about: "Sobre",
     version: "Versão {version}",
     updateUpToDate: "Atualizado",

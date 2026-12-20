@@ -359,6 +359,10 @@ export const cs: Bundle = {
     feeReset: "Obnovit na výchozí",
     coins: "Mince a uzly",
     coinsHint: "Připojte každou minci přes Electrum servery nebo svůj vlastní uzel. Před uložením čehokoli se kontroluje genesis.",
+    expert: "Možnosti pro pokročilé",
+    allCoins: "Zobrazit všechny mince",
+    allCoinsHint:
+      "{app} skrývá některé mince, které swapový engine podporuje. Zapněte tuto volbu, abyste mohli nastavit a obchodovat i je. Jsou zde méně otestované: začněte s malými částkami.",
     about: "O aplikaci",
     version: "Verze {version}",
     updateUpToDate: "Aktuální",
