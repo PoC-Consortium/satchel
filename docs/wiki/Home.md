@@ -19,7 +19,7 @@
 
 > **Status** — live. v1 (hash-locked HTLC) and v2 (Taproot/MuSig2 adaptor) are **reviewed and running on mainnet**. As with any self-custody software, you alone hold your keys — keep your recovery phrase safe.
 >
-> *These docs were verified against commit `ffe1b0a`.*
+> *These docs were verified against commit `af71b62`.*
 
 > **Upgrading** — from v1.0.x to v1.1.0 there is no flag day: the wire epochs are unchanged (v1 = 2, v2 = 3), swaps in flight carry on, and both versions trade BTCX, BTC and LTC with each other. Every offer and handshake message carries its protocol's **wire epoch**, and incompatible peers are refused up-front — an offer from a release with a different epoch is not shown on the board at all, and a mixed-version take or handshake is rejected with a clear reason — so nothing fails mid-swap. The single `coins.toml` of earlier releases is gone: a coin you had added there (or through `pactd --coins-file`) has to be added again as a coin pack (see [Adding Coins and Brands](Adding-Coins-and-Brands)).
 
