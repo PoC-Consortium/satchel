@@ -466,7 +466,18 @@ export const sk: Bundle = {
     unofficialTip:
       "Táto minca pochádza z balíka mince pridaného na tomto počítači, nie z balíka dodaného s {app}. Obchodujte s ňou len vtedy, ak dôverujete pôvodu balíka.",
   },
+  errors: {
+    funds: "Na to nemáš dosť mincí (vrátane poplatkov).",
+    network: "Žiadne spojenie so serverom. Skontroluj internet a o chvíľu to skús znova.",
+    engine: "{app} sa ešte spúšťa. Chvíľu počkaj a skús to znova.",
+    passphrase: "Heslo nie je správne.",
+    address: "Táto adresa nie je pre túto mincu platná.",
+    tooSmall: "Suma je príliš malá.",
+  },
   coinWizard: {
+    connectAll: "Pripojiť všetko cez Electrum",
+    connectAllHint: "Bez uzla: pripojí každú mincu, ktorá má verejné servery.",
+    connectAllFailed: "Nepodarilo sa pripojiť: {coins}",
     title: "Pripojte svoje mince",
     intro:
       "Vyberte aspoň dve mince a každú nasmerujte na svoj vlastný uzol. Swap potrebuje dva reťazce, takže obchodovanie sa odomkne, keď sú pripojené a aktívne dva uzly. Mince môžete pridať alebo zmeniť neskôr v Nastaveniach.",
@@ -510,6 +521,8 @@ export const sk: Bundle = {
       "Čerstvá adresa z vašej peňaženky pact seedu. Mince sem poslané sa po potvrdení objavia v zostatku.",
     receiveIntroRpc:
       "Čerstvá adresa z peňaženky vášho uzla. Mince sem poslané sa po potvrdení objavia v zostatku.",
+    qrAlt: "QR kód adresy",
+    copyAddress: "Kopírovať adresu",
     receiveFreshNote:
       "Pri každom otvorení tohto dialógu dostanete čerstvú adresu. Staré adresy fungujú ďalej — čerstvé sú len lepšie pre súkromie.",
     sendTitle: "Odoslať {sym}",
@@ -716,6 +729,9 @@ export const sk: Bundle = {
     summary: "Swap sú 2 on-chain transakcie, za ktoré platíte: financovanie na dávajúcom reťazci, redeem na prijímajúcom reťazci.",
     fallbackTip: "Uzol bol nedostupný, takže sa použila konzervatívna predvolená sadzba poplatku — berte to ako odhad.",
     ifItStalls: "(ak sa zasekne)",
+    total: "Poplatky spolu: asi {give} + {get}",
+    details: "Zobraziť podrobnosti",
+    hideDetails: "Skryť podrobnosti",
   },
   funds: {
     checking: "Kontrola prostriedkov…",

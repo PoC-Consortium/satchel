@@ -466,7 +466,18 @@ export const hr: Bundle = {
     unofficialTip:
       "Ova kovanica dolazi iz paketa kovanice dodanog na ovom računalu, a ne iz paketa isporučenog uz {app}. Trgujte njome samo ako vjerujete izvoru paketa.",
   },
+  errors: {
+    funds: "Nemaš dovoljno kovanica (uključujući naknade).",
+    network: "Nema veze s poslužiteljem. Provjeri internet i pokušaj ponovno za trenutak.",
+    engine: "{app} se još pokreće. Pričekaj trenutak i pokušaj ponovno.",
+    passphrase: "Lozinka nije točna.",
+    address: "Ova adresa nije valjana za ovu kovanicu.",
+    tooSmall: "Iznos je premalen.",
+  },
   coinWizard: {
+    connectAll: "Poveži sve putem Electruma",
+    connectAllHint: "Bez čvora: povezuje svaku kovanicu koja ima javne poslužitelje.",
+    connectAllFailed: "Povezivanje nije uspjelo: {coins}",
     title: "Povežite svoje kovanice",
     intro:
       "Odaberite barem dvije kovanice i usmjerite svaku na vlastiti čvor. Swap treba dva lanca, pa se trgovanje otključava kad su dva čvora povezana i aktivna. Kovanice možete dodati ili promijeniti kasnije u Postavkama.",
@@ -510,6 +521,8 @@ export const hr: Bundle = {
       "Svježa adresa iz vašeg novčanika na Pact seedu. Kovanice poslane ovamo pojavljuju se u stanju nakon potvrde.",
     receiveIntroRpc:
       "Svježa adresa iz novčanika vašeg čvora. Kovanice poslane ovamo pojavljuju se u stanju nakon potvrde.",
+    qrAlt: "QR kod adrese",
+    copyAddress: "Kopiraj adresu",
     receiveFreshNote:
       "Svaki put kad otvorite ovaj dijalog dobivate svježu adresu. Stare adrese i dalje rade — svježe su jednostavno bolje za privatnost.",
     sendTitle: "Pošalji {sym}",
@@ -716,6 +729,9 @@ export const hr: Bundle = {
     summary: "Swap su 2 on-chain transakcije koje plaćate: financiranje na lancu koji dajete, otkup na lancu koji primate.",
     fallbackTip: "Čvor je bio nedostupan, pa je korišten konzervativan zadani feerate — shvatite ovo kao procjenu.",
     ifItStalls: "(ako zapne)",
+    total: "Ukupne naknade: oko {give} + {get}",
+    details: "Prikaži detalje",
+    hideDetails: "Sakrij detalje",
   },
   funds: {
     checking: "Provjera sredstava…",

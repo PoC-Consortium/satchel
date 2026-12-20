@@ -465,7 +465,18 @@ export const gl: Bundle = {
     unofficialTip:
       "Esta moeda provén dun paquete de moeda engadido neste ordenador, non dun incluído con {app}. Opera con ela só se confías na orixe do paquete.",
   },
+  errors: {
+    funds: "Non hai moedas abondo (comisións incluídas).",
+    network: "Non hai conexión co servidor. Revisa a internet e téntao de novo nun momento.",
+    engine: "{app} aínda se está iniciando. Agarda un momento e téntao de novo.",
+    passphrase: "O contrasinal non é correcto.",
+    address: "Este enderezo non é válido para esta moeda.",
+    tooSmall: "A cantidade é demasiado pequena.",
+  },
   coinWizard: {
+    connectAll: "Conectar todo vía Electrum",
+    connectAllHint: "Sen nodo: conecta todas as moedas que teñen servidores públicos.",
+    connectAllFailed: "Non se puido conectar: {coins}",
     title: "Conecta as túas moedas",
     intro:
       "Escolle polo menos dúas moedas e apunta cada unha ao teu propio nodo. Un intercambio precisa dúas cadeas, así que a negociación desbloquéase unha vez que dous nodos estean conectados e activos. Podes engadir ou cambiar moedas máis tarde en Axustes.",
@@ -508,6 +519,8 @@ export const gl: Bundle = {
       "Un enderezo novo da túa carteira de semente Pact. As moedas enviadas aquí aparecen no saldo unha vez confirmadas.",
     receiveIntroRpc:
       "Un enderezo novo da carteira do teu nodo. As moedas enviadas aquí aparecen no saldo unha vez confirmadas.",
+    qrAlt: "Código QR do enderezo",
+    copyAddress: "Copiar enderezo",
     receiveFreshNote:
       "Cada vez que abres este diálogo obtés un enderezo novo. Os enderezos antigos seguen funcionando — os novos simplemente son mellores para a privacidade.",
     sendTitle: "Enviar {sym}",
@@ -714,6 +727,9 @@ export const gl: Bundle = {
     summary: "Un intercambio son 2 transaccións en cadea que ti pagas: financiamento na cadea de orixe, redención na cadea de destino.",
     fallbackTip: "Un nodo estaba inalcanzable, así que se usou unha taxa de comisión predeterminada conservadora — trátaas como unha estimación.",
     ifItStalls: "(se se atasca)",
+    total: "Comisións en total: uns {give} + {get}",
+    details: "Amosar detalles",
+    hideDetails: "Ocultar detalles",
   },
   funds: {
     checking: "Comprobando os fondos…",

@@ -465,7 +465,18 @@ export const it: Bundle = {
     unofficialTip:
       "Questa coin proviene da un pacchetto coin aggiunto su questo computer, non da uno fornito con {app}. Scambiala solo se ti fidi dell'origine del pacchetto.",
   },
+  errors: {
+    funds: "Monete insufficienti (commissioni incluse).",
+    network: "Nessuna connessione al server. Controlla internet e riprova tra poco.",
+    engine: "{app} si sta ancora avviando. Attendi un momento e riprova.",
+    passphrase: "La password non è corretta.",
+    address: "Questo indirizzo non è valido per questa moneta.",
+    tooSmall: "L'importo è troppo piccolo.",
+  },
   coinWizard: {
+    connectAll: "Collega tutto via Electrum",
+    connectAllHint: "Senza nodo: collega ogni moneta che ha server pubblici.",
+    connectAllFailed: "Connessione non riuscita: {coins}",
     title: "Collega le tue coin",
     intro:
       "Scegli almeno due coin e punta ognuna al tuo nodo. Uno swap richiede due chain, quindi il trading si sblocca quando due nodi sono connessi e attivi. Puoi aggiungere o cambiare coin in seguito nelle Impostazioni.",
@@ -508,6 +519,8 @@ export const it: Bundle = {
       "Un indirizzo nuovo dal tuo wallet del seed Pact. Le coin inviate qui compaiono nel saldo una volta confermate.",
     receiveIntroRpc:
       "Un indirizzo nuovo dal wallet del tuo nodo. Le coin inviate qui compaiono nel saldo una volta confermate.",
+    qrAlt: "Codice QR dell'indirizzo",
+    copyAddress: "Copia indirizzo",
     receiveFreshNote:
       "Ogni volta che apri questa finestra ottieni un indirizzo nuovo. Gli indirizzi vecchi continuano a funzionare — quelli nuovi sono semplicemente migliori per la privacy.",
     sendTitle: "Invia {sym}",
@@ -714,6 +727,9 @@ export const it: Bundle = {
     summary: "Uno swap è composto da 2 transazioni on-chain che paghi: funding sulla chain che dai, redeem sulla chain che ricevi.",
     fallbackTip: "Un nodo era irraggiungibile, quindi è stato usato un feerate predefinito conservativo — consideralo una stima.",
     ifItStalls: "(se si blocca)",
+    total: "Commissioni totali: circa {give} + {get}",
+    details: "Mostra dettagli",
+    hideDetails: "Nascondi dettagli",
   },
   funds: {
     checking: "Verifica dei fondi…",

@@ -466,7 +466,18 @@ export const tr: Bundle = {
     unofficialTip:
       "Bu coin, {app} ile birlikte gelen bir paketten değil, bu bilgisayara eklenen bir coin paketinden geliyor. Yalnızca paketin kaynağına güveniyorsanız işlem yapın.",
   },
+  errors: {
+    funds: "Bunun için yeterli coin yok (ücretler dahil).",
+    network: "Sunucuya bağlantı yok. İnternetini kontrol et ve birazdan tekrar dene.",
+    engine: "{app} hâlâ başlıyor. Lütfen biraz bekle ve tekrar dene.",
+    passphrase: "Parola yanlış.",
+    address: "Bu adres bu coin için geçerli değil.",
+    tooSmall: "Tutar çok küçük.",
+  },
   coinWizard: {
+    connectAll: "Tümünü Electrum ile bağla",
+    connectAllHint: "Düğüm gerekmez: herkese açık sunucusu olan her coini bağlar.",
+    connectAllFailed: "Bağlanılamadı: {coins}",
     title: "Coin'lerinizi bağlayın",
     intro:
       "En az iki coin seçin ve her birini kendi düğümünüze yönlendirin. Bir takas iki zincire ihtiyaç duyar, bu yüzden iki düğüm bağlanıp canlı olduğunda işlem yapma açılır. Daha sonra Ayarlar'dan coin ekleyebilir veya değiştirebilirsiniz.",
@@ -510,6 +521,8 @@ export const tr: Bundle = {
       "Pact seed cüzdanınızdan taze bir adres. Buraya gönderilen coin'ler onaylandığında bakiyede görünür.",
     receiveIntroRpc:
       "Düğümünüzün cüzdanından taze bir adres. Buraya gönderilen coin'ler onaylandığında bakiyede görünür.",
+    qrAlt: "Adresin QR kodu",
+    copyAddress: "Adresi kopyala",
     receiveFreshNote:
       "Bu pencereyi her açtığınızda taze bir adres alırsınız. Eski adresler çalışmaya devam eder — taze olanlar yalnızca gizlilik için daha iyidir.",
     sendTitle: "{sym} gönder",
@@ -716,6 +729,9 @@ export const tr: Bundle = {
     summary: "Bir takas, ödediğiniz 2 zincir üzeri işlemdir: verme zincirinde fonlama, alma zincirinde geri alma.",
     fallbackTip: "Bir düğüme ulaşılamadı, bu yüzden tutucu bir varsayılan ücret oranı kullanıldı — bunları bir tahmin olarak değerlendirin.",
     ifItStalls: "(takılırsa)",
+    total: "Toplam ücret: yaklaşık {give} + {get}",
+    details: "Ayrıntıları göster",
+    hideDetails: "Ayrıntıları gizle",
   },
   funds: {
     checking: "Fonlar kontrol ediliyor…",
