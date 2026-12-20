@@ -24,6 +24,9 @@ pub struct Brand {
     pub port_regtest: u16,
     pub update_repo: String,
     pub user_agent: String,
+    /// The shipped coins this face shows, by coin id. Empty = all of them.
+    /// A face chooses which coins it shows, never how a coin is defined.
+    pub coins: Vec<String>,
 }
 
 /// `<repo>/brands`.
@@ -48,6 +51,32 @@ pub fn parse(json: &str) -> Result<Brand, String> {
             .filter(|n| *n != 0)
             .ok_or_else(|| format!("ports.{net} must be a port number"))
     };
+    let coins = match v.get("coins") {
+        None => Vec::new(),
+        Some(list) => {
+            let ids: Option<Vec<String>> = list.as_array().map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            });
+            let ids = ids
+                .filter(|ids| Some(ids.len()) == list.as_array().map(Vec::len))
+                .ok_or("coins must be a list of coin ids")?;
+            for id in &ids {
+                let ok = !id.is_empty()
+                    && id
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+                if !ok {
+                    return Err(format!("coins: {id:?} is not a coin id"));
+                }
+            }
+            if ids.is_empty() {
+                return Err("coins must name at least one coin (omit it to show all)".into());
+            }
+            ids
+        }
+    };
     let brand = Brand {
         name: text("name")?,
         identifier: text("identifier")?,
@@ -56,6 +85,7 @@ pub fn parse(json: &str) -> Result<Brand, String> {
         port_regtest: port("regtest")?,
         update_repo: text("update_repo")?,
         user_agent: text("user_agent")?,
+        coins,
     };
     // The identifier becomes a directory name and a bundle id.
     if !brand
@@ -119,6 +149,8 @@ pub fn emit_build_env() {
     set("BRAND_PORT_REGTEST", &brand.port_regtest);
     set("BRAND_UPDATE_REPO", &brand.update_repo);
     set("BRAND_USER_AGENT", &brand.user_agent);
+    // Comma-separated; empty = every shipped coin.
+    set("BRAND_COINS", &brand.coins.join(","));
 }
 
 #[cfg(test)]
@@ -175,5 +207,71 @@ mod tests {
         assert!(parse(&ok.replace("\"a/b\"", "\"nope\"")).is_err());
         assert!(parse(&ok.replace("\"testnet\":2", "\"testnet\":1")).is_err());
         assert!(parse(&ok.replace("\"name\":\"X\"", "\"name\":\"\"")).is_err());
+    }
+
+    #[test]
+    fn coin_selection_is_optional_and_validated() {
+        let base = r#"{"name":"X","identifier":"org.x.y","ports":{"mainnet":1,"testnet":2,"regtest":3},
+                       "update_repo":"a/b","user_agent":"x"}"#;
+        assert!(parse(base).unwrap().coins.is_empty());
+        let with = |coins: &str| base.replacen('{', &format!("{{\"coins\":{coins},"), 1);
+        assert_eq!(
+            parse(&with(r#"["btc","ltc"]"#)).unwrap().coins,
+            ["btc", "ltc"]
+        );
+        for bad in [
+            r#"[]"#,
+            r#""btc""#,
+            r#"["BTC"]"#,
+            r#"["btc", 1]"#,
+            r#"["b,c"]"#,
+        ] {
+            assert!(parse(&with(bad)).is_err(), "{bad}");
+        }
+    }
+
+    /// Every face trades on the same network because the swap engine carries
+    /// no brand: pactd and the crates under it must not depend on this crate.
+    /// (pact-cli does, for its default port and data folder only.)
+    #[test]
+    fn the_swap_engine_carries_no_brand() {
+        let pact = brands_dir().join("../pact");
+        for krate in ["pactd", "libswap", "coins"] {
+            let manifest = std::fs::read_to_string(pact.join(krate).join("Cargo.toml")).unwrap();
+            assert!(
+                !manifest
+                    .lines()
+                    .any(|l| l.trim_start().starts_with("brand")),
+                "pact/{krate} depends on the brand crate"
+            );
+            let build = pact.join(krate).join("build.rs");
+            if let Ok(src) = std::fs::read_to_string(build) {
+                assert!(
+                    !src.contains("brand"),
+                    "pact/{krate}/build.rs reads the brand"
+                );
+            }
+        }
+    }
+
+    /// A brand can only show coins that exist: every id it names is a
+    /// shipped coin pack.
+    #[test]
+    fn brands_only_name_shipped_coins() {
+        let index = std::fs::read_to_string(brands_dir().join("../coins/index.toml")).unwrap();
+        for entry in std::fs::read_dir(brands_dir()).unwrap() {
+            let file = entry.unwrap().path().join("brand.json");
+            if !file.is_file() {
+                continue;
+            }
+            let b = parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            for coin in &b.coins {
+                assert!(
+                    index.contains(&format!("\"{coin}\"")),
+                    "{}: coin {coin:?} is not shipped",
+                    b.name
+                );
+            }
+        }
     }
 }

@@ -45,6 +45,7 @@ import {
 } from "../format";
 import { C } from "../theme";
 import type { BookSide, Denom, OfferState } from "../format";
+import { showsCoin } from "../brand";
 import type { Offer, Pair } from "../api/types";
 
 type Leg = (sats: number, coin: string) => string;
@@ -212,6 +213,8 @@ export default function CorkboardScreen() {
       /* listmyoffers is optional (older pactd / no offers) */
     }
     setStagedIds(staged);
+    // Offers in a coin this face leaves out are not shown.
+    list = list.filter((o) => showsCoin(o.body.give_asset) && showsCoin(o.body.get_asset));
     setOffers(list);
     setLoaded(true);
     // Refresh the navigation snapshot so the next return paints instantly. Written

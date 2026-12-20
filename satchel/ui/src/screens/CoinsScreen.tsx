@@ -10,6 +10,7 @@ import NetworkStamp from "../components/NetworkStamp";
 import CoinSetup from "../dialogs/CoinSetup";
 import { commas, isMainnet } from "../format";
 import { C } from "../theme";
+import { showsCoin } from "../brand";
 import type { CoinConn, CoinInfo, NetConnDefaults, Pair } from "../api/types";
 
 export default function CoinsScreen() {
@@ -51,7 +52,8 @@ export default function CoinsScreen() {
     setCoins(info.coins);
 
     try {
-      setPairs((await rpc<{ pairs: Pair[] }>("listpairs")).pairs);
+      const all = (await rpc<{ pairs: Pair[] }>("listpairs")).pairs;
+      setPairs(all.filter((p) => showsCoin(p.coin_a) && showsCoin(p.coin_b)));
     } catch {
       /* keep prior */
     }

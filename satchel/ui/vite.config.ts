@@ -14,6 +14,17 @@ const brandDir = resolve(
   process.env.SATCHEL_BRAND || "satchel",
 );
 const brand = JSON.parse(readFileSync(resolve(brandDir, "brand.json"), "utf8"));
+// A brand may show only some of the shipped coins (`coins` in brand.json).
+// The engine still knows every coin, so the UI is told which shipped ones to
+// leave out; coins the user adds as packs are never hidden.
+const shippedCoins = [
+  ...readFileSync(resolve(brandDir, "../../coins/index.toml"), "utf8")
+    .replace(/#.*$/gm, "")
+    .matchAll(/"([a-z0-9]+)"/g),
+].map((m) => m[1]);
+brand.hidden_coins = Array.isArray(brand.coins)
+  ? shippedCoins.filter((id) => !brand.coins.includes(id))
+  : [];
 
 // Satchel's frontend build. Output goes to `ui/dist`, which tauri.conf.json
 // points `frontendDist` at (and which `tauri::generate_context!()` embeds at

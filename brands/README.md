@@ -22,6 +22,7 @@ brands/<name>/
 | `update_repo` | `owner/repo` on GitHub whose releases the update check reads |
 | `user_agent` | HTTP user agent of the update check |
 | `theme.dark` / `theme.light` | `primary` and `primary_contrast` colours |
+| `coins` | optional: the shipped coins this face shows, by coin id (see [`coins/`](../coins/README.md)); omitted = all of them |
 
 ## What a brand may NOT change
 
@@ -39,3 +40,41 @@ cd satchel && cargo tauri build --config tauri.brand.conf.json
 ```
 
 Without `SATCHEL_BRAND` everything builds as Satchel and no overlay is needed.
+
+## Choosing coins
+
+`"coins": ["btc", "ltc"]` makes a face show only those shipped coins: the
+others disappear from coin setup, the wallet cards, the pair list and the
+noticeboard (offers in a hidden coin are not listed). It is a display choice.
+The engine inside every face is the same and knows every shipped coin, and a
+coin's definition cannot be changed by a brand. Coins a user adds as their own
+packs are always shown.
+
+## Two faces on one machine
+
+Two brands install and run side by side as long as their `identifier` and
+their three `ports` differ; the brand tests refuse a brand that collides with
+another one in this folder. Each face then has its own data folder, its own
+seed and wallets, and its own engine process. On Windows each installer adds
+its folder to `PATH`, so a bare `pact-cli` in a terminal is whichever face was
+installed first; call the other by its full path.
+
+Two faces swap with each other like two copies of the same face: the swap
+engine (`pactd`) is built without any brand, and a test keeps it that way.
+
+## Releasing a brand
+
+`.github/workflows/release.yml` builds one brand per run.
+
+- A face that publishes releases does so from its own repository, the one its
+  `update_repo` names: set the repository variable `SATCHEL_BRAND` to the
+  brand's folder name and push version tags as usual. The draft release and
+  the installer file names carry the brand's name.
+- To try a brand's installers without publishing, run the workflow by hand on
+  a branch and give it the brand; the installers are attached to the run.
+
+## The sample brand
+
+`brands/demo` ("Demo Swap") is not a product. It exists so the brand switch
+is built and tested on every change: CI builds the UI and the app's tests with
+it, and it exercises the coin selection (it leaves out `btcx`).

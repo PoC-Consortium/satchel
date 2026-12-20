@@ -6,6 +6,8 @@ declare const __BRAND__: {
   window_title: string;
   identifier: string;
   update_repo: string;
+  /** Shipped coins this brand leaves out (derived in vite.config.ts). */
+  hidden_coins: string[];
   theme: {
     dark: { primary: string; primary_contrast: string };
     light: { primary: string; primary_contrast: string };

@@ -104,6 +104,7 @@ pub fn user_packs_dir(config_dir: &Path) -> PathBuf {
 fn load(config_dir: &Path) -> Vec<LoadedPack> {
     let mut packs: Vec<LoadedPack> = coin_packs::SHIPPED
         .iter()
+        .filter(|pack| brand_shows(env!("BRAND_COINS"), pack.id))
         .map(|pack| LoadedPack {
             // Shipped packs are part of the build; `shipped_packs_parse`
             // below keeps them valid.
@@ -125,6 +126,14 @@ fn load(config_dir: &Path) -> Vec<LoadedPack> {
         }
     }
     packs
+}
+
+/// Whether this face shows the shipped coin `id`: `selection` is the brand's
+/// comma-separated coin list, empty meaning every shipped coin. The engine
+/// still knows all coins — a brand narrows what its client offers, not the
+/// network. Coins the user adds as packs are always shown.
+fn brand_shows(selection: &str, id: &str) -> bool {
+    selection.is_empty() || selection.split(',').any(|coin| coin == id)
 }
 
 /// Expand the OS tokens Satchel understands in a `datadir` value:
@@ -325,6 +334,23 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
             .find(|c| c["coin_id"] == id)
     }
 
+    /// The shipped coins the brand under test shows.
+    fn shown_shipped() -> Vec<&'static str> {
+        coin_packs::SHIPPED
+            .iter()
+            .map(|p| p.id)
+            .filter(|id| brand_shows(env!("BRAND_COINS"), id))
+            .collect()
+    }
+
+    #[test]
+    fn a_brand_narrows_the_shipped_coins() {
+        assert!(brand_shows("", "btc"));
+        assert!(brand_shows("btc,ltc", "ltc"));
+        assert!(!brand_shows("btc,ltc", "doge"));
+        assert!(!brand_shows("btcx", "btc"));
+    }
+
     /// With no user packs the templates are exactly the shipped coins, all
     /// official, with working Electrum fleets and icons.
     #[test]
@@ -337,9 +363,9 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
             .iter()
             .map(|c| c["coin_id"].as_str().unwrap())
             .collect();
-        let shipped: Vec<_> = coin_packs::SHIPPED.iter().map(|p| p.id).collect();
-        assert_eq!(ids, shipped);
-        assert!(ids.contains(&"btcx") && ids.contains(&"btc") && ids.contains(&"ltc"));
+        // Every shipped coin the brand being built shows, in shipped order.
+        assert_eq!(ids, shown_shipped());
+        assert!(!ids.is_empty());
         // Dogecoin-family packs carry no rpc_* defaults: Electrum only.
         for coin in list["coins"].as_array().unwrap() {
             let id = coin["coin_id"].as_str().unwrap();
@@ -356,10 +382,9 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
             .starts_with("data:image/svg+xml;base64,"));
         // Regtest connection defaults match the playground node ports.
         let rt = templates_json(cfg.path(), "regtest");
-        assert_eq!(
-            template(&rt, "btcx").unwrap()["defaults"]["rpc_port"],
-            19443
-        );
+        if let Some(btcx) = template(&rt, "btcx") {
+            assert_eq!(btcx["defaults"]["rpc_port"], 19443);
+        }
     }
 
     #[test]
@@ -392,7 +417,7 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
         let list = templates_json(cfg.path(), "regtest");
         assert_eq!(
             list["coins"].as_array().unwrap().len(),
-            coin_packs::SHIPPED.len()
+            shown_shipped().len()
         );
         let btc = template(&list, "btc").unwrap();
         assert_eq!(btc["official"], true);
