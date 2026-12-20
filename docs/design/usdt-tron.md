@@ -690,3 +690,93 @@ client — the project's standing bar for the wire protocol.
 > mechanism maps cleanly and safely; the question is purely whether the
 > architectural generalization and the new trusted-contract risk are worth USDT
 > settlement to the project.
+
+---
+
+## Strategic recommendation (2026-12-20)
+
+> This section is a recommendation with its reasoning and its honest costs, so
+> the branch carries the *why*, not only the *how*. The owner has indicated the
+> intent to pursue it; this records the case and the guard-rails.
+
+**Recommendation: go Route A — commit to the account-chain seam — but commit to
+the *seam*, staged and gated, not to TRON as a hardwire.**
+
+### Why UTXO-only has a ceiling
+
+Be honest about what UTXO-only Satchel is: a trustless DEX for a basket of
+Bitcoin-family coins. Almost no one urgently needs to swap LTC↔DOGE trustlessly.
+The real demand in cross-chain swapping is *"get me in and out of a dollar,
+without a custodian and without KYC."* UTXO-only cannot express a dollar — and
+that missing **unit of account** is the project's missing edge. UTXO-only
+survives as a niche; it does not become something.
+
+### Why this might *not* die — the demand thesis
+
+The structural tailwinds are real and getting stronger:
+
+- **The need for decentralised, non-KYC venues is growing, not shrinking.**
+  Opening a bank account is now easier than opening a crypto exchange account:
+  multi-page KYC dossiers, document uploads, address proofs, rejections. Each
+  added hurdle pushes users toward self-custodial, permissionless tools. A swap
+  that needs no account, no identity, and no deposit to a third party is on the
+  right side of that trend.
+- **New coins are tired of paying scammy third-tier exchanges.** A listing on a
+  low-trust CEX costs real money, carries wash-trading and exit-scam risk, and
+  still leaves the project dependent on a custodian. A trustless, bridge-less
+  path to BTC (and to a dollar) that a project can *ship as its own branded
+  client* is a genuinely better deal — and it plays directly to Satchel's
+  "one swap network with many faces" (coin packs + brands) architecture.
+- **Stablecoin rails are where the volume and the on/off-ramp pain actually
+  are**, especially in remittance and emerging-market corridors where USDT-TRON
+  dominates. A no-KYC BTC↔USDT swap is differentiated in a way BTC↔LTC never
+  will be.
+
+### Why the *seam* is the prize (not TRON specifically)
+
+The account-chain seam is what lets whole new **chains** join the one network,
+not merely new coins — every chain that plugs in is more liquidity on the same
+book and one more project that can run a branded Satchel. That compounding is
+the thing that takes the project to another level, and the seam is a durable
+asset that later opens EVM / L2s / other stablecoins. TRON/USDT is the
+highest-volume **beachhead**, not the destination. Build the seam asset-agnostic
+so TRON is a plug-in; the strategic bet is "Satchel can speak account chains,"
+which survives even if TRON proves to be the wrong *first* dollar.
+
+### The costs we accept with eyes open
+
+This recommendation does not pretend the costs are only engineering:
+
+1. **It changes the trust story.** Satchel's pitch is "atomicity only, zero
+   trusted components." An on-chain contract that custodies funds is a new risk
+   class — a bug is direct, irreversible theft. The external audit (§6) is not a
+   checkbox; it is a deliberate, disclosed departure. Own it, don't bury it.
+2. **USDT carries issuer-freeze risk the UTXO legs never had.** Tether can freeze
+   addresses — in principle a receiver or the HTLC contract balance — a
+   censorship vector that does not exist for BTC/LTC. The "trustless" guarantee
+   is only as strong as the *asset*; this must be disclosed to users plainly, and
+   it is a standing reason to keep the seam asset-agnostic and eye more
+   decentralised dollars over time.
+3. **It does not fix the hard problem, which is liquidity and UX.** Both parties
+   online, hour-scale timelocks, now gas on top. Atomic-swap projects have died
+   of thin order books, not missing assets. Account chains add *reach*, not
+   *traction*; traction is a separate fight (makers, always-on liquidity, the
+   free-option cost on a volatile USDT↔BTC pair) and should not be assumed away.
+
+### Staging (the guard-rail on the spend)
+
+Do not greenlight the full 2.0 spend on day one. Gate it:
+
+- **Fund P0 (the throwaway spike) now** — cheap (~1–2 wk), and it de-risks the one
+  thing that must hold: SHA-256 preimage equivalence Bitcoin↔TVM and a real
+  claim/refund on Nile. If the mechanism fails, the loss is two weeks.
+- **Make the spike result + a credible demand signal the real go/no-go for
+  P1–P2.** The contract audit (P1) and the engine-seam refactor (P2) are the
+  expensive, serial commitments; start them only once the spike is green and the
+  dollar-ramp demand is believed.
+- **Design the seam asset-agnostic from the start**, so the commitment is to the
+  capability, not to one token on one chain.
+
+Net: this is the move that can make Satchel matter beyond its home ecosystem.
+Take it — say the quiet parts (trusted contract, issuer freeze, liquidity) out
+loud, and keep the big money behind the spike.
