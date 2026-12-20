@@ -59,7 +59,7 @@ export const es: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "No hay monedas configuradas",
-    legDown: "El nodo de una de estas monedas está caído — inícialo (o revisa Ajustes → Monedas) antes de publicar.",
+    legDown: "Una de estas monedas no está conectada — revísala en Ajustes → Monedas antes de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Tipo de swap",
@@ -358,7 +358,7 @@ export const es: Bundle = {
     feeSaved: "Guardado",
     feeReset: "Restablecer valores por defecto",
     coins: "Monedas y nodos",
-    coinsHint: "Conecta cada moneda a tu propio nodo. Se comprueba el génesis antes de guardar nada.",
+    coinsHint: "Conecta cada moneda mediante servidores Electrum o tu propio nodo. Se comprueba el génesis antes de guardar nada.",
     about: "Acerca de",
     version: "Versión {version}",
     updateUpToDate: "Al día",
@@ -375,7 +375,7 @@ export const es: Bundle = {
   },
   coins: {
     intro:
-      "Conecta cada moneda a tu propio nodo. La primera URL es la cartera de tu propio nodo — financia las patas de tus swaps y recibe los ingresos. Antes de guardar nada, {app} comprueba el bloque génesis del nodo para que los fondos nunca puedan enviarse a la cadena equivocada. Las conexiones se comparten entre todos tus merchants.",
+      "Conecta cada moneda mediante servidores Electrum públicos (no hace falta nodo; la cartera vive en tu semilla Pact) o, si la moneda lo admite, mediante tu propio nodo y su cartera. Esa cartera financia las patas de tus swaps y recibe los ingresos. Antes de guardar nada, {app} comprueba el bloque génesis para que los fondos nunca puedan enviarse a la cadena equivocada. Las conexiones se comparten entre todos tus merchants.",
     networkBadge: "Configurando para la red {network}",
     needMerchant:
       "Conecta primero un merchant — la configuración de monedas necesita que el motor esté en marcha. Usa el selector de merchants de arriba a la derecha.",
@@ -403,7 +403,7 @@ export const es: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Conectar {coin}",
     setupIntro:
-      "Apunta {app} a tu propio nodo de {sym}. No se guarda nada hasta que el nodo supera una comprobación del bloque génesis — tus fondos solo tocan la cadena real de {sym}.",
+      "Elige cómo se conecta {app} a {sym}. No se guarda nada hasta que la conexión supera una comprobación del bloque génesis — tus fondos solo tocan la cadena real de {sym}.",
     confirmationsLabel: "Confirmaciones antes de definitivo",
     confirmationsHint:
       "Cuán profunda debe ser una financiación o redención en esta cadena antes de que un swap actúe sobre ella — el margen de seguridad ante reorgs. Rango permitido {min}–{max}; déjalo en blanco para el valor por defecto recomendado ({default}), que también es el máximo.",
@@ -479,18 +479,18 @@ export const es: Bundle = {
     connectAllFailed: "No se pudo conectar: {coins}",
     title: "Conecta tus monedas",
     intro:
-      "Elige al menos dos monedas y apunta cada una a tu propio nodo. Un swap necesita dos cadenas, así que el trading se desbloquea una vez que dos nodos están conectados y activos. Puedes añadir o cambiar monedas más adelante en Ajustes.",
+      "Elige al menos dos monedas y conecta cada una mediante servidores Electrum (no hace falta nodo) o tu propio nodo. Un swap necesita dos cadenas, así que el trading se desbloquea una vez que dos monedas están conectadas y activas. Puedes añadir o cambiar monedas más adelante en Ajustes.",
     progress: "{count} de {min} monedas conectadas",
     continue: "Continuar",
     live: "Activo",
-    nodeDown: "Nodo caído",
+    nodeDown: "Sin conexión",
   },
   wallets: {
     degraded: "degradado",
     degradedWalletTip: "El servidor de la cartera no responde — el saldo puede estar desactualizado y los envíos usan los servidores de respaldo.",
     degradedViewsTip: "{down} de {total} servidores Electrum caídos — los servidores de respaldo cubren.",
     intro:
-      "Estas son las carteras de tus propios nodos (las que el motor usa para financiar swaps y recibir ingresos) — tus claves, tu máquina. {app} nunca guarda tus monedas.",
+      "Estas son tus propias carteras, en tu semilla Pact o en tu propio nodo (las que el motor usa para financiar swaps y recibir ingresos) — tus claves, tu máquina. {app} nunca guarda tus monedas.",
     hotSeedNudge:
       "Esta es una cartera de gasto sobre una semilla en caliente, no una bóveda — barre los saldos cuantiosos a tu propia cartera fría/core.",
     notConnected: "Sin conexión",
@@ -600,7 +600,7 @@ export const es: Bundle = {
     offerStagedTip:
       "Publicada desde este dispositivo y esperando confirmación de vuelta de un relay. Se está anunciando; pasa a estar activa una vez que un relay la repita.",
     take: "Tomar oferta",
-    legDown: "Uno de los nodos de este par está caído — inícialo (o revisa Ajustes → Monedas) antes de tomar.",
+    legDown: "Una moneda de este par no está conectada — revísala en Ajustes → Monedas antes de tomar.",
     withdraw: "Retirar",
     withdrawTip: "Retira al instante — una oferta nunca bloquea fondos",
     safetyRefund: "reembolso de seguridad",

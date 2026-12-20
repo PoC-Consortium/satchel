@@ -59,7 +59,7 @@ export const hr: Bundle = {
     balance: "Stanje: {amt} {sym}",
     balanceLoading: "Stanje: …",
     noCoins: "Nema konfiguriranih kovanica",
-    legDown: "Čvor jedne od ovih kovanica je nedostupan — pokrenite ga (ili provjerite Postavke → Kovanice) prije objave.",
+    legDown: "Jedna od ovih kovanica nije povezana — provjerite je u Postavke → Kovanice prije objave.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Vrsta swapa",
@@ -358,7 +358,7 @@ export const hr: Bundle = {
     feeSaved: "Spremljeno",
     feeReset: "Vrati na zadano",
     coins: "Kovanice i čvorovi",
-    coinsHint: "Povežite svaku kovanicu s vlastitim čvorom. Genesis se provjerava prije nego što se išta spremi.",
+    coinsHint: "Povežite svaku kovanicu putem Electrum poslužitelja ili vlastitog čvora. Genesis se provjerava prije nego što se išta spremi.",
     about: "O aplikaciji",
     version: "Verzija {version}",
     updateUpToDate: "Ažurirano",
@@ -375,7 +375,7 @@ export const hr: Bundle = {
   },
   coins: {
     intro:
-      "Povežite svaku kovanicu s vlastitim čvorom. Prvi URL je vlastiti novčanik vašeg čvora — on financira vaše swap dijelove i prima dobit. Prije nego što se išta spremi, {app} provjerava genesis blok čvora kako sredstva nikad ne bi mogla biti poslana na pogrešan lanac. Veze se dijele među svim vašim trgovcima.",
+      "Povežite svaku kovanicu putem javnih Electrum poslužitelja (čvor nije potreban; novčanik živi na vašem Pact seedu) ili, ako kovanica to podržava, putem vlastitog čvora i njegova novčanika. Taj novčanik financira vaše swap dijelove i prima dobit. Prije nego što se išta spremi, {app} provjerava genesis blok kako sredstva nikad ne bi mogla biti poslana na pogrešan lanac. Veze se dijele među svim vašim trgovcima.",
     networkBadge: "Konfiguriranje za {network} mrežu",
     needMerchant:
       "Prvo povežite trgovca — postavljanje kovanica treba pokrenuti engine. Koristite birač trgovca u gornjem desnom kutu.",
@@ -403,7 +403,7 @@ export const hr: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Poveži {coin}",
     setupIntro:
-      "Usmjerite {app} na vlastiti {sym} čvor. Ništa se ne sprema dok čvor ne prođe provjeru genesis bloka — vaša sredstva ikad dodiruju samo stvarni {sym} lanac.",
+      "Odaberite kako se {app} povezuje s {sym}. Ništa se ne sprema dok veza ne prođe provjeru genesis bloka — vaša sredstva dodiruju samo stvarni {sym} lanac.",
     confirmationsLabel: "Potvrde prije konačnog",
     confirmationsHint:
       "Koliko duboko financiranje ili otkup na ovom lancu mora biti prije nego što swap reagira — margina sigurnosti od reorga. Dopušteni raspon {min}–{max}; ostavite prazno za preporučenu zadanu vrijednost ({default}), koja je ujedno i maksimum.",
@@ -480,18 +480,18 @@ export const hr: Bundle = {
     connectAllFailed: "Povezivanje nije uspjelo: {coins}",
     title: "Povežite svoje kovanice",
     intro:
-      "Odaberite barem dvije kovanice i usmjerite svaku na vlastiti čvor. Swap treba dva lanca, pa se trgovanje otključava kad su dva čvora povezana i aktivna. Kovanice možete dodati ili promijeniti kasnije u Postavkama.",
+      "Odaberite barem dvije kovanice i povežite svaku putem Electrum poslužitelja (čvor nije potreban) ili vlastitog čvora. Swap treba dva lanca, pa se trgovanje otključava kad su dvije kovanice povezane i aktivne. Kovanice možete dodati ili promijeniti kasnije u Postavkama.",
     progress: "{count} od {min} kovanica povezano",
     continue: "Nastavi",
     live: "Aktivno",
-    nodeDown: "Čvor nedostupan",
+    nodeDown: "Nije povezano",
   },
   wallets: {
     degraded: "degradirano",
     degradedWalletTip: "Poslužitelj novčanika je nedostupan — stanje može biti zastarjelo, a slanja prelaze na pričuvne poslužitelje.",
     degradedViewsTip: "{down} od {total} Electrum poslužitelja je nedostupno — pričuvni poslužitelji pokrivaju.",
     intro:
-      "Ovo su novčanici vaših vlastitih čvorova (oni koje engine koristi za financiranje swapova i primanje dobiti) — vaši ključevi, vaš stroj. {app} nikad ne drži vaše kovanice.",
+      "Ovo su vaši vlastiti novčanici, na vašem Pact seedu ili u vašem vlastitom čvoru (oni koje engine koristi za financiranje swapova i primanje dobiti) — vaši ključevi, vaš stroj. {app} nikad ne drži vaše kovanice.",
     hotSeedNudge:
       "Ovo je potrošni novčanik na vrućem seedu, ne trezor — prebacite veća stanja u vlastiti hladni/core novčanik.",
     notConnected: "Nije povezano",
@@ -598,7 +598,7 @@ export const hr: Bundle = {
     offerStagedTip:
       "Objavljeno s ovog uređaja i čeka potvrdu natrag s relaya. Oglašava se; postaje aktivno kad ga relay odjekne natrag.",
     take: "Preuzmi ponudu",
-    legDown: "Čvor jedne kovanice ovog para je nedostupan — pokrenite ga (ili provjerite Postavke → Kovanice) prije preuzimanja.",
+    legDown: "Jedna kovanica ovog para nije povezana — provjerite je u Postavke → Kovanice prije preuzimanja.",
     withdraw: "Povuci",
     withdrawTip: "Povucite trenutačno — ponuda nikad ne zaključava sredstva",
     safetyRefund: "sigurnosni povrat",

@@ -67,7 +67,7 @@ export const en = {
     balance: "Balance: {amt} {sym}",
     balanceLoading: "Balance: …",
     noCoins: "No coins configured",
-    legDown: "One of these coins' nodes is down — start it (or check Settings → Coins) before posting.",
+    legDown: "One of these coins is not connected — check it in Settings → Coins before posting.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Swap type",
@@ -376,7 +376,7 @@ export const en = {
     feeSaved: "Saved",
     feeReset: "Reset to defaults",
     coins: "Coins & nodes",
-    coinsHint: "Connect each coin to your own node. Genesis is checked before anything is saved.",
+    coinsHint: "Connect each coin through Electrum servers or your own node. Genesis is checked before anything is saved.",
     about: "About",
     version: "Version {version}",
     updateUpToDate: "Up to date",
@@ -393,7 +393,7 @@ export const en = {
   },
   coins: {
     intro:
-      "Connect each coin to your own node. The first URL is your node's own wallet — it funds your swap legs and receives the proceeds. Before anything is saved, {app} checks the node's genesis block so funds can never be sent to the wrong chain. Connections are shared across all your merchants.",
+      "Connect each coin through public Electrum servers (no node needed; the wallet lives on your Pact seed) or, where the coin supports it, through your own node and its wallet. That wallet funds your swap legs and receives the proceeds. Before anything is saved, {app} checks the genesis block so funds can never be sent to the wrong chain. Connections are shared across all your merchants.",
     networkBadge: "Configuring for the {network} network",
     needMerchant:
       "Connect a merchant first — coin setup needs the engine running. Use the merchant selector at the top right.",
@@ -420,7 +420,7 @@ export const en = {
     // CoinSetup dialog.
     setupTitle: "Connect {coin}",
     setupIntro:
-      "Point {app} at your own {sym} node. Nothing is saved until the node passes a genesis-block check — your funds only ever touch the real {sym} chain.",
+      "Choose how {app} connects to {sym}. Nothing is saved until the connection passes a genesis-block check — your funds only ever touch the real {sym} chain.",
     confirmationsLabel: "Confirmations before final",
     confirmationsHint:
       "How deep a funding or redeem on this chain must be before a swap acts on it — the reorg-safety margin. Allowed range {min}–{max}; leave blank for the recommended default ({default}), which is also the maximum.",
@@ -499,11 +499,11 @@ export const en = {
     connectAllFailed: "Could not connect: {coins}",
     title: "Connect your coins",
     intro:
-      "Pick at least two coins and point each at your own node. A swap needs two chains, so trading unlocks once two nodes are connected and live. You can add or change coins later in Settings.",
+      "Pick at least two coins and connect each one through Electrum servers (no node needed) or your own node. A swap needs two chains, so trading unlocks once two coins are connected and live. You can add or change coins later in Settings.",
     progress: "{count} of {min} coins connected",
     continue: "Continue",
     live: "Live",
-    nodeDown: "Node down",
+    nodeDown: "Not connected",
   },
   wallets: {
     // Degraded, not dead (issues #98/#100): a minority of the coin's
@@ -514,7 +514,7 @@ export const en = {
       "The wallet server is unreachable — the balance may be stale, and sends fall over to backup servers.",
     degradedViewsTip: "{down} of {total} Electrum servers are down — backup servers are covering.",
     intro:
-      "These are the wallets of your own nodes (the ones the engine uses to fund swaps and receive proceeds) — your keys, your machine. {app} never holds your coins.",
+      "These are your own wallets, on your Pact seed or in your own node (the ones the engine uses to fund swaps and receive proceeds) — your keys, your machine. {app} never holds your coins.",
     hotSeedNudge:
       "This is a spending wallet on a hot seed, not a vault — sweep sizable balances to your own cold/core wallet.",
     notConnected: "Not connected",
@@ -624,7 +624,7 @@ export const en = {
     offerStagedTip:
       "Posted from this device and waiting to be confirmed back from a relay. It's advertising; it becomes live once a relay echoes it.",
     take: "Take offer",
-    legDown: "One of this pair's nodes is down — start it (or check Settings → Coins) before taking.",
+    legDown: "One coin of this pair is not connected — check it in Settings → Coins before taking.",
     withdraw: "Withdraw",
     withdrawTip: "Withdraw instantly — an offer never locks funds",
     safetyRefund: "safety refund",

@@ -2,7 +2,7 @@
 
 Hosted, deliberately dumb. A noticeboard, not an exchange — this is
 load-bearing for the regulatory position. Single Rust binary (axum) +
-SQLite/Postgres,
+SQLite,
 easy to self-host; multiple independent community operators is the goal
 (Bisq model).
 
@@ -33,7 +33,7 @@ relay handshake → swap completes).
 - `POST /v1/offers` — submit a signed offer envelope
 - `GET  /v1/offers` — list active offers (filters: `give`, `get`, `network`)
 - `POST /v1/offers/revoke` — signed revocation (same identity)
-- `POST /v1/relay` — `{to, blob}` store-and-forward, content-blind
+- `POST /v1/relay` — signed deposit of a sealed blob for a recipient; store-and-forward, content-blind
 - `POST /v1/relay/poll` — signed poll → sealed blobs since a cursor
 
 ## Does NOT (by design — do not add)
