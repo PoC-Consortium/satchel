@@ -11,10 +11,12 @@ capabilities = { cltv = true, segwit_v0 = true, taproot = true }
 [mainnet]
 # Two project servers, verified 2026-12-20 (protocol, BTCX genesis, tip):
 # cargo run -p libswap --example electrum_probe -- btcx --all.
-# The explorer's server is plaintext (tcp://) until it offers TLS; a third
-# server is planned.
+# Both also checked method by method for everything the engine calls
+# (headers, transaction.get, scripthash history/unspent/subscribe, broadcast,
+# pipelined batches). Neither has fee estimates yet (empty blocks), so the
+# coin's fee floor applies.
 consensus  = { header_format = "pocx", magic = "a73c915e", default_p2p_port = 8338, p2pkh_prefix = 85, p2sh_prefix = 90, wif_prefix = 128, bech32_hrp = "pocx", genesis_hash = "6ab422073e327d42a0e5dfaaa26564324ddb225e53c64da89283cd4e3dfb7ac6" }
-connection = { rpc_host = "127.0.0.1", rpc_port = 8332, auth_method = "cookie", datadir = "%NODEDIR%/Bitcoin-PoCX", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrs.bitcoin-po.cx:50002", "tcp://explorer.bitcoin-pocx.org:50001"] }
+connection = { rpc_host = "127.0.0.1", rpc_port = 8332, auth_method = "cookie", datadir = "%NODEDIR%/Bitcoin-PoCX", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrs.bitcoin-po.cx:50002", "ssl://electrum.bitcoin-pocx.org:50002"] }
 
 [testnet]
 consensus  = { header_format = "pocx", magic = "6df248b4", default_p2p_port = 18338, p2pkh_prefix = 127, p2sh_prefix = 132, wif_prefix = 239, bech32_hrp = "tpocx", genesis_hash = "181c51a172fe20c203e463f6f203b7d9be388fa0f1282e507192f94d24a57e81" }
