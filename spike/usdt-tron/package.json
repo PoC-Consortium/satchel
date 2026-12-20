@@ -5,7 +5,7 @@
   "type": "module",
   "description": "THROWAWAY Phase-0 spike for docs/design/usdt-tron.md — proves the SHA-256 hashlock mechanism and the HTLC lifecycle on a local EVM (TVM stand-in).",
   "scripts": {
-    "test": "node test/htlc.spec.mjs"
+    "test": "node test/htlc.spec.mjs && node test/edge.spec.mjs"
   },
   "dependencies": {
     "ethers": "^6.13.0",

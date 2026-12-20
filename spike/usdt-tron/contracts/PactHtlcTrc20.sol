@@ -37,6 +37,18 @@ contract PactHtlcTrc20 {
     /// Per-swap entries, keyed by the commitment id (see `swapId`).
     mapping(bytes32 => Lock) public locks;
 
+    /// Reentrancy guard. The escrowed token is pinned (USDT, no transfer hooks)
+    /// and every state-changing path follows checks-effects-interactions, so
+    /// reentrancy is already impossible; this is cheap defense-in-depth against
+    /// a future mis-pin and one less thing for an auditor to have to reason out.
+    uint256 private _lock = 1;
+    modifier nonReentrant() {
+        require(_lock == 1, "reentrant");
+        _lock = 2;
+        _;
+        _lock = 1;
+    }
+
     event Funded(
         bytes32 indexed id,
         bytes32 hashlock,
@@ -87,7 +99,7 @@ contract PactHtlcTrc20 {
         address receiver,
         uint256 amount,
         uint64  timelock
-    ) external returns (bytes32 id) {
+    ) external nonReentrant returns (bytes32 id) {
         require(receiver != address(0), "receiver=0");
         require(amount > 0, "amount=0");
         require(timelock > block.timestamp, "timelock in past");
@@ -121,7 +133,7 @@ contract PactHtlcTrc20 {
         uint256 amount,
         uint64  timelock,
         bytes32 preimage
-    ) external {
+    ) external nonReentrant {
         require(sha256Of(preimage) == hashlock, "bad preimage");
         bytes32 id = swapId(hashlock, funder, receiver, amount, timelock);
         Lock storage l = locks[id];
@@ -141,7 +153,7 @@ contract PactHtlcTrc20 {
         address receiver,
         uint256 amount,
         uint64  timelock
-    ) external {
+    ) external nonReentrant {
         bytes32 id = swapId(hashlock, funder, receiver, amount, timelock);
         Lock storage l = locks[id];
         require(l.amount != 0, "no swap");
