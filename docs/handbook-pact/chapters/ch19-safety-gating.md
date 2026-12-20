@@ -16,31 +16,41 @@ Both protocols run on every network — regtest, testnet, and mainnet:
 | v1 (`pact-htlc-v1`) | Live on every network, including mainnet |
 | v2 (`pact-htlc-v2`) | Live on every network, including mainnet |
 
-In the code, `ADAPTOR_BUILT = true` (`registry.rs:53`) and
-`ADAPTOR_MAINNET_ENABLED = true` (`registry.rs:59`) together make
-`adaptor_allowed` return `true` on every network; the test suite asserts mainnet
-is allowed. v1 has no network restriction.
+In the code, `ADAPTOR_BUILT = true` and `ADAPTOR_MAINNET_ENABLED = true`
+(both in `registry.rs`) together make `adaptor_allowed` return `true` on
+every network; the test suite asserts mainnet is allowed. v1 has no network
+restriction.
 
-> **Note** — Some older design docs and a few stale source comments still
-> describe v2 as "refused on mainnet" or "not built". Those are out of date. The
-> shipped code runs v2 on every network. Treat the registry constants
+Which protocol a *pair* can run is a separate question, decided by the two
+coins' capabilities (next sections): v1 needs CLTV on both chains, v2 needs
+Taproot on both. Pairs that include Dogecoin or Pepecoin are v1-only.
+
+> **Note** — Some older design docs still describe v2 as "refused on mainnet"
+> or "not built". Those are out of date. Treat the registry constants
 > (`ADAPTOR_BUILT`, `ADAPTOR_MAINNET_ENABLED`) as the source of truth.
 
 ## Network isolation: the foreign-pactd guard
 
-Each network runs `pactd` on its own JSON-RPC port — **regtest 9739, testnet
-9738, mainnet 9737** — so a mainnet and a regtest install never share a daemon.
+`pactd` itself listens wherever `--listen` says (default `127.0.0.1:9737`).
+The desktop app that manages it gives each network its own port, so a
+mainnet and a regtest install never share a daemon. Those ports are not
+fixed in the code: they come from the **brand profile** the app was built
+with (`ports` in `brands/<name>/brand.json`). The default Satchel brand uses
+**mainnet 9737, testnet 9738, regtest 9739**; another brand declares its
+own, which is also what lets two brands run side by side.
+
 Before the launcher adopts a `pactd` already listening on the configured
-`listen` port, it confirms the daemon is genuinely *ours*: it reads the data-dir
-`.cookie`, calls `getinfo`, and checks both that the cookie authenticates **and**
-that `getinfo.network` matches the active network (`probe_adoptable`,
-`satchel/src/main.rs:472`).
+`listen` port, it confirms the daemon is genuinely *ours*: it reads the
+data-dir `.cookie`, calls `getinfo`, and checks both that the cookie
+authenticates **and** that `getinfo.network` matches the active network
+(`probe_adoptable`, `satchel/src/main.rs`).
 
 If something is healthy on the port but is **not** this install's engine — a
 different network's daemon, or one whose cookie is unreadable — the launcher
 **refuses to start** rather than silently latching onto the wrong daemon (which
 would point every RPC at another network's chains) or starting with empty auth.
-It fails loud with an actionable error (`satchel/src/main.rs:1251`):
+It fails loud with an actionable error, filled in with the brand's name and
+ports. For the default Satchel brand it reads:
 
 ```text
 configured listen <listen> is already serving a different engine (not this
@@ -51,7 +61,7 @@ distinct `listen` in satchel.json (regtest uses 9739, testnet 9738, mainnet
 
 The usual trigger is a stale or copied `satchel.json` whose `listen` still
 points at another network's port. The remedy is to give each network a distinct
-`listen` (the defaults above already are) or stop the colliding instance.
+`listen` (the brand's defaults already are) or stop the colliding instance.
 
 ## Multiple machines on one seed
 
@@ -62,8 +72,14 @@ active; safety comes from **partitioning**, not from electing an owner:
 - **Derive scope.** Each install holds a random per-install derive scope
   (`machine.json` at the data-dir root), injected into every initiator
   (counter-based) derivation — two machines on one seed derive different
-  secrets and swap ids at the same counter (see the chapter "Seeds, Wallets &
-  Merchants").
+  secrets and swap ids at the same counter (see the chapters "v1 HTLC Swaps"
+  and "Seeds, Wallets & Merchants"). The scope is not derivable from the
+  seed, so it is part of what a backup must preserve.
+- **Unique swap ids.** A new `init` whose swap id was ever used before — in
+  either protocol's table, or by a swap since removed — is rejected, and a
+  handshake only ever moves forward: an exact duplicate of a message already
+  processed is a no-op, a conflicting one never overwrites an established
+  commitment.
 - **Take gate.** A maker serves a take only if this machine owns the offer;
   another machine on the same seed ignores it silently. Symmetrically, a
   maker's `init` arriving at a standby that holds no matching pending take is
@@ -85,27 +101,31 @@ active; safety comes from **partitioning**, not from electing an owner:
   to its timelock refund. An **inconclusive** ownership probe counts as
   not-owned — the gate fails closed rather than paying a wallet it cannot
   prove is ours. The verdict is returned as the `takeover` response's
-  `refund_only` field (always `false` for v1 — it pins no destination, and a
-  sweep-unset v2 falls back to a seed-derived address, so those adopt with
-  full redeem capability), and the gate re-probes per tick: attaching the
+  `refund_only` field (always `false` for v1 — it pins no destination; an
+  older v2 record without a sweep address pays a seed-derived address, so
+  it too adopts with full redeem capability), and the gate re-probes per tick: attaching the
   owning wallet later re-enables completion without another takeover. A
   takeover also inherits whatever shape the follower's chain-derived ratchet
-  reached — in particular the post-reveal `redeemed_b` shape now drives in
+  reached — in particular the post-reveal `redeemed_b` shape drives in
   both protocols: the adopted participant claims leg A off the public
   reveal (v1 via the on-chain preimage, v2 via a dedicated
   `(participant, redeemed_b)` drive arm) instead of idling on a state no
   driven participant writes itself.
 - **Reconcile before drive.** On every restart, a driven swap first derives
   its true status from chain before its drive arms act — the same
-  classification and depth gate the follower uses (`reconcile_driven_v1`/`_v2`,
-  `engine.rs:7113/7237`) — so a resumed driver never drives forward from
+  classification and depth gate the follower uses (`reconcile_driven_v1`/`_v2`)
+  — so a resumed driver never drives forward from
   persisted state alone. A swap already settled elsewhere (say, by a same-seed
   standby while the owner was down) is written to its true terminal state
   locally with **zero broadcasts**: chain pointers are adopted and the
   settling spend becomes the record's `final_tx` so the confirmation nurse
   converges on it. Cadence is once per driven swap per process start,
-  re-armed by the drive arms whenever a tracked leg unexpectedly vanishes
-  (`request_reconcile`). A terminal is written only when our settlement leg is
+  re-armed by the drive arms whenever a tracked leg unexpectedly vanishes or
+  a settlement broadcast is rejected as already spent (`request_reconcile`).
+  A re-armed reconciliation also covers `Completed` and `Refunded` records
+  that are not yet settled, so a claim or refund of ours that lost a race is
+  corrected to what the chain shows; a record already latched `settled` is
+  left alone. A terminal is written only when our settlement leg is
   spent deep at its own confirmation target — a shallow spend keeps the record
   driving, so a reorg cannot fake a completion. Each reconciliation surfaces
   as a `"reconciled"` tick event ("chain truth → {State}: …").
@@ -113,8 +133,9 @@ active; safety comes from **partitioning**, not from electing an owner:
   Electrum view, no script→history index — `-txindex` is txid→tx only and
   would not help), a spend of a **known funding outpoint** is still
   conclusively classifiable: `ChainBackend::find_spend_tx` gates on
-  `gettxout` (one cheap call while the output is live), then scans the
-  mempool, then full blocks at `getblock` verbosity 2 — full blocks carry
+  `gettxout` (one cheap call while the output is live), then looks in the
+  mempool (a direct spender lookup where the node offers one, otherwise a
+  bounded scan), then full blocks at `getblock` verbosity 2 — full blocks carry
   witnesses, so no `-txindex` is needed. Classification
   (`classify_spent_by_scan`) reads redeem-vs-refund from the recovered
   witness and depth from the tip; the scan floor is the recorded funding
@@ -138,7 +159,7 @@ active; safety comes from **partitioning**, not from electing an owner:
 > Shared-wallet races (input-race errors, address reuse, a stale standby
 > balance until a rescan) are documented in the design doc. Withdraw/receive
 > is never gated. A takeover still asserts dead-is-dead at the moment it runs
-> — but a machine that was taken over and later restarted now reconciles each
+> — but a machine that was taken over and later restarted reconciles each
 > driven swap against chain before acting ("Reconcile before drive" above), so
 > its settled swaps close out to their true terminal state instead of
 > lingering active or arming a doomed refund against a spent leg.
@@ -152,31 +173,74 @@ classification, backend capability tiers, the block-scan floor) is
 ## Protocol selection prefers HTLC
 
 When a pair could run either version, the engine **prefers v1 HTLC**
-(`select_protocol`). It chooses v2 adaptor only for Taproot pairs that lack an
-HTLC option:
+(`select_protocol`, and `board_offer_protocol` for board offers). It chooses
+v2 adaptor by default only for Taproot pairs that lack an HTLC option:
 
-- If both legs support CLTV + segwit (the v1 requirement), the engine selects
-  **v1 HTLC**.
-- v2 adaptor is selected only for taproot-capable pairs where HTLC is not
-  available.
+- If both legs support CLTV (the v1 requirement), the engine selects
+  **v1 HTLC**. SegWit v0 is not required: a leg on a chain without it is
+  wrapped as P2SH instead of P2WSH.
+- v2 adaptor needs Taproot on **both** legs. It is the default only where
+  HTLC is not available, and otherwise opt-in: the maker names
+  `pact-htlc-v2` when posting.
 
-The shipped **BTCX ↔ BTC** pair therefore defaults to **v1 HTLC**. v2 is the
-more advanced construction (better privacy, single-sig refund); the engine uses
-the older, more-exercised path whenever it is available and v2 where it is the
-better or only fit.
+Every shipped pair therefore defaults to **v1 HTLC**. The three pairs among
+BTCX, BTC and LTC can also run v2; the seven pairs that include DOGE or PEP
+cannot, and a v2 offer on them is rejected. v2 is the more advanced
+construction (better privacy, single-sig refund); the engine uses the older,
+more-exercised path whenever it is available and v2 where it is asked for or
+the only fit.
+
+## Coin definitions must match: the fingerprint gate
+
+Because coins are data (coin packs, including packs a user dropped in that
+nobody else has reviewed), two clients can disagree about a coin. They would
+build different scripts, count amounts differently or apply different
+timelock margins. The **coin fingerprint** (spec §15) turns that into a
+refusal before any funds move: offers and `init` messages carry the sender's
+fingerprint of both coins inside the signed body, and the receiver compares
+each with its own (`check_fingerprint`). A mismatching offer is not listed
+and cannot be taken; a mismatching `init` is aborted as a permanent error. A
+missing fingerprint is tolerated only for `btcx`, `btc` and `ltc` held as
+shipped coins, because releases before v1.1.0 sent none and all of them
+defined those three identically.
+
+This gate checks agreement, not truth. Two parties using the same wrong pack
+agree with each other. What protects against a pack that points at the wrong
+chain is the genesis check against the live backend; what protects against
+wrong `capabilities` or a wrong lock-time skew is only that shipped packs are
+reviewed like code and user packs are labelled unofficial.
+
+## Chains without SegWit or BIP113
+
+Dogecoin and Pepecoin run v1 with two adjustments, both derived from the coin
+definition and never negotiated (spec §14):
+
+- **P2SH-wrapped HTLCs.** The script is unchanged; spends carry their items
+  in the scriptSig and sign the legacy sighash. Two consequences the engine
+  handles: the secret is extracted from a spend whatever shape its scriptSig
+  takes, and outputs and spends are located by script and outpoint as found
+  on chain, because a third party can change the txid of an unconfirmed
+  legacy transaction. See "v1 HTLC Swaps".
+- **Lock-time skew.** A refund can confirm up to two hours before its
+  locktime, so every margin against a timelock on such a chain grows by two
+  hours. See "Timelocks & Action Deadlines".
+
+Both coins are Electrum-only, so on mainnet their money-critical reads always
+go through the two-agreeing-servers rule described in "Coins, Pairs &
+Capabilities".
 
 ## Confirmation depth and reorg protection
 
 A blockchain reorganization can un-confirm a transaction the engine already
 acted on. Pact's defense is to withhold finality until a leg is buried deep
-enough that a reorg is implausible (`default_confirmations`,
-`engine.rs:388-394`):
+enough that a reorg is implausible (`default_confirmations`):
 
 | Chain class | Default `N` |
 |---|---|
 | Regtest | 1 |
 | Fast chain (< 5-min spacing; BTCX ≈ 120s) | 10 |
 | Slow chain (≥ 5-min spacing; BTC ≈ 600s) | 6 |
+| Pack sets `default_confirmations` (mainnet/testnet; DOGE, PEP: 20) | the pack's value |
 
 Two behaviors flow from this:
 
@@ -191,15 +255,13 @@ Two behaviors flow from this:
 
 Override `N` per coin via `Engine.coin_confirmations` (`satchel.json` →
 `--coin-confs`). On mainnet and testnet the allowed band is **`[2, default]`**
-— the heuristic default above is now also the *maximum* — and the engine
+— the default above is also the *maximum* — and the engine
 clamps an out-of-band operator value into the band (`confirmations_for`):
 below 2 raises to 2, above the default lowers to the default. Regtest keeps a
 floor of 1 and no cap. Within the band, deeper is safer but slower.
 
-> **Note** — This is spec §7.3 **as amended for the rc12 recut**. The floor of
-> **2** for both legs replaces the old asymmetric minimums (`N_A ≥ 6`,
-> `N_B ≥ 1`, with earlier spec drafts suggesting e.g. `N_B = 3` for BTC):
-> 1-block reorgs and stale blocks are routine on both chains, depth-2 reorgs
+> **Note** — This is spec §7.3. The floor of **2** applies to both legs:
+> 1-block reorgs and stale blocks are routine on every chain, depth-2 reorgs
 > are rare even on a 2-minute-spacing chain, so 0/1-conf trading is disallowed
 > while two consenting users may trade at 2. The cap at
 > `default_confirmations` keeps a fat-fingered depth from stalling a live swap
@@ -228,27 +290,27 @@ a transient `getwalletinfo` error (node reachability is already covered by the
 balance read), so a momentary RPC hiccup never blocks an otherwise-fundable
 trade.
 
-> **Note** — **Companion funding self-retry.** A v1 fund that fails to broadcast
+> **Note** — **Companion funding self-retry.** A fund that fails to broadcast
 > *after the state has already advanced* — e.g. a wallet locked mid-swap — is
-> re-attempted on each scheduler tick. The retry is idempotent (it locates the
-> funding on-chain first, so it never double-funds) and self-heals the moment the
-> wallet is unlocked again; it composes with the pre-funding timeout-abort. v2
-> adaptor funding does **not** yet auto-retry on a tick: it fails closed into a
-> recoverable `Accepted` state, resumable via relay re-drive or a manual
-> `adaptor_fund`.
+> re-attempted on each scheduler tick, in both protocols. The retry is
+> idempotent: it first looks for the funding in the wallet and on chain and
+> adopts it, so it never double-funds, and it self-heals the moment the
+> wallet is unlocked again. v1 retries from the swap's funding arm; v2 has
+> its own arm (`adaptor_retry_funding`) that re-attempts the leg and relays
+> `funding_ready`, within the §7.4 fund window of that leg. A funding whose
+> first attempt has an *unknown* outcome is the exception: it is not re-sent
+> (see "Never pay twice" in "Fees, Fee-Bumping & Auto-Refund").
 
-> **Note** — **Pre-funding timeout-abort now covers v2 too.** A v1 handshake
-> stuck pre-funding self-aborts after `PRE_FUNDING_TIMEOUT_SECS` (15 minutes) —
-> since rc15 this includes a `Created` swap whose accept never arrives, which
-> previously errored every tick forever instead of aborting. A v2 adaptor
-> handshake stalled in `created` or
-> `accepted` — before either leg is funded — now does the same,
-> silently and independently on each side's own clock (`signed` is excluded, as
-> funding may already be in flight by then). Previously a stalled pre-`signed`
-> v2 handshake was inert to the ticker: neither the `abort` RPC (which only
-> read the v1 table) nor a timeout could clear it, so a maker gone unreachable
-> during the handshake left the taker with a record that could neither be
-> cancelled nor time out. See the chapters "API: v1 HTLC Swaps" and "API: v2
+> **Note** — **Pre-funding timeout-abort.** A handshake stuck before funding
+> self-aborts after `PRE_FUNDING_TIMEOUT_SECS` (15 minutes), silently and
+> independently on each side's own clock: a v1 swap in `created` or
+> `accepted` (including a `created` swap whose accept never arrives), and a
+> v2 swap in `created` or `accepted` (`signed` is excluded, as funding may
+> already be in flight by then). Nothing is locked on chain at that point,
+> so the abort costs nothing. Two things hold it back: a funding that is
+> merely *queued* for confirmed coins keeps waiting while its §7.4 fund
+> window is open, and a pending funding attempt of unknown outcome blocks
+> the abort altogether. See the chapters "API: v1 HTLC Swaps" and "API: v2
 > Adaptor Swaps".
 
 ## Safety properties
@@ -265,6 +327,14 @@ and the pinned test vectors. Two operational details are worth understanding:
   own sweep output to lift the package feerate if the network gets busy. The
   single-key refund path is always bumpable, so the funder is never the stuck
   party. See the chapter "Fees, Fee-Bumping & Auto-Refund".
+- **A lying chain server cannot fabricate a settlement.** Before a spend the
+  engine found in history or in a block is classified as a redeem or a
+  refund, its signature is verified against the funding output
+  (`witness_authentic`, `reconstruct.rs`). A history provider can invent a
+  transaction, but not a signature by a key the script names.
+- **Malformed mail cannot wedge the engine.** A sealed blob that fails to
+  parse or decrypt (a nonce of the wrong length, say) is an error for that
+  one message; it cannot stop the mailbox, the scheduler or the RPC server.
 - **Relay trust is liveness-only.** Pact never trusts a relay or a chain backend
   for *safety* — timelocks and on-chain enforcement protect funds regardless of
   what any relay says. A misbehaving or offline relay can only delay a swap (a

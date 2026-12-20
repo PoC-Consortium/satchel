@@ -35,8 +35,8 @@ The **General** tab holds your look-and-feel preferences.
 
 ## Coins
 
-The **Coins** tab is where you tell Satchel how to reach the cryptocurrency nodes
-you trade with — your Bitcoin node, your BTCX node, and so on. Because this is a
+The **Coins** tab is where you tell Satchel how to reach each coin you trade —
+through your own node or through Electrum servers. Because this is a
 big topic with its own setup flow, it has a dedicated chapter.
 
 > **Note** — See the chapter *"Setting Up Your Coins"* for the full walkthrough:
@@ -48,13 +48,31 @@ In short: each coin shows a status pill — **Not set up**, **Connected**, or
 **Connection error** — and a **Set up** or **Edit connection** button. Below the
 coins, a **Trading pairs** list tells you which pairs are ready to trade.
 
+### Expert options: Show all coins
+
+At the bottom of the **Coins** tab sits an **Expert options** card with a
+single switch, **Show all coins**. Its hint reads: *"Satchel hides some coins
+the swap engine supports. Switch this on to set up and trade them too. They
+are less tested here: start with small amounts."*
+
+The switch is **off** by default, and Satchel then shows BTCX, BTC and LTC.
+Switch it on and **Dogecoin** and **Pepecoin** appear as well: in coin setup,
+in the first-run coin dialog, on the wallets page, in the pair list and on the
+Corkboard, right away and without a restart. Switch it off and they are hidden
+again; a coin you had connected stays set up in the engine. The choice is
+saved with your other preferences.
+
+What is different about these two coins is described in the chapter
+*"Setting Up Your Coins"*, under *"Showing all coins: Dogecoin and
+Pepecoin"*.
+
 ## Network
 
 The **Network** tab controls your noticeboards — the places your offers are
 posted and browsed. (For the bigger picture of how these work, see the chapter
-*"Trading over Nostr & Corkboard"*.) It holds just two editable lists. (The old
-read-only "network mode" row is gone — which network you're on is fixed when
-Satchel launches and is shown in the top-bar badge instead.)
+*"Trading over Nostr & Corkboard"*.) It holds just two editable lists. (Which
+network you're on — mainnet or a test network — is not a setting: it is fixed
+when Satchel launches and shown by the stamp in the header.)
 
 ### Nostr relays
 
@@ -63,7 +81,8 @@ the open Nostr network. A fresh install arrives with six recommended relays
 already in the list, so you normally don't need to touch this.
 
 - To **add** a relay, type its address. A valid relay address starts with `wss://`
-  (for example `wss://relay.damus.io`). Satchel checks the format as you type.
+  (for example `wss://relay.damus.io`; plain `ws://` is accepted too). Satchel
+  checks the format as you type.
 - To **remove** one, delete it from the list.
 
 > **Note** — If you clear the Nostr relays list completely, **Nostr is turned
@@ -101,7 +120,7 @@ you'll see the header's relay dot update to reflect what's now reachable.
 
 The **Fees** tab holds one advanced, optional section — **Fee bumping** — that
 sets the limits Satchel works within when it raises an on-chain fee to get a stuck
-swap transaction confirmed. Satchel now does the bumping automatically, tracking
+swap transaction confirmed. Satchel does the bumping automatically, tracking
 the going fee market for you rather than stepping up by a fixed amount, so these
 are just the guard-rails. **You don't need to touch this to trade.** The defaults
 are sensible; they're safety-versus-cost trade-offs for the rare swap that needs a
@@ -190,6 +209,10 @@ The **About** tab is your reference corner.
   badge or an update notice. If a newer release exists, Satchel tells you here (and
   with a small badge by the logo in the navigation); use **Check for updates** to
   look again.
+- **Swap protocols** — the two swap types this build speaks, each with its
+  message-format version. The numbers don't rank the protocols; they only have
+  to match on both sides of a trade. An offer posted by a release that speaks a
+  different version is simply not shown on your board.
 - **This machine** — this install's short id, shown as **This machine ·
   M-xxxx**. It matters only if you run the same recovery phrase on more than
   one machine: each machine drives its own swaps, and this label is how the
@@ -205,10 +228,26 @@ The **About** tab is your reference corner.
 ## Where your settings are stored
 
 All of these preferences — your theme, language, coin connections, relay list,
-Corkboard list, and notification choices — are saved in a small file named
-`satchel.json` on your own computer. Nothing is stored in the cloud or on any
-server.
+Corkboard list, your contacts, and notification choices — are saved in a small
+file named `satchel.json` on your own computer. Nothing is stored in the cloud
+or on any server.
+
+The file sits in Satchel's **data folder**, which is local to this machine:
+
+| System | Data folder |
+|---|---|
+| **Windows** | `%LOCALAPPDATA%\org.pocx.satchel` |
+| **Linux** | `~/.local/share/org.pocx.satchel` |
+| **macOS** | `~/Library/Application Support/org.pocx.satchel` |
+
+That is the folder for **mainnet**. On a test network everything lives one
+level down, in a `testnet` or `regtest` subfolder, so the networks never mix.
+Next to `satchel.json` in the same folder you'll find the engine's own data
+(your merchants) and, if you add any, the `coins` folder for unofficial coin
+packs (see *"Setting Up Your Coins"*).
 
 > **Note** — `satchel.json` holds *settings only* — never your recovery phrase or
 > any private key. Those are handled separately and far more carefully; the
-> chapter *"Backup, Seeds & Safety"* explains exactly where they live.
+> chapter *"Backup, Seeds & Safety"* explains exactly where they live. Fee-bumping
+> limits are not in this file either: they belong to each merchant and are kept
+> by the engine.

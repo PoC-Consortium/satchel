@@ -17,6 +17,7 @@
 - [Transports](Transports)
 - [Self-Hosting a Corkboard](Self-Hosting-Corkboard)
 - [Building from Source](Building-from-Source)
+- [Adding Coins and Brands](Adding-Coins-and-Brands)
 
 ### Reference
 - [FAQ](FAQ)

@@ -379,8 +379,14 @@ With `t0` = the time Alice sends `init`:
 |---|---|---|
 | `T2` | `t0 + 12 h` (default) | `T2 ≥ t0 + 3 h` |
 | `T1` | `t0 + 24 h` (default) | `T1 − T2 ≥ 4 h`, `T1 ≤ t0 + 48 h` |
-| `N_A` (confs of chain-A HTLC before Bob funds) | 10 on PoCX (~20 min) | ≥ 6 |
-| `N_B` (confs of chain-B HTLC before Alice redeems) | 3 on BTC (~30 min) | ≥ 1 |
+| `N_A` (confs of chain-A HTLC before Bob funds) | chain A's default depth | `2 ≤ N_A ≤` chain A's default |
+| `N_B` (confs of chain-B HTLC before Alice redeems) | chain B's default depth | `2 ≤ N_B ≤` chain B's default |
+
+A chain's default depth is 6 where blocks are five minutes or slower (BTC), 10
+on faster chains (BTCX, LTC), or the value a coin's definition sets (20 for
+Dogecoin and Pepecoin). The default is also the maximum: a party advertising a
+depth outside the band is refused at the handshake. On regtest the default is 1
+and there is no upper bound.
 
 "Hours, not days": the 48 h cap bounds the free-option problem (a stalling
 counterparty holds at most a 48 h option; defaults hold a 6 h one).

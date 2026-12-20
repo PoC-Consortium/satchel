@@ -14,9 +14,10 @@ kept in sync and checked against the code.
 doc duplicates it. A design doc exists under [`design/`](design/) only when it
 carries something the handbooks deliberately do not: internal invariants,
 section anchors cited from code comments, or decision rationale. Every doc that
-stays in this tree is kept true at the stamped commit — point-in-time notes,
-status scratchpads, and completed plans are deleted (git history is the
-archive).
+stays in this tree is kept true at the stamped commit — status scratchpads and
+completed plans are deleted (git history is the archive). The one exception is
+the dated records in section 5, which describe the code as it was on their
+date and are not updated.
 
 ## 1. Handbooks (build to PDF)
 
@@ -37,7 +38,10 @@ distribution providing `xelatex`).
 that points readers at the handbooks for depth. To publish, push the contents of
 `wiki/` to the repository's wiki remote (`…/satchel.wiki.git`); the files are laid
 out with GitHub's conventions (`Home.md`, `_Sidebar.md`, `_Footer.md`, and one
-file per page).
+file per page). Adding a coin pack or building the app under another brand is
+covered by [`wiki/Adding-Coins-and-Brands.md`](wiki/Adding-Coins-and-Brands.md),
+next to the two source READMEs it summarises (`../coins/README.md`,
+`../brands/README.md`).
 
 ## 3. Design docs of record — [`design/`](design/)
 
@@ -62,3 +66,10 @@ The normative protocol specification and deterministic test vectors live in
 `spec/README.md` also defines the protocol **naming & versioning** (family names
 Standard/HTLC and Private/Taproot, wire-id strings, and the per-family wire
 epochs the app displays).
+
+## 5. Dated records
+
+[`reviews/`](reviews/) (code and security reviews with their triage and fix
+notes) and [`postmortems/`](postmortems/) are point-in-time records, each
+named by its date. They are kept for reference, are not part of the handbooks,
+and are not brought up to the stamped commit.

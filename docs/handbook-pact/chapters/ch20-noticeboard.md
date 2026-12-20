@@ -13,9 +13,10 @@ board.
 
 ## The `Noticeboard` trait
 
-The trait lives in `libswap` at `pact/libswap/src/board.rs`. It has exactly
-five methods — there is no reputation, scoring, or accounts surface anywhere on
-it:
+The trait lives in `libswap` at `pact/libswap/src/board.rs`. It has five
+required methods — there is no reputation, scoring, or accounts surface
+anywhere on it — plus three with default implementations that only one of the
+two transports overrides:
 
 ```rust
 pub trait Noticeboard {
@@ -24,6 +25,11 @@ pub trait Noticeboard {
     fn revoke(&self, revocation: &Envelope) -> Result<()>;
     fn relay_send_blob(&self, to: &str, blob: &str) -> Result<()>;
     fn relay_poll(&self, poll: &Envelope) -> Result<Vec<(i64, String)>>;
+
+    // Defaulted:
+    fn relay_send_authenticated(&self, envelope: &Envelope) -> Result<()>;
+    fn publish_snapshot(&self, swap_id: &str, sealed_blob: &str, seq: u64) -> Result<()>;
+    fn tombstone_snapshot(&self, swap_id: &str) -> Result<()>;
 }
 ```
 
@@ -34,6 +40,8 @@ pub trait Noticeboard {
 | `revoke` | Withdraw one of our own offers via a signed `revoke` envelope. |
 | `relay_send_blob` | Store-and-forward a pre-*sealed* blob to recipient `to` (an x-only identity pubkey, hex). The blob is opaque to the board. |
 | `relay_poll` | Fetch our coordination mail. Takes a signed `relay_poll` envelope (proving we own the recipient identity); returns `(cursor, blob)` pairs. |
+| `relay_send_authenticated` | What the engine actually calls to send mail: takes a signed `relay_post` envelope whose body is `{ to, blob, created }`. The default unwraps it and calls `relay_send_blob`; the HTTP Corkboard overrides it to post the signed envelope, because the Corkboard only accepts signed relay deposits. |
+| `publish_snapshot` / `tombstone_snapshot` | Publish, and later delete, an encrypted-to-self rescue snapshot of a live swap. Nostr only; a no-op by default (the HTTP board has no rescue channel). |
 
 > **Note** — The trait is deliberately **not** `Send + Sync`. Boards are built
 > on demand and used synchronously inside a single engine call — no `await`, no
@@ -48,8 +56,12 @@ The split between offers and relay is intentional:
   proves the maker authored the terms, and listings cannot be forged.
 - **Relay messages are sealed.** `relay_send_blob` only ever carries a
   `PACTSEALED1:` blob produced client-side. A board operator sees the recipient
-  pubkey and ciphertext — never the sender, message type, or contents. There is
-  no plaintext relay path. (Sealing is covered in "Wire Format (pact-proto)".)
+  pubkey and ciphertext — never the message type or contents. There is no
+  plaintext relay path. (Sealing is covered in "Wire Format (pact-proto)".)
+  What an operator learns about the *sender* differs by transport: a Nostr
+  relay sees only a one-time key, while an HTTP Corkboard requires each
+  deposit to be signed and therefore sees the sender's identity key (see
+  "Corkboard (self-hostable board)").
 
 ## The two implementations
 
@@ -63,10 +75,12 @@ trait method maps to one HTTP call:
 | `post_offer` | `POST <base>/v1/offers` → `{ "offer_id": … }` |
 | `offers` | `GET <base>/v1/offers` → `{ "offers": [ … ] }` |
 | `revoke` | `POST <base>/v1/offers/revoke` |
-| `relay_send_blob` | `POST <base>/v1/relay` with `{ "to", "blob" }` |
+| `relay_send_authenticated` | `POST <base>/v1/relay` with a signed `relay_post` envelope (body `{ "to", "blob", "created" }`) |
 | `relay_poll` | `POST <base>/v1/relay/poll` → `{ "messages": [ … ] }` |
 
-Here `cursor` is the Corkboard's own autoincrement row id. The full wire surface
+Here `cursor` is the Corkboard's own autoincrement row id. `BoardClient` still
+has a `relay_send_blob` that posts a bare `{ "to", "blob" }`, but a current
+Corkboard rejects it; the engine never uses that path. The full wire surface
 is documented in the chapter "Corkboard (self-hostable board)".
 
 ### `NostrBoard` — local buffer over Nostr
@@ -101,18 +115,23 @@ board. `relay_send_all` (`engine.rs`) is the canonical example:
 ```rust
 fn relay_send_all(&self, to: &str, envelope: &Envelope) -> Result<()> {
     let blob = crate::board::seal_envelope(to, envelope)?;
+    let relay = self.signed_envelope(
+        "relay_post",
+        &envelope.swap_id,
+        json!({ "to": to, "blob": blob, "created": local_now() }),
+    )?;
     let mut sent = false;
     for (_, board) in self.boards()? {
-        if board.relay_send_blob(to, &blob).is_ok() {
+        if board.relay_send_authenticated(&relay).is_ok() {
             sent = true;
         }
     }
-    // … succeeds if ANY board accepted
+    // … succeeds if ANY board accepted, else returns the last error
 }
 ```
 
-The same one sealed blob goes to all boards; the call **succeeds if any single
-board accepts it**. Offer posting fans out the same way. This is best-effort
+The same one sealed blob goes to all boards, wrapped in one signed
+`relay_post`; the call **succeeds if any single board accepts it**. Offer posting fans out the same way. This is best-effort
 redundancy: a flaky or hostile board cannot block you as long as one path works.
 
 ### Browse selects **one** board
@@ -120,8 +139,17 @@ redundancy: a flaky or hostile board cannot block you as long as one path works.
 Browsing is per-board selection. `list_board_offers(sel)` (`engine.rs`, the
 method behind the `boardlistoffers` RPC) picks the **one** board named `sel` (an
 HTTP URL, or the literal `"nostr"`), defaulting to the first configured board if
-`sel` is absent. It then filters out any offer you have locally revoked. The UI
-browses one board at a time; it does not merge listings across boards.
+`sel` is absent. It then filters out any offer you have locally revoked, and
+every offer this build cannot trade (`offer_compatible`, `board.rs`): an
+unknown protocol name, a `wire` epoch other than the one this build speaks
+for that protocol, or a coin fingerprint (`give_fp` / `get_fp`) that differs
+from this build's definition of a coin it knows — including a missing
+fingerprint for any coin other than `btcx`, `btc` and `ltc`. The Nostr
+ingest applies the same filter before an offer enters the local cache. An
+offer in a coin this build does not know at all passes the filter and is
+refused at take time with a clear message. A posting from an incompatible
+release is therefore invisible, not shown with a warning. The UI browses one
+board at a time; it does not merge listings across boards.
 
 > **Note** — All Nostr relays collapse into a single logical board, keyed in the
 > engine as `relay_cursor:nostr`. Whether you configure one relay or six, the
@@ -149,6 +177,18 @@ monotonic cursor**:
 - The poll envelope is **signed** (type `relay_poll`, with `body.since_id`),
   proving the caller controls the recipient identity, so no one can read another
   party's mailbox.
+
+## What a maker can refuse: the blocklist
+
+The engine keeps a per-merchant list of blocked identity keys (`setblocklist`
+/ `getblocklist`, see "API: Board, Private Offers & Fees"). It acts on
+*incoming takes of your own offers*: a take from a blocked identity is
+dropped silently — no reject is sent, so to the blocked party the maker
+simply looks unresponsive, and the offer stays live for everyone else. The
+only trace is a local `take-blocked` tick event. The check runs before the
+duplicate, staleness and lifecycle guards, so none of their replies can leak
+to a blocked sender. The list does not filter what you see on a board;
+taking a blocked maker's offer remains the front-end's decision.
 
 > **Tip** — A board reset (the SQLite file replaced) would leave a stale cursor
 > *ahead* of every message on the fresh board. The Corkboard guards against this

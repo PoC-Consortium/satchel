@@ -19,8 +19,8 @@ without trusting a middleman**. You might be:
 - Someone curious about *trustless trading* — swapping coins peer-to-peer in a
   way where the blockchain itself enforces the deal, so neither side can run off
   with the other's money.
-- Someone who already holds Bitcoin or Bitcoin-PoCX and wants to trade between
-  them safely, on your own machine, on your own terms.
+- Someone who already holds Bitcoin, Bitcoin-PoCX or Litecoin and wants to
+  trade between them safely, on your own machine, on your own terms.
 - A member of a community that runs its own trading noticeboard and wants to use
   it.
 
@@ -85,9 +85,12 @@ it was checked against: it was verified against commit `ffe1b0a` (July 2026). Th
 commit hash on the copyright page is the single status marker — when the code
 moves, the hash is bumped and the affected pages are updated.
 
-> **Note** — The first trading pair is **BTCX ↔ BTC** (BTCX is Bitcoin-PoCX).
-> Screens, labels, and details evolve with the code; where an exact detail
-> matters, the app itself is the final word.
+> **Note** — Out of the box Satchel trades three coins: **BTCX** (Bitcoin-PoCX), **BTC**
+> (Bitcoin) and **LTC** (Litecoin). Any two of them can be traded against each
+> other. Most examples in this book use BTCX and BTC; the other pairs work the
+> same way. Screens, labels, and
+> details evolve with the code; where an exact detail matters, the app itself
+> is the final word.
 
 ## A word on safety
 
@@ -114,7 +117,7 @@ rules are worth carrying with you from page one.
 
 - The project's repository and website carry release notes, design notes, and
   the latest news.
-- The chapter *"Troubleshooting"* covers the most common snags — a node that
+- The chapter *"Troubleshooting"* covers the most common snags — a coin that
   won't connect, an offer that won't post — with fixes.
 - The chapter *"Getting Help"* lists the community channels where you can ask
   questions.

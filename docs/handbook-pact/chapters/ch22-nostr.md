@@ -39,11 +39,11 @@ verifies the inner Pact signature and freshness before trusting terms.
 
 > **Note** — An addressable offer re-publishes with a **new `event_id` but the
 > same `d` tag**, and a relay pool can serve a **stale** copy out of order. The
-> `nostr_offer_cache` therefore keeps **exactly one row per `d` tag**: an incoming
-> event older than the cached one is ignored, otherwise it replaces every row for
-> that `d` tag, and reads collapse to the freshest event per `d` tag. So one offer
-> can never render as two cards on the board — the previous out-of-order arrival
-> could otherwise double a listing.
+> `nostr_offer_cache` therefore keeps **exactly one row per maker and `d` tag**:
+> an incoming event older than the cached one is ignored, otherwise it replaces
+> that maker's rows for the `d` tag, and reads collapse to the freshest event.
+> So one offer can never render as two cards on the board, whatever order the
+> copies arrive in.
 
 ### Gift wraps — kind `1059`
 
@@ -65,8 +65,8 @@ with their identity key, which also proves the message was addressed to them.
 ### Rescue snapshots — kind `31512`
 
 A distinct addressable (NIP-33) kind carries the seed-only swap-rescue
-snapshots described in the Pact handbook's "Seeds, Wallets & Merchants"
-chapter (`SNAPSHOT_KIND: u16 = 31512`, `pact-nostr/src/lib.rs`):
+snapshots described in the chapter "Seeds, Wallets & Merchants"
+(`SNAPSHOT_KIND: u16 = 31512`, `pact-nostr/src/lib.rs`):
 
 - **Author and reader are the same party.** Unlike an offer (public) or a
   gift-wrap (addressed to a counterparty), a snapshot event is signed by, and
@@ -98,7 +98,7 @@ chapter (`SNAPSHOT_KIND: u16 = 31512`, `pact-nostr/src/lib.rs`):
   only covers events up to the deletion's own timestamp) — so a machine
   restored later never resurrects a finished swap.
 
-See the Pact handbook chapter "Seeds, Wallets & Merchants" for the engine-side
+See the chapter "Seeds, Wallets & Merchants" for the engine-side
 rescue flow (`rescue_from_blobs`/`rescue_preview`, the gated `restorefromrelay`
 RPC, and the anchored participant-key derivation that makes a restored
 machine's keys re-derivable in the first place).
@@ -119,9 +119,6 @@ engine refreshes live offers on a shorter cadence (`Engine::REFRESH_SECS`, 10
 minutes) so a genuinely live offer never lapses, while an abandoned one falls off
 relays quickly — a listing therefore reflects a maker who is actually online.
 
-> **Warning** — Earlier docs described the offer expiration as `= ttl_secs`. The
-> shipped behaviour is the rolling `min(now + 1800, created + ttl_secs)` above.
-
 ## Revocation — NIP-09
 
 Revoking an offer (when it is taken or withdrawn) publishes a NIP-09
@@ -132,11 +129,16 @@ the listing.
 Because relays may not honour NIP-09, viewers also **enforce revocations
 client-side**. The sync loop subscribes to deletions (`{ kinds: [5] }`, its own
 cursor) alongside offers, and for each deletion it **verifies the event signature
-and that the deleting author matches the maker pubkey in the coordinate** — so a
-maker can only revoke offers it signed, never someone else's. A verified deletion
-writes a persistent `nostr_revoked:<swap_id>` tombstone and evicts the offer from
-the cache; the tombstone is applied *before* upserts each round, so an offer a
-relay keeps serving (NIP-09 ignored) never reappears. The upsert step also
+and that the deleting author matches the maker pubkey in the coordinate**
+(`revoked_offer_from_event`). A revocation is then applied **per (offer id,
+author)**: a verified deletion writes a persistent
+`nostr_revoked:<swap_id>:<author>` tombstone and evicts only *that author's*
+listing of the id from the cache. An offer id is public, so anyone can sign a
+deletion that names their own key together with someone else's offer id;
+scoping the tombstone to the author is what keeps such a deletion from
+hiding the real maker's offer. The offer cache is keyed the same way, by
+author and `d` tag. The tombstone is applied *before* upserts each round, so
+an offer a relay keeps serving (NIP-09 ignored) never reappears. The upsert step also
 hard-drops any offer from an **incompatible release** (a protocol name this
 build does not speak, or a signed `wire` epoch differing from what it speaks —
 `board::offer_compatible`): such postings never enter the cache, so an old
@@ -144,8 +146,8 @@ Satchel still on the air is simply invisible, not badged. The effect: a taken or
 withdrawn offer leaves **every** board immediately, instead of lingering on other
 viewers' boards until its NIP-40 expiration lapses.
 
-When a deletion arrives for one of the engine's **own** offers, the engine also
-reconciles its `my_offers` view, so a self-revoked offer is cleared from the
+When a deletion **signed by our own key** arrives for one of the engine's own
+offers, the engine also reconciles its `my_offers` view, so a self-revoked offer is cleared from the
 maker's own listing instead of lingering there in a "posting…" state. This
 reconcile flips only `live` rows — so the shutdown courtesy de-list's own echo,
 replayed by a relay on the next boot, finds nothing to touch (revoke-on-open has
@@ -189,19 +191,10 @@ across a relay round-trip:
 3. **`apply`** *(under the lock)* — mark the delivered outbox rows sent, insert
    inbox rows, upsert the offer cache, and advance the cursors.
 
-> **Note** — An earlier build ran this round **fetch-first**, as a mitigation for
-> a *theorized* cursor-stranding race (publishing first could in principle let a
-> high-water `since` cursor skip past our own just-published offer, leaving it
-> stuck on a "posting…" badge). That race was never observed in practice; the
-> real "posting… forever" symptom traced to a stale revocation tombstone (fixed
-> separately — see "Revocation"), so the ordering was reverted to publish-first.
-> If cursor-stranding is ever seen for real, the intended robust fix is a
-> windowed / author-scoped offer re-fetch, not reordering the round.
-
 **Delivery is at-least-once, and every inbound handler is idempotent.** The
-step-1 claim is atomic (`nostr_outbox_claim`, `store.rs:672`): it selects
+step-1 claim is atomic (`nostr_outbox_claim`, `store.rs`): it selects
 unsent rows whose last publish attempt is older than `OUTBOX_RESEND_SECS = 60`
-(`nostr_service.rs:95`) and stamps their `last_attempt` in the same locked
+(`nostr_service.rs`) and stamps their `last_attempt` in the same locked
 pass, so a concurrent drain — an RPC `flush_nostr` racing the scheduler tick —
 sees the fresh stamp and skips them rather than double-publishing (a duplicate
 the receiver's event-id dedup can never catch: a fresh gift-wrap mints a fresh
@@ -221,6 +214,11 @@ budget. And on a shared-seed standby, an `init` with no matching pending take
 is *expected* (the pending take lives only in the driving machine's DB): it is
 consumed quietly as an `"init-ignored"` tick event, not logged as a permanent
 handshake failure.
+
+A fetch cursor never runs ahead of the clock: an event's `created_at` is set
+by its author, so the cursors advance to at most local time plus 15 minutes
+(`CURSOR_FUTURE_SKEW_SECS`). A far-future event is still processed, but it
+cannot leave the node deaf on that subscription.
 
 Polling (fetch-per-tick) rather than long-lived subscriptions keeps this aligned
 with how the engine already drives the HTTP relay each tick and sidesteps

@@ -16,8 +16,11 @@ string):
 ```sh
 pact-cli getinfo
 pact-cli getbalance btc
-pact-cli adaptorinit btcx:1.0 btc:0.95 86400 43200
+pact-cli adaptorinit btcx:1.0 btc:0.95 <T1> <T2>
 ```
+
+(`<T1>` and `<T2>` are absolute UNIX timestamps — see the worked example
+below.)
 
 `pact-cli help` asks the daemon for its full method catalog by category;
 `pact-cli help <method>` explains one method; `pact-cli listmethods` returns a
@@ -47,6 +50,11 @@ searches, in order:
    mainnet at the root, `testnet`/`regtest` nested per `--network`;
 2. Satchel's managed pactd dir
    (`<app-local-data>/org.pocx.satchel/[net]/pactd`).
+
+The identifier `org.pocx.satchel` and the managed ports below belong to the
+default brand. `pact-cli` takes both from the brand profile it was built with
+(`SATCHEL_BRAND`), so a build for another brand looks in that brand's folder
+and dials that brand's ports.
 
 When `--rpc` is omitted, the default URL follows **where the auth was found**:
 a cookie in the platform-default dir means a hand-run `pactd`, which binds
@@ -87,7 +95,7 @@ RPC plus the file I/O of the manual v1 handshake, or add flag-style arguments:
 | `createseed` | `--passphrase` (optional), `--words` (12 default \| 24) | `createseed` |
 | `importseed` | `--mnemonic --passphrase` (optional) | `importseed` |
 | `unlock` | `--passphrase` | `unlock` |
-| `board post` | `--give --get --t1_secs` (default 12h) `--t2_secs` (default 6h) | `boardpostoffer` |
+| `board post` | `--give --get --t1-secs` (default 12h) `--t2-secs` (default 6h) | `boardpostoffer` |
 | `board offers` | — | `boardlistoffers` |
 | `board take` | `--offer` | `boardtake` |
 | `board revoke` | `--offer` | `boardrevoke` |
@@ -109,8 +117,11 @@ participant). Each `pact-cli` here is assumed pointed at its own daemon's
 `--rpc` / `--data-dir`; messages are passed between the two as JSON files.
 
 1. **Alice makes the offer.** She gives `btcx`, gets `btc`, with timelocks `t1`
-   (her chain-A refund) and `t2 < t1` (Bob's chain-B refund). This writes an
-   init envelope:
+   (her chain-A refund) and `t2 < t1` (Bob's chain-B refund). Both are
+   **absolute UNIX timestamps** in seconds, for example
+   `T1=$(( $(date +%s) + 86400 ))` and `T2=$(( $(date +%s) + 43200 ))`. (The
+   board commands take offsets in seconds instead and turn them into
+   timestamps when the offer is taken.) This writes an init envelope:
 
    ```sh
    alice> pact-cli offer --give btcx:1.0 --get btc:0.95 \

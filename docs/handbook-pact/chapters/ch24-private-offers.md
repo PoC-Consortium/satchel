@@ -29,7 +29,7 @@ The engine (`libswap` `engine.rs`) exposes four operations:
 | Operation | Behaviour |
 |---|---|
 | `make_private_offer(network, give, get, t1_secs, t2_secs, ttl_secs, protocol)` | Builds and signs the offer, stores it **locally** under `private_offer:<swap_id>`, and returns the slip. It does **not** post to any board. |
-| `take_offer_slip(slip)` | Decodes and verifies the slip, runs the same gating as a board take, records a pending take, and `relay_send_all`s the sealed `take` to every configured board. |
+| `take_offer_slip(slip)` | Decodes and verifies the slip, runs the same gating as a board take (protocol, wire epoch, coin fingerprints, expiry, funds), records a pending take, and `relay_send_all`s the sealed `take` to every configured board. |
 | `list_private_offers()` | Lists the maker's outstanding private offers. |
 | `cancel_private_offer(id)` | Marks the offer revoked and deletes its row. |
 
@@ -46,9 +46,9 @@ addressing is by the maker's identity pubkey, which is inside the slip.
 | `listprivateoffers` | — | `{ offers }` |
 | `cancelprivateoffer` | `offer_id` | `{ cancelled: true }` |
 
-> **Warning** — On `makeprivateoffer` the optional `protocol` is parameter **4**
-> and `ttl_secs` is parameter **5** (positional). Earlier docs listed them in the
-> opposite order. Use named params to avoid the ambiguity:
+> **Warning** — On `makeprivateoffer` the optional `protocol` is positional
+> parameter **4** and `ttl_secs` is parameter **5** (counting from 0), in that
+> order. Use named params to avoid the ambiguity:
 > `{ "give": "btcx:1.0", "get": "btc:0.5", "t1_secs": 86400, "t2_secs": 43200,
 > "protocol": "pact-htlc-v1", "ttl_secs": 3600 }`.
 

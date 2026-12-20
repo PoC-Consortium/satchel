@@ -29,14 +29,14 @@ created → accepted → signed → redeemed_b → completed
 | `redeemed_b` | The B-side has been redeemed (adaptor secret revealed). |
 | `completed` | Both legs settled successfully. |
 
-Terminal failure states: `refunded`, `aborted`.
+Terminal failure states: `refunded`, `aborted`. The record carries the same
+`settled` and `settlement_loss` flags as a v1 record (see the chapter "API:
+v1 HTLC Swaps").
 
 The off-chain MuSig2 nonce and partial-signature round-trips all happen
 *within* the `accepted → signed` transition, and funding and settlement both
-run entirely *within* `signed` — they are sub-divided by the progress display,
-never by state transitions. (Earlier revisions of the enum also carried
-`nonces_exchanged`, `funded_a`, and `funded_b` placeholders, but no production
-writer ever reached them; they have been removed.)
+run entirely *within* `signed` — they are sub-divided by the progress display
+(`swapprogress`), never by state transitions.
 
 ## Handshake order
 
@@ -81,9 +81,7 @@ never be signed again.
 > `abort` call and no relay message: each side's scheduler independently
 > retires its own stalled copy of the handshake. `signed` is deliberately
 > excluded from this auto-timeout, because by then a counterparty's funding may
-> already be in flight. This closes a gap where a v2 handshake that stalled
-> before `signed` was previously inert to the ticker — neither cancellable
-> (`abort` only read the v1 table) nor self-expiring.
+> already be in flight.
 
 ## Read method
 
@@ -102,7 +100,9 @@ attaches.
 ## Handshake & lifecycle methods
 
 `give`/`get` use the same `coin:amount` string convention as v1 (e.g.
-`"btcx:1.0"`); `t1`/`t2` are the two relative timelocks in blocks.
+`"btcx:1.0"`); `t1`/`t2` are the two refund timelocks as absolute UNIX
+timestamps, with the same rules as v1. Both coins must have Taproot, so a
+pair that includes `doge` or `pep` is refused.
 
 | Method | Params | Returns | Mutates |
 |---|---|---|---|
@@ -129,7 +129,14 @@ attaches.
 - `adaptorfund` — broadcast our funding transaction. v2 fundings go out
   **non-replaceable** (no BIP125 signal): the funding txid is committed into
   the pre-signed redeems, so a fee bump is CPFP-via-change, never RBF (see
-  the chapter "Fees, Fee-Bumping & Auto-Refund").
+  the chapter "Fees, Fee-Bumping & Auto-Refund"). Both legs are funded from
+  **confirmed coins only**; when confirmed coins are short but your own
+  unconfirmed change would cover the amount, funding waits (tick event
+  `funding-queued`) and the scheduler retries it each tick.
 - `adaptorredeem` — settle on the cooperative key-path, revealing the adaptor
-  secret.
+  secret. For the initiator this is the reveal, so the call enforces the
+  leg-B gate itself, exactly as the scheduler does: leg B must be visible on
+  chain, pay the negotiated script and amount, be `n_b` confirmations deep,
+  and its payout address must belong to this machine's wallet. Otherwise it
+  errors with `REFUSING to reveal t: …` and nothing is broadcast.
 - `adaptorrefund` — reclaim our funded leg via the single-key timeout path.

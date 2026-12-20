@@ -1,6 +1,6 @@
 # JSON-RPC API
 
-[pactd](Running-pactd) exposes the swap engine over **JSON-RPC 2.0** — 69 methods, grouped below by area with a one-line purpose each. This is an index; the daemon itself serves the authoritative catalog via the `help` method (`pact-cli help`). For full params, returns, and field shapes see the **Pact handbook API part**: <https://github.com/PoC-Consortium/satchel/tree/master/docs/handbook-pact>.
+[pactd](Running-pactd) exposes the swap engine over **JSON-RPC 2.0** — 70 methods, grouped below by area with a one-line purpose each. This is an index; the daemon itself serves the authoritative catalog via the `help` method (`pact-cli help`). For full params, returns, and field shapes see the **Pact handbook API part**: <https://github.com/PoC-Consortium/satchel/tree/master/docs/handbook-pact>.
 
 ## Conventions
 
@@ -46,7 +46,7 @@ A machine restored from the seed alone can rediscover in-flight swaps from encry
 
 | Method | Purpose |
 |---|---|
-| `createmerchant` | Allocate next `m<N>` and make it active (nested mode). |
+| `createmerchant` | Allocate next `m<N>` and make it active (nested mode). Creating switches away from the current merchant, so it is refused under the same fund-safety gate as `loadmerchant`. |
 | `listmerchants` | All merchants + which is active. |
 | `loadmerchant` | Switch active merchant (refused if current has a live swap). |
 | `renamemerchant` | Change a merchant's `label` (`id`, `label`); trimmed, non-empty. Label is the only mutable field, so it's safe even mid-swap. |
@@ -57,23 +57,24 @@ A machine restored from the seed alone can rediscover in-flight swaps from encry
 
 | Method | Purpose |
 |---|---|
-| `listcoins` | All registry coins with capabilities, live status/tip, confirmation depths, the backing `wallet` name, a `nodeless` boolean (`true` = Electrum-connected, wallet on the Pact seed), and — for nodeless coins — the Electrum fleet summary (`servers_total` / `servers_healthy` / `servers_down` / `wallet_server_state`). |
-| `listpairs` | Derived (never curated) tradeable pairs with supported protocols. |
+| `listcoins` | All registry coins with capabilities, live status/tip, confirmation depths, `official` (`false` = loaded from a user-dropped coin pack, not shipped with this build), `fingerprint` (digest of the swap-relevant definition on this network — two clients can trade a coin only if theirs match), the backing `wallet` name, a `nodeless` boolean (`true` = Electrum-connected, wallet on the Pact seed), and — for nodeless coins — the Electrum fleet summary (`servers_total` / `servers_healthy` / `servers_down` / `wallet_server_state`). |
+| `listpairs` | Derived (never curated) tradeable pairs with supported protocols — v1 where both coins have CLTV, v2 where both have Taproot (so pairs with `doge` or `pep` are v1 only). |
 | `validatecoin` | Genesis-hash check of a proposed backend; engine config untouched. |
+| `tlspin` | Inspect or reset the stored trust for a self-signed Electrum server (`ssl://host:port`, then `inspect` or `forget`) — see [Electrum TLS trust](#electrum-tls-trust) below. |
 | `serverstatus` | Per-server Electrum health for one nodeless coin (`url`, `state`, `role` = wallet/view/standby, latency, backoff). A passive in-memory read — never dials or probes. Backs the Network monitor and the active-set failover (see [Configuring Coins](Configuring-Coins)). |
 
 ## Swaps — v1 HTLC
 
 | Method | Purpose |
 |---|---|
-| `listswaps` | All v1 swap records; each carries `source` (`local` = driven here, `foreign` = another machine's, followed read-only) and the `machine_label` of its owning machine. |
+| `listswaps` | All v1 swap records; each carries `source` (`local` = driven here, `foreign` = another machine's, followed read-only), the `machine_label` of its owning machine, and `settled` (`true` once the settlement transaction is buried to the leg's confirmation depth — the engine then stops querying the chain for that record). |
 | `getswap` | One swap record by id. |
 | `listpendingtakes` | Takes awaiting maker initiation. |
 | `listmyoffers` | My posted offers with expiry and lifecycle state — `live` / `taken` / `revoked` / `expired` / `revoked_on_open` (boot-retired, awaiting Satchel's revive dialog). |
 | `offer` | Start a swap as initiator (`give`/`get` = `coin:amount`, `t1`/`t2`). |
 | `acceptoffer` | Accept an offer envelope. |
 | `recv` | Receive/ingest a counterparty envelope. |
-| `fund` | Fund our HTLC leg (broadcasts), then **relays the `funded` envelope to the counterparty** — so a manually-recovered swap notifies the maker just like the automatic auto-fund path (it previously only returned the envelope). The swap still completes via chain-watching even without this message; relay envelopes are accelerators. |
+| `fund` | Fund our HTLC leg (broadcasts), then **relays the `funded` envelope to the counterparty** — so a manually-recovered swap notifies the maker just like the automatic auto-fund path. Swap fundings (v1 and v2) spend **confirmed coins only**: when the confirmed balance is short but coins still confirming would cover the amount, the funding is queued (`funding-queued` event) and retried on later ticks instead of failing. The swap still completes via chain-watching even without the `funded` message; relay envelopes are accelerators. |
 | `redeem` | Redeem the counterparty leg (broadcasts). |
 | `refund` | Refund our funded leg after timeout (broadcasts). |
 | `abort` | Cancel before our leg is funded — routes to a v1 record, a v2 adaptor record, or a pending take (by offer id), whichever matches `swap_id`. |
@@ -85,7 +86,7 @@ v2 adaptor swaps are enabled on **all networks including mainnet** (reviewed). T
 
 | Method | Purpose |
 |---|---|
-| `listadaptorswaps` | All v2 swap records; same `source` / `machine_label` fields as `listswaps`. |
+| `listadaptorswaps` | All v2 swap records; same `source` / `machine_label` / `settled` fields as `listswaps`. |
 | `adaptorinit` | Start a v2 swap as initiator. |
 | `adaptoraccept` | Accept a v2 offer. |
 | `adaptorrecv` | Ingest a v2 envelope. |
@@ -101,12 +102,12 @@ v2 adaptor swaps are enabled on **all networks including mainnet** (reviewed). T
 
 | Method | Purpose |
 |---|---|
-| `boardlistoffers` | Browse one board's offers (`board` = URL or `"nostr"`). Hard-filtered for compatibility: postings from a release speaking an unknown protocol or a different wire epoch never appear (also dropped at Nostr ingest). |
+| `boardlistoffers` | Browse one board's offers (`board` = URL or `"nostr"`). Hard-filtered for compatibility: postings from a release speaking an unknown protocol or a different wire epoch never appear (also dropped at Nostr ingest), and neither does an offer whose coin fingerprint (`give_fp`/`get_fp`) differs from this engine's definition. |
 | `boardstatus` | Per-relay connectivity. |
 | `setblocklist` | Replace the counterparty blocklist (array of x-only hex ids). A blocked peer's takes on my offers are ignored **silently** — no reply, offer stays live; a `take-blocked` log entry is the only trace. |
 | `getblocklist` | The stored blocklist. |
-| `boardpostoffer` | Post an offer; fans out to all configured boards. Rejects an offer if either leg is below the **3,430-sat minimum** (330-sat segwit dust + one redeem's fee at the 20 sat/vB planning rate) — too small to redeem or refund above dust once fees are paid near the deadline. |
-| `boardtake` | Take a posted offer (same 3,430-sat minimum-leg check as `boardpostoffer`). |
+| `boardpostoffer` | Post an offer; fans out to all configured boards. Rejects an offer if either leg is below its chain's minimum — **3,430 sat** on btcx/btc/ltc (330-sat segwit dust + one redeem's fee at the 20 sat/vB planning rate); higher on chains with a flat dust floor and a high fee floor (doge, pep) — too small to redeem or refund above dust once fees are paid near the deadline. |
+| `boardtake` | Take a posted offer. Two minimum-leg checks run: first a flat **3,430 sat** on both legs whatever the coin, then the same per-chain minimum `boardpostoffer` applies (which is the stricter one on doge and pep). The offer's coin fingerprints must match this engine's definitions. |
 | `boardrevoke` | Revoke one of my offers — terminal, from any same-seed machine. |
 | `offerdismiss` | Settle a boot-retired offer (`revoked_on_open`) as plain `revoked` instead of reviving it. Strict: any other state is refused, so a mistargeted id can't retire a live offer. |
 | `revokeoffersforcoin` | Withdraw every live offer whose pair involves a coin (`coin_id`) — Satchel calls it before removing/reconfiguring a coin so its offers de-list cleanly. |
@@ -116,7 +117,7 @@ v2 adaptor swaps are enabled on **all networks including mainnet** (reviewed). T
 | Method | Purpose |
 |---|---|
 | `makeprivateoffer` | Produce a signed `pactoffer1:` slip; never posted to a board. |
-| `takeoffer` | Take a slip received over chat. |
+| `takeoffer` | Take a slip received over chat (per-chain minimum-leg check and coin-fingerprint check as for a board offer). |
 | `listprivateoffers` | My outstanding private offers. |
 | `cancelprivateoffer` | Cancel a private offer. |
 
@@ -128,8 +129,8 @@ v2 adaptor swaps are enabled on **all networks including mainnet** (reviewed). T
 | `estimatesendfee` | Fee preview for the wallet send form. Params: `chain`. Returns `{ min_sat_per_vb, fast, normal, slow }` — raw estimator answers as **decimal sat/vB at full sat/kvB resolution** (e.g. `1.08`) at 1/6/144-block targets, `null` where the estimator has no data. |
 | `getbalance` | Balance for one chain: `balance_sat` (spendable — the only spend gate) plus display-only `pending_sat` and `immature_sat` (money still confirming / immature coinbase). |
 | `getnewaddress` | Fresh HD address for one chain. |
-| `sendtoaddress` | Send from one chain (broadcasts BIP125-replaceable). Params: `chain`, `address`, `amount`, optional `conf_target` (block target, default 6), optional `fee_rate` (explicit **decimal** sat/vB, e.g. `1.08` — wins over `conf_target`; carried internally at sat/kvB resolution, so the fraction is paid, not rounded away). `amount` may be the literal `"all"` to sweep the wallet — the fee then comes out of the swept amount. |
-| `bumpfee` | RBF-bump an unconfirmed wallet send. Params: `chain`, `txid`, `fee_rate` (sat/vB — must beat what the tx pays now). Returns the replacement `txid`. Refuses a txid that funds a live swap — the engine manages those fees itself (see `get`/`setfeepolicy`). Satchel surfaces it for nodeless coins; a node-backed wallet is bumped with the node's own tooling. |
+| `sendtoaddress` | Send from one chain (broadcasts BIP125-replaceable). Params: `chain`, `address`, `amount`, optional `conf_target` (block target, default 6), optional `fee_rate` (explicit **decimal** sat/vB, e.g. `1.08`, above 0 and at most `500`, or ten times the coin's minimum where that is higher — wins over `conf_target`; carried internally at sat/kvB resolution, so the fraction is paid, not rounded away). The address may be bech32/bech32m or legacy base58 (P2PKH/P2SH) of that coin. `amount` may be the literal `"all"` to sweep the wallet — the fee then comes out of the swept amount. |
+| `bumpfee` | RBF-bump an unconfirmed wallet send. Params: `chain`, `txid`, `fee_rate` (whole sat/vB — must beat what the tx pays now). Returns the replacement `txid`. Refuses a txid that funds a live swap — the engine manages those fees itself (see `get`/`setfeepolicy`). Satchel surfaces it for nodeless coins; a node-backed wallet is bumped with the node's own tooling. |
 | `listtransactions` | Wallet activity of an Electrum-connected (nodeless) coin, newest first: `{ txid, direction, amount_sat, fee_sat?, vsize, confirmations, timestamp? }`. Node-backed coins refuse. |
 
 ## Diagnostics

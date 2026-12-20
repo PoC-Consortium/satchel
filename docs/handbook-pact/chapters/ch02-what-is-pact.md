@@ -24,6 +24,8 @@ owns what is the fastest way to navigate the codebase:
 | `pact-cli` | A thin RPC client — a hand-rolled HTTP caller that maps subcommands (and a generic `call`) onto `pactd` methods. The integrator's command line. |
 | `pact-proto` | The wire format and crypto primitives: signed envelopes, canonical JSON, BIP340 signatures, recipient-sealed relay blobs (`PACTSEALED1`), and private-offer slips. |
 | `pact-nostr` | Pure mapping between Pact envelopes and Nostr events (public offer adverts as kind `31510`, gift-wrapped relay messages as kind `1059`). Mapping and crypto only — no relay I/O. |
+| `pact-coins` | The coin registry (`pact/coins`): the coin-pack reader and validator, the capability flags, the per-coin swap policy and the coin fingerprint. |
+| `coin-packs` | The coin packs themselves (`coins/<id>/coin.toml` + icon): the shipped ones embedded at compile time, plus the loader for user-dropped pack folders. It only carries files; parsing is `pact-coins`' job. |
 
 > **Note** — `libswap` is where you look to verify how a swap is constructed;
 > `pactd` is where you look to verify how it is *driven* and *persisted*. The
@@ -63,8 +65,9 @@ Pact is a swap *executor*, and nothing more. It is important to be precise about
 the boundaries:
 
 - **No custody.** Pact never holds your coins on your behalf in any account.
-  Your funds are either in your own node's wallet or locked in a swap output
-  that only you or your counterparty can spend — enforced by the chain, not by
+  Your funds are either in your own wallet (your node's wallet, or for an
+  Electrum-connected coin the wallet derived from your seed) or locked in a
+  swap output that only you or your counterparty can spend — enforced by the chain, not by
   Pact.
 - **No matching engine.** Pact does not pair buyers with sellers. It posts an
   offer to a transport and takes an offer from one; *finding* the offer is the
@@ -87,8 +90,11 @@ protocol and a daemon, not a venue.
 ## The first pair
 
 The first supported trading pair is **BTCX ↔ BTC**, where *BTCX* is
-Bitcoin-PoCX. More coins follow — Litecoin (LTC) was the first added third coin
-— and new Bitcoin-Core-compatible chains can be added as data without
-recompiling the engine (see the chapter *Coins, Pairs & Capabilities*). For the
-shipped BTCX ↔ BTC pair the engine selects the v1 HTLC protocol by default; the
-v2 adaptor protocol is used for Taproot pairs that lack an HTLC option.
+Bitcoin-PoCX. The engine ships five coin packs today — BTCX, Bitcoin,
+Litecoin, Dogecoin and Pepecoin, any two of which form a pair; the Satchel app
+shows BTCX, BTC and LTC by default, and its users can show Dogecoin and
+Pepecoin with the expert option "Show all coins". New Bitcoin-Core-compatible chains can be added as data without recompiling the engine (see the chapter *Coins,
+Pairs & Capabilities*). For the shipped BTCX ↔ BTC pair the engine selects the
+v1 HTLC protocol by default; the v2 adaptor protocol is opt-in for pairs whose
+two chains both have Taproot, and is not available on a pair that includes
+Dogecoin or Pepecoin.

@@ -17,7 +17,11 @@ cd harness
 python test_runner.py                # the full regtest e2e set
 python tests/swap_v1.py              # BTCX↔BTC v1 scenarios only
 python tests/swap_v2_adaptor.py      # v2 adaptor scenarios only
+python tests/dogefam.py              # Dogecoin/Pepecoin scenarios (needs their
+                                     # nodes + ElectrumX, see harness/README.md)
 ```
+
+The coin packs under `coins/` are embedded at compile time (the `coin-packs` crate), so a changed or added shipped pack needs a rebuild of the engine and the app.
 
 Run the daemon and drive it with the CLI (see [Running pactd](Running-pactd) and [pact-cli](pact-cli)):
 
@@ -52,11 +56,23 @@ cd ..        && cargo tauri build               # full bundle
 #            or cargo build                       (plain executable, bundling off)
 ```
 
+### Building another brand
+
+The app, its UI and `pact-cli` read one environment variable, `SATCHEL_BRAND` — the name of a folder under `brands/` (default `satchel`). For any brand other than `satchel`, write the Tauri config overlay first and pass it to the bundler:
+
+```sh
+export SATCHEL_BRAND=<name>
+node brands/tauri-config.mjs <name>     # writes satchel/tauri.brand.conf.json
+cd satchel && cargo tauri build --config tauri.brand.conf.json
+```
+
+Without `SATCHEL_BRAND` everything builds as Satchel and no overlay is needed. `pactd` carries no brand and is the same binary for every face. The release workflow builds one brand per run (workflow input `brand`, or the repository variable `SATCHEL_BRAND`). See [`brands/README.md`](https://github.com/PoC-Consortium/satchel/blob/master/brands/README.md) and [Adding Coins and Brands](Adding-Coins-and-Brands).
+
 > **Warning — `ui/dist` embedding gotcha.** Tauri embeds `ui/dist` into the Rust binary at **compile time**. `cargo tauri build` re-runs the frontend build for you, but a plain `cargo build` / `cargo run` does **not** — it will ship a stale (or missing) UI unless you run `npm run build` first. Use `cargo tauri dev`, which serves Vite directly.
 
 > **Note — sidecar staging.** The Tauri config lists `pactd` and `pact-cli` as `externalBin` sidecars, so a dev/build run refuses to start unless `satchel/binaries/<name>-<host-triple>.exe` exist. The playground (`python -m play`) stages these by copying fresh debug binaries.
 
-> **Note — install locations (Windows).** Satchel stores its config and seed under **`%LOCALAPPDATA%`** (machine-bound — the seed must not roam; it was previously under Roaming `%APPDATA%`). The per-user installer also appends the install dir to your user **PATH**, so `pact-cli`/`pactd` run from any terminal — open a **new** terminal after installing for the change to take effect.
+> **Note — install locations (Windows).** Satchel stores its config and seed under **`%LOCALAPPDATA%`** (machine-bound — the seed must not roam). The per-user installer also appends the install dir to your user **PATH**, so `pact-cli`/`pactd` run from any terminal — open a **new** terminal after installing for the change to take effect.
 
 ## One-shot regtest playground
 
@@ -74,4 +90,4 @@ One flag-composed entrypoint brings up the whole stack and blocks on the Satchel
 
 ## See also
 
-- [Running pactd](Running-pactd) · [Self-Hosting a Corkboard](Self-Hosting-Corkboard) · [Satchel User Guide](Satchel-User-Guide)
+- [Running pactd](Running-pactd) · [Self-Hosting a Corkboard](Self-Hosting-Corkboard) · [Satchel User Guide](Satchel-User-Guide) · [Adding Coins and Brands](Adding-Coins-and-Brands)

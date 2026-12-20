@@ -14,7 +14,9 @@ binaries land.
 - **Python 3**, for the end-to-end harness scripts under `pact/harness/`.
 - A **`bitcoin-pocx` build** providing the regtest BTCX and BTC nodes the
   harness spins up. The harness drives real `bitcoind`-shaped nodes on regtest;
-  it does not mock the chain.
+  it does not mock the chain. Individual suites need more: the Dogecoin-family
+  suite needs `dogecoind`, `pepecoind` and ElectrumX (see the chapter "Testing
+  & the Regtest Harness").
 
 > **Note** — The desktop app **Satchel** adds a Node/npm + Tauri toolchain on
 > top of this. That build is covered in the *Satchel User Handbook*; this
@@ -26,9 +28,24 @@ From the `pact/` directory:
 
 ```sh
 cd pact
-cargo build          # build libswap, pactd, pact-cli
+cargo build          # build pact-coins, libswap, pactd, pact-cli
 cargo test           # unit tests + protocol-vector tests (v1 + v2)
 ```
+
+### What is fixed at compile time
+
+- **The shipped coins.** The `coin-packs` crate (repository root, a path
+  dependency of `pact-coins`) has a `build.rs` that reads `coins/index.toml`
+  and embeds every listed `coins/<id>/coin.toml` and icon into the binary. To
+  ship another coin, add its folder and its id to `index.toml` and rebuild;
+  the pack tests in `coin-packs` and `pact-coins` check that it parses. Coins
+  added at runtime with `--coins-dir` need no build but load as unofficial.
+- **The brand, for `pact-cli` only.** `pact-cli` reads the brand profile
+  selected by the `SATCHEL_BRAND` environment variable (default `satchel`,
+  i.e. `brands/satchel/brand.json`) so it can find that app's managed daemon:
+  the app identifier and the per-network RPC ports. `pactd` and `libswap`
+  are brand-free and build identically whatever the variable says. Building
+  the branded desktop app is described in `brands/README.md`.
 
 `cargo test` runs the unit tests across the workspace and the deterministic
 **protocol-vector** tests. Those vector tests
@@ -41,7 +58,7 @@ must stay green.
 ## Running the end-to-end harness
 
 The harness performs complete swaps on regtest against real nodes — the highest-fidelity
-check that the engine works end to end:
+check that the engine works end to end. Continuing from `pact/`:
 
 ```sh
 cd harness
@@ -66,7 +83,8 @@ litecoind), the reveal depth-gate, and the v2 Corkboard flow.
 > `Harness(with_ltc=True)`. The harness uses `setmocktime` to advance median
 > time on both chains, so timelock-dependent paths (refund, deadline gates) can
 > be tested deterministically without waiting in real time. Each scenario gets
-> a fresh stack, restored from a funded-datadir cache — see ch26.
+> a fresh stack, restored from a funded-datadir cache — see the chapter
+> "Testing & the Regtest Harness".
 
 ## Building Corkboard
 
@@ -98,6 +116,10 @@ example:
 cargo run -p pactd -- --data-dir ./data --coin btcx=<rpc-url> --coin btc=<rpc-or-electrum-url>
 cargo run -p pact-cli -- --data-dir ./data getinfo
 ```
+
+Both default to `--network regtest`. Started like this on an empty directory,
+the daemon runs in the flat layout with **no seed yet**: add `--auto-init`, or
+call `createseed` / `importseed` once it is up.
 
 The next chapter, *Running pactd*, covers the daemon's full command line, RPC
 authentication, and the scheduler in detail.

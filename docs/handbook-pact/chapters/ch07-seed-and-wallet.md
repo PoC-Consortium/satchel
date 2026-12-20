@@ -13,17 +13,19 @@ established, by one of these routes:
 - `createseed` — generate and persist a fresh seed; the mnemonic is returned
   **once** and never again.
 - `importseed` — install an existing BIP39 mnemonic.
-- `--auto-init` — at boot, `pactd` creates the seed and state on first run
-  (flat layout) if none exists. Used by launchers like Satchel.
-- `PACT_PASSPHRASE` — supplies the passphrase to *open an encrypted seed* at
-  boot; it does not create one.
+- `--auto-init` — at boot, `pactd` creates a 12-word seed and state on first
+  run (flat layout) if none exists; with `PACT_PASSPHRASE` set, that seed is
+  encrypted under it.
+- `PACT_PASSPHRASE` — supplies the passphrase to *open a passphrase-encrypted
+  seed* at boot. On its own it does not create one.
 
 Once established, the seed is **never written in plaintext**. It lands in one of
 three at-rest states:
 
-- **Passphrase-encrypted** (`PACTSEEDv1`) — created with a passphrase, in which
-  case it lands *locked* and stays unusable until you `unlock` it (or supply
-  `PACT_PASSPHRASE` at boot).
+- **Passphrase-encrypted** (`PACTSEEDv1`) — created or imported with a
+  passphrase. The daemon that created it holds the passphrase in memory, so
+  the seed is usable at once; after every restart it is *locked* and stays
+  unusable until you `unlock` it (or supply `PACT_PASSPHRASE` at boot).
 - **Machine-key encrypted** (`PACTSEEDv2-keyring`, Windows/macOS) — a
   no-passphrase seed wrapped under a random key held in the OS keystore. It
   *auto-unlocks* from the keystore, so it is encrypted-but-never-*locked*: the
@@ -44,8 +46,9 @@ The daemon reports exactly where it stands through `WalletStatus`:
 (`PACTSEEDv2-keyring`) seed reports `encrypted: true` but is never `locked` — it
 auto-unlocks from the OS keystore — while an obfuscated seed reports
 `encrypted: false`. `unlock` verifies a passphrase by trial-decryption and then
-holds it in memory for the process lifetime; `walletstatus` and `getinfo` both
-surface these three flags.
+holds it in memory for the process lifetime (on a seed that is not
+passphrase-encrypted it errors with `seed is not passphrase-encrypted — no
+unlock needed`); `walletstatus` and `getinfo` both surface these three flags.
 
 > **Note** — A no-passphrase seed is convenient (auto-unlock, refunds survive a
 > reboot with nothing to type) and, on Windows/macOS, is encrypted at rest under
@@ -74,6 +77,10 @@ per-file salt. Both `PACTSEEDv2` wraps also use **ChaCha20-Poly1305**: the
 `<key_id>` (the entry survives a same-machine folder move but not a copy to
 another machine — by design); the `-obfs` form under a constant key that ships in
 the binary, so it is *not* a secret and counts as unencrypted.
+
+These three are the only forms the engine writes. A bare plaintext mnemonic
+found in `seed.mnemonic` is still read, and is re-wrapped in place (keyring
+or obfuscation) the next time the store opens.
 
 > **Warning** — Seed installation is non-overwriting and atomic: `install_seed`
 > **refuses to overwrite** a seed it can still read, and writes via a temp file
@@ -125,11 +132,16 @@ supports two layouts:
   switch between them at runtime.
   This is the layout Satchel uses to manage several trading identities.
 
-> **Warning** — Switching identities has a fund-safety guard: `loadmerchant`
-> and `unloadmerchant` **refuse to switch away from a merchant that has a live
-> (non-terminal) swap**. This prevents you from orphaning a swap that still needs
-> its scheduler ticks to redeem or refund. Finish, refund, or let the swap reach
-> a terminal state before switching away.
+> **Warning** — Switching identities has a fund-safety guard: `createmerchant`,
+> `loadmerchant` and `unloadmerchant` all **refuse to switch away from a
+> merchant that has a live swap** (`merchant <id> has a live swap (<swap_id>
+> in state <state>) …`). "Live" covers both protocols and means any
+> non-terminal swap this machine drives, plus a `completed` or `refunded` one
+> whose settlement transaction is not yet buried (`settled: false`). Swaps
+> merely *followed* from another machine do not count, and if the swap list
+> cannot be read the switch is refused. This prevents you from orphaning a
+> swap that still needs its scheduler ticks to redeem, refund or fee-bump.
+> Wait for the swap to settle before switching away.
 
 The `--merchants` flag is ignored once a flat seed already exists in the
 data-dir root — an existing flat install stays flat.
@@ -150,16 +162,23 @@ mode):
 | `merchants.json` | The merchant manifest (parent data dir, nested mode only). |
 | `logs/pactd.log.<date>` | Rolling daily log files (data-dir root). Secret-free; see the chapter "Running pactd". |
 
+On Linux and macOS the data directory and its sub-directories are created
+owner-only (`0700`) and the files directly inside them are set to `0600`;
+the modes are repaired on every start, and a data directory that is a
+symbolic link is refused. On Windows the directory inherits its parent's
+access control.
+
 The SQLite database is the engine's durable state. At a high level its tables
 are: `swaps` and `adaptor_swaps` (the v1 and v2 swap records), `meta`
-(counters, the board `relay_cursor`, and private offers), `pending_takes`,
+(counters, the board `relay_cursor` and Nostr since-cursors, private offers,
+and the counterparty blocklist), `pending_takes`,
 `nonce_sessions` (the v2 MuSig2 use-once nonce state machine), `my_offers`, and
 the Nostr `nostr_outbox` / `nostr_inbox` / `nostr_offer_cache` tables.
 
-> **Note** — Records are strict: a missing required field fails the load rather
-> than silently defaulting. There is no serde-default migration path — this is a
-> deliberate "no backward compatibility" stance, so do
-> not hand-edit the SQLite state and expect old shapes to be tolerated.
+> **Note** — Swap records are JSON blobs. Fields added by later releases
+> default when absent, so an older database loads; a record missing one of the
+> original required fields fails the load rather than being guessed at. There
+> is no schema-migration tooling, so do not hand-edit the SQLite state.
 
 ## Seed-only swap rescue (#54)
 
@@ -212,20 +231,16 @@ can never reuse a completed swap's keys.
 ### Anchored participant keys
 
 Restoring on a new machine has to re-derive the **participant's** swap keys
-too — not just the initiator's. Since rc8, the two roles index their keys
-differently (spec §4.2): the initiator still uses its local counter `i`, but
+too — not just the initiator's. The two roles index their keys
+differently (spec §4.2): the initiator uses its local counter `i`, but
 the participant derives its swap and refund keys from the swap's own public
 anchor (`H` for v1, the adaptor point `T` for v2) via a hardened tagged-hash
 path, needing no counter at all. Two machines holding the same seed therefore
 derive the identical key for the identical swap, and can never issue one key
 for two different swaps. `swap_index` is `Option<u32>` in both record types —
-`None` means "participant, anchored." Existing pre-rc8 records keep their
-original counter-based derivation; this is fully backward compatible with
-databases created before this change.
+`None` means "participant, anchored."
 
-> **Warning** — Only swaps **started on rc8 or later** are covered — a swap
-> already in flight when you upgrade was never snapshotted and is not
-> retroactively rescuable. And a v2 **maker** wiped in the narrow window
+> **Warning** — A v2 **maker** wiped in the narrow window
 > between `accepted` and `signed` cannot complete the swap even after
 > restoring: the assembled adaptor signatures are the one datum that isn't
 > seed- or chain-derivable, and re-running the MuSig2 handshake is

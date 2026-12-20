@@ -3,7 +3,7 @@
 One line each, for both users and developers.
 
 - **Atomic swap** — a cross-chain trade where either both legs complete or neither does; no third party ever custodies the coins.
-- **HTLC** — Hash Time-Locked Contract; the v1 swap output, spendable by a hash preimage before a timelock or refunded after it.
+- **HTLC** — Hash Time-Locked Contract; the v1 swap output, spendable by a hash preimage before a timelock or refunded after it. P2WSH on SegWit chains, P2SH-wrapped on chains without SegWit (Dogecoin, Pepecoin).
 - **Adaptor signature** — a signature missing one secret offset; revealing the offset (the adaptor secret) completes it and, on-chain, leaks that secret to the counterparty. Basis of the v2 swap.
 - **MuSig2** — a 2-round Schnorr multisignature scheme; v2 legs are co-signed 2-of-2 with it.
 - **Taproot / tapleaf** — Bitcoin's Schnorr+Merkle output type; v2 uses a key-path spend for the cooperative redeem and a *tapleaf* script for the timelock refund.
@@ -29,5 +29,10 @@ One line each, for both users and developers.
 - **RPC** — the loopback JSON-RPC 2.0 interface `pactd` exposes (default port 9737).
 - **Pair** — a tradeable coin combination (e.g. BTCX ↔ BTC), derived from the coins you have configured.
 - **Base / quote** — order-book convention: price is quoted as units of the *quote* coin per one unit of the *base* coin.
+- **Coin pack** — the folder that defines a coin (`coins/<coin_id>/` with `coin.toml` + icon). Shipped packs are compiled into the engine of every build; a brand's `coins` list decides which of them its app shows by default (Satchel: BTCX, BTC, LTC); the user can show the rest with the **Show all coins** expert option.
+- **Unofficial coin** — a coin loaded from a pack the user added, not one shipped with the build; labelled **Unofficial**, tradeable only with someone holding the same pack.
+- **Coin fingerprint** — a short digest of a coin's swap-relevant definition (id, network, genesis hash, decimals, capabilities, lock-time skew), carried in offers and handshakes; clients refuse each other on mismatch.
+- **Electrum-only coin** — a coin with no own-node option (Dogecoin, Pepecoin); it connects through Electrum servers with the wallet on the Pact seed. Satchel hides both by default; **Show all coins** (**Settings → Coins → Expert options**) shows them.
+- **Brand / face** — a build-time profile (name, identifier, ports, theme, the coins shown by default, and optionally its own interface wording per language in `wording/<language>.json`) that gives the app another look; every face runs the same engine on the same network. The Satchel brand shows BTCX, BTC and LTC of the five shipped coins by default; its users can show the other two with **Show all coins**.
 - **BTCX / PoCX** — Bitcoin-PoCX; the first supported asset, traded against BTC.
 - **pactd / Pact / Satchel** — `pactd` is the engine daemon (≈ `bitcoind`); **Pact** is the engine project (`libswap` + `pactd` + `pact-cli`); **Satchel** is the desktop app (≈ `bitcoin-qt`).

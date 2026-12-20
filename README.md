@@ -6,16 +6,32 @@ desktop app. Keys never leave your machine; what's hosted sees only signed
 offers and encrypted blobs.
 
 Swap directly with a counterparty: the chain enforces the deal, so neither side
-can cheat and no third party ever holds your coins. The first supported pair is
-**BTCX ↔ BTC**; more coins follow.
+can cheat and no third party ever holds your coins. The engine ships five coin
+packs — **BTCX** (Bitcoin-PoCX), **BTC**, **LTC**, **DOGE** and **PEP**
+(Pepecoin); the Satchel app shows BTCX, BTC and LTC by default, tradeable in
+any combination; Dogecoin and Pepecoin can be shown with the expert option
+**Show all coins** (Settings → Coins).
+
+Coins are data, not code: each is a **coin pack** under [`coins/`](coins/), and a
+pack you add yourself loads as an unofficial coin. The app can be built under
+another name and look as a **brand** under [`brands/`](brands/); a brand also
+picks which shipped coins its app shows by default (users can show all of
+them) and may reword the interface per language, and every brand trades on
+the same network. See
+[Adding Coins and Brands](docs/wiki/Adding-Coins-and-Brands.md).
 
 - Handbooks: [docs/handbook-pact/](docs/handbook-pact/) (developers & integrators) and [docs/handbook-satchel/](docs/handbook-satchel/) (users)
 - Plan: [docs/TRADING_ROADMAP.md](docs/TRADING_ROADMAP.md)
 - Protocol spec: [spec/](spec/)
 
 > **Status:** live. Both swap protocols — v1 (hash-locked HTLC) and v2
-> (Taproot/MuSig2 adaptor) — are reviewed and running on mainnet. v1
-> is the default; v2 is selected automatically for Taproot-only pairs.
+> (Taproot/MuSig2 adaptor) — are reviewed and running on mainnet. The maker
+> chooses per offer: v1 ("Standard") is the default, and v2 ("Private") can be
+> picked instead whenever both coins have Taproot (BTCX, BTC, LTC — every
+> pair the Satchel app shows by default). Pairs that include Dogecoin or
+> Pepecoin (no SegWit, no Taproot; hidden in Satchel by default) run v1 only,
+> as P2SH-wrapped
+> HTLCs.
 
 ## How it works
 
@@ -32,12 +48,14 @@ Three moving parts, with a hard wall between them:
   │      │ owns BIP39 seed,     │ sealed  │   instance               │
   │      │ keys, refunds        │  blobs  │   (self-hostable)        │
   │      ▼                      │         │                          │
-  │  BTCX node + BTC backend    │         └──────────────────────────┘
+  │  Coin nodes or Electrum     │         └──────────────────────────┘
   └─────────────────────────────┘
 ```
 
 1. **Pact** (the engine) runs locally, holds your keys, builds and watches the
-   swap transactions, and auto-refunds if a counterparty walks away.
+   swap transactions, and auto-refunds if a counterparty walks away. It reaches
+   each coin through your own node or through Electrum servers, your choice
+   per coin (Dogecoin and Pepecoin: Electrum only).
 2. A **transport** carries identity-signed offers and forwards encrypted
    coordination blobs. It never matches, executes, custodies, or charges, and
    operators see ciphertext only. Satchel speaks two, side by side:
@@ -60,10 +78,14 @@ posted on the **corkboard**, settled into your **satchel**. Deliberately no
 | [`spec/`](spec/) | — | Atomic-swap protocol spec (v1 HTLC + v2 adaptor) and deterministic test vectors, written so third parties can implement independently. |
 | [`pact-proto/`](pact-proto/) | — | Wire format + crypto primitives: signed envelopes, canonical JSON, BIP340, recipient-sealed relay blobs (`PACTSEALED1`), private-offer slips. |
 | [`pact-nostr/`](pact-nostr/) | — | Maps Pact envelopes ↔ Nostr events (public offer adverts kind `31510`, gift-wrapped relay messages kind `1059`). Pure mapping + crypto, no relay I/O. |
-| [`pact/`](pact/) | **Pact** | The swap engine (Rust workspace): `libswap` (HTLC/adaptor logic + state machine), `pactd` (local JSON-RPC daemon, SQLite, auto-refund + RBF fee-bump scheduler), `pact-cli` (thin RPC client). |
-| [`corkboard/`](corkboard/) | **Corkboard** | Self-hostable order board: a single axum + SQLite/Postgres binary that stores signed offers and blind-relays encrypted blobs. The alternative transport to Nostr (Bisq-style, many operators). |
+| [`pact/`](pact/) | **Pact** | The swap engine (Rust workspace): `libswap` (HTLC/adaptor logic + state machine), `pact-coins` (the coin registry), `pactd` (local JSON-RPC daemon, SQLite, auto-refund + RBF fee-bump scheduler), `pact-cli` (thin RPC client). |
+| [`coins/`](coins/) | — | Coin packs: one folder per coin (`coin.toml` + icon). The shipped ones are embedded into engine and app at compile time by the [`coin-packs/`](coin-packs/) crate; which of them an app shows by default is its brand's choice. See [`coins/README.md`](coins/README.md). |
+| [`brands/`](brands/) | — | Brand profiles: one folder per face of the app, picked at build time with `SATCHEL_BRAND` (default `satchel`), including the list of shipped coins it shows by default (Satchel: btcx, btc, ltc; users can show all) and optional interface wording per language. `pactd` carries no brand. See [`brands/README.md`](brands/README.md). |
+| [`brand/`](brand/) | — | Small build-script crate that reads the selected brand's `brand.json` and hands it to the app and `pact-cli` as compile-time values; its tests validate every brand and keep the engine brand-free. |
+| [`corkboard/`](corkboard/) | **Corkboard** | Self-hostable order board: a single axum + SQLite binary that stores signed offers and blind-relays encrypted blobs. The alternative transport to Nostr (Bisq-style, many operators). |
 | [`satchel/`](satchel/) | **Satchel** | Desktop app (Tauri shell + React/Vite/TypeScript/MUI frontend). Bundles and supervises `pactd`; per-coin wallet cards with send/receive. Owns the GUI, never the swap logic. |
-| [`tools/`](tools/) | — | Dev tooling (e.g. `relay-prober` for Nostr relay eligibility) and playground scripts. |
+| [`crier/`](crier/) | — | Read-only Discord/Telegram bot that announces the public order book from the Nostr relays (`/book`, `/top`, `/status`). Holds no funds and no identity. See [`crier/README.md`](crier/README.md). |
+| [`tools/`](tools/) | — | Dev tooling (`relay-prober` for Nostr relay eligibility). |
 | [`docs/`](docs/) | — | The **Pact** and **Satchel** handbooks (Markdown → PDF), the GitHub **wiki** pages (staged for `satchel.wiki.git`), and the product roadmap. |
 
 ## Building
@@ -84,8 +106,10 @@ Everything is Rust (cargo); Satchel's frontend adds a Node/Vite layer.
 ```sh
 cd pact
 cargo build && cargo test            # unit + protocol-vector tests (v1 + v2)
-python harness/test_swap_e2e.py      # full BTCX↔BTC swap on regtest
-python harness/test_adaptor_swap.py  # v2 adaptor-swap end to end
+cd harness
+python test_runner.py                # the full regtest e2e set
+python tests/swap_v1.py              # BTCX↔BTC v1 scenarios only
+python tests/swap_v2_adaptor.py      # v2 adaptor scenarios only
 ```
 
 Run the daemon and drive it with the CLI:
@@ -127,21 +151,27 @@ cd ..        && cargo tauri build               # full bundle
 > [`satchel/README.md`](satchel/README.md) for build notes and a manual
 > click-through.
 
+To build another brand, set `SATCHEL_BRAND=<name>`, run
+`node brands/tauri-config.mjs <name>` and pass
+`--config tauri.brand.conf.json` to `cargo tauri build`
+(see [`brands/README.md`](brands/README.md)).
+
 ### One-shot regtest playground
 
 ```sh
-./tools/playground-cork.ps1            # regtest nodes + Corkboard + headless
-                                       # counterparties, then launches Satchel
-./tools/playground-nostr.ps1           # same, but over a local Nostr relay
-                                       # (no board)
-./tools/playground-nostr-nodeless.ps1  # Nostr + nodeless: wallets on the Pact
-                                       # seed via local electrs (LTC as the
-                                       # one local-node coin)
+cd pact/harness
+python -m play                                 # regtest nodes + Corkboard + headless
+                                               # counterparties, then launches Satchel
+python -m play --board nostr                   # same, but over a local Nostr relay
+                                               # (no board)
+python -m play --board nostr --btcx nodeless   # Nostr + nodeless: wallets on the Pact
+                                               # seed via local electrs (LTC as the
+                                               # one local-node coin)
 ```
 
-Each script builds and brings up the whole stack, then blocks on the Satchel
-window — close it and everything is torn down automatically (`-Down` force-tears
-a stale run; teardown is PID/port-only).
+One entrypoint builds and brings up the whole stack, then blocks on the Satchel
+window — close it and everything is torn down automatically (`python -m play
+--down` force-tears a stale run; teardown is PID/port-only).
 
 ## Technology
 

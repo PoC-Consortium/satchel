@@ -11,7 +11,8 @@ on a clock.
 Two protocol versions ship today, both running on every network:
 
 - **v1 (`pact-htlc-v1`)** — classic hash-timelock contracts (HTLCs) over
-  P2WSH outputs. See the chapter "v1 HTLC Swaps".
+  P2WSH outputs, or P2SH outputs on a chain without SegWit. See the chapter
+  "v1 HTLC Swaps".
 - **v2 (`pact-htlc-v2`)** — Taproot outputs with a MuSig2 adaptor-signature
   binding. See the chapter "v2 Taproot/MuSig2 Adaptor Swaps".
 
@@ -28,8 +29,9 @@ Every swap has exactly two parties, and the roles are fixed for the duration:
 | *Initiator* | `Initiator` (Alice) | the maker — posts the offer | chain **A** | `T1` (later) | yes |
 | *Participant* | `Participant` (Bob) | the taker — accepts the offer | chain **B** | `T2 < T1` (earlier) | no |
 
-`Role` is defined in `swap.rs:50-57` (v1) and the same Alice-funds-A /
-Bob-funds-B convention is documented in `adaptor_swap.rs:5-8` (v2).
+`Role` is the `swap::Role` enum in `swap.rs` (v1), and the same
+Alice-funds-A / Bob-funds-B convention is stated in the module header of
+`adaptor_swap.rs` (v2).
 
 The asymmetry is the whole point of the design:
 
@@ -57,9 +59,8 @@ live swap on a fixed interval and takes whatever action the current state and
 the chain clock allow. The operator does not poll, click "redeem", or watch
 the mempool — the engine does.
 
-The loop is `Engine::tick`, which fans out to one handler per swap
-(`engine.rs:2581`). For v1 each swap is advanced by `tick_one`
-(`engine.rs:2654`); for v2 by `adaptor_tick_one` (`engine.rs:2614-2620`). The
+The loop is `Engine::tick` (`engine.rs`), which fans out to one handler per
+swap: `Engine::tick_one` for v1 and `Engine::adaptor_tick_one` for v2. The
 interval is set by the `--tick-secs` flag.
 
 On each tick, for each swap, the engine:
@@ -77,17 +78,86 @@ secret and redeems leg A; and either party's daemon fires the timelock refund
 the moment its deadline passes and the output is still unspent — all without
 human intervention, and all while the operator is offline-tolerant within the
 timelock margins (see the chapter "Timelocks & Action Deadlines"). The
-per-role, per-state arming lives in `engine.rs:2666-2774` for v1.
+per-role, per-state arming lives in `Engine::tick_one_inner` for v1 and
+`Engine::adaptor_tick_one_inner` for v2.
 
 > **Warning** — Because the engine acts on a clock, a daemon that is *down*
 > across a critical deadline cannot fire its refund. The action-deadline
-> margins (fund 3h / reveal 2h / redeem-A 1h on mainnet) exist precisely to
+> margins (fund 3h / reveal 2h / redeem-A 1h on mainnet and testnet, each
+> widened by the lock-time skew of a chain without BIP113) exist precisely to
 > give a recovering daemon slack. Keep `pactd` running for the life of any
 > swap you have funded. See the chapter "Timelocks & Action Deadlines".
 
+### Which records a machine drives
+
+The scheduler drives only the records this machine owns: those created under
+its own derive scope, and those it has explicitly taken over (`adopted`). The
+test is `Engine::drives`. Any other record is another machine's swap on the
+same seed, imported from its relay snapshot as a *followed* record. A
+followed record is observed read-only (`Engine::follow_one` /
+`follow_adaptor_one`): the engine reads the chain to show its progress and
+purges it once it is deeply terminal, but never funds, redeems or refunds it.
+
+`takeover` (`Engine::take_over_swap`) is the one door through that wall. It
+sets `adopted`, and before the first driving tick it fast-forwards the
+record to what the chain shows, so a swap that already settled becomes
+history instead of being driven again. For v2 it also reports whether the
+adoption is refund-only: the cooperative redeem pays an address fixed at
+signing time, and if this machine's wallet does not own it (or cannot prove
+that it does), the swap is adopted but rides to its timelock refund. The
+check is repeated every tick. Two live machines driving one swap can
+double-fund it, so take over only when the other machine is stopped.
+
+### Reconcile before drive
+
+A driven record is never advanced from its stored state alone. Once per
+process start — and again whenever a drive arm finds a leg it tracks
+unexpectedly spent — the engine first classifies both legs on chain
+(`Engine::reconcile_driven_v1` / `reconcile_driven_v2`, the same
+classification the follower uses). If both legs are conclusively spent and
+our own settlement is buried to its confirmation depth, the terminal state is
+written locally with no broadcast and the drive is skipped for that tick.
+Otherwise the swap is driven as usual; an inconclusive or shallow view is
+simply retried on the next tick. This is what keeps a machine restarted
+after a same-seed standby finished its swap from arming a refund against an
+already-spent leg.
+
+The same pass is re-armed (`Engine::request_reconcile`) when a settlement
+rebroadcast or fee bump is rejected because its inputs are already spent
+(tick event `settlement-conflict`). If the HTLC was in fact spent by another
+version of our own settlement — the pre-bump transaction won the mining
+race against its RBF replacement — the record is re-pointed at the winner
+(`settlement-pointer-heal`) and nursing continues. A stale *funding* pointer
+left by a funding fee bump is healed the same way on v1
+(`funding-pointer-resync`): the live HTLC output is found again by its script
+and the refund is re-signed against it.
+
+### Fundings spend confirmed coins only
+
+Both protocols fund a leg from **confirmed** wallet coins only. A funding
+that chained on unconfirmed change could be orphaned for good if its parent
+were later fee-bumped by replacement. When confirmed coins are short but the
+total, own pending change included, covers the amount, funding is *queued*
+rather than failed: the auto-fund arms report `funding-queued` and retry
+each tick, and the pre-funding timeout keeps waiting for as long as the leg's
+fund window is open. One confirmation normally frees the queue.
+
+### The settled latch
+
+`Completed` and `Refunded` are not the end of the engine's work: the
+settlement transaction still has to confirm, and until it does the scheduler
+re-broadcasts and fee-bumps it. Once it is buried to the leg's own depth
+(`n_a` / `n_b`, the depth the swap already trusted for its locks) the record's
+`settled` flag is set, one `settled` tick event is emitted, and the record is
+never queried on chain again: `tick_one`, `adaptor_tick_one` and the progress
+snapshot all return early for it. The cost of a tick therefore follows the
+number of live swaps, not the length of a merchant's history. The same flag
+is what the merchant-switch guard reads (see the chapter "Seeds, Wallets &
+Merchants").
+
 ## v1 state machine — `swap::State`
 
-The v1 lifecycle is `swap::State` (`swap.rs:61-72`). The happy path is a
+The v1 lifecycle is the `swap::State` enum (`swap.rs`). The happy path is a
 straight line; the two refund/abort states branch off from any funded state,
 driven by the clock rather than by a message.
 
@@ -122,7 +192,7 @@ driven by the clock rather than by a message.
 ```
 
 - `Created → Accepted`: the offer is taken; both parties now hold enough
-  parameters (`SwapParams`, `swap.rs:74-91`) to reconstruct **both** HTLCs
+  parameters (the `SwapParams` struct in `swap.rs`) to reconstruct **both** HTLCs
   byte-for-byte and verify the counterparty's script locally.
 - `Accepted → FundedA`: Alice broadcasts the chain-A funding transaction.
 - `FundedA → FundedB`: Bob, having verified leg A on chain, funds leg B.
@@ -131,14 +201,17 @@ driven by the clock rather than by a message.
 - `RedeemedB → Completed`: Bob's daemon scans the chain-B spend, extracts `s`,
   and redeems leg A.
 - `Refunded` is reachable from `FundedA` or `FundedB` when a refund timelock
-  matures and the corresponding HTLC is still unspent. `Aborted` covers
-  pre-funding handshake or validation failures — including a `Created` swap
-  whose accept never arrives, which self-aborts at the 15-minute pre-funding
-  timeout (`PRE_FUNDING_TIMEOUT_SECS`) rather than lingering.
+  matures and the corresponding HTLC is still unspent. It is also reachable
+  from the initiator's `RedeemedB`: if her leg-B redeem never confirms (it
+  lost to Bob's refund, say), her own `T1` refund of leg A stays armed and
+  fires when due. `Aborted` covers pre-funding handshake or validation
+  failures — including a `Created` or `Accepted` swap that stalls with
+  nothing funded, which self-aborts at the 15-minute pre-funding timeout
+  (`PRE_FUNDING_TIMEOUT_SECS`) rather than lingering.
 
 ## v2 state machine — `AdaptorState`
 
-The v2 lifecycle is `AdaptorState` (`adaptor_swap.rs:34-47`). It is
+The v2 lifecycle is the `AdaptorState` enum (`adaptor_swap.rs`). It is
 **shorter** than v1's: the MuSig2 adaptor ceremony runs off-chain inside the
 `Accepted → Signed` transition (the nonce and partial-signature round-trips
 are message exchanges, not persisted states), and funding both legs happens

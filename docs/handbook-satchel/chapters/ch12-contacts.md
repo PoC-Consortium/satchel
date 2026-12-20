@@ -37,11 +37,13 @@ It's deliberately the human judgement the protocol itself leaves out: in Pact,
 trust is **atomicity only**. The swap either completes for both sides or refunds,
 no matter who the counterparty is.
 
-So it's worth being honest about the limit here: **Blocked never stops a trade.**
-Blocking someone only changes your local view and adds warnings — it does not
-prevent you, or them, from trading. What actually protects you is the atomic swap,
-not this list. Use standing to keep your own notes tidy, not as a safety
-mechanism.
+So it's worth being honest about the limits here. **Blocked never stops *you*:**
+you can still take a blocked person's offer — Satchel only warns you and asks
+twice. In the other direction blocking does bite: a blocked person who tries to
+take one of *your* offers is silently ignored (details under *"Where standing
+shows up"* below). Either way, what actually protects your money is the atomic
+swap, not this list. Use standing to keep your own notes tidy and to stop
+dealing with people you'd rather avoid — not as a safety mechanism.
 
 ## Adding and editing a contact
 
@@ -94,5 +96,5 @@ Once you've saved a contact, their standing follows them around the app:
   blocked counterparty who tries to take one of *your* offers is ignored
   silently. They get no reply at all (to them you simply look unresponsive), the
   offer stays live for everyone else, and the only trace is a `take-blocked`
-  entry in your own daemon log. The blocked set is mirrored into the engine, so
+  entry in your own engine's log. The blocked set is mirrored into the engine, so
   this holds even while the Satchel window is closed.

@@ -3,7 +3,7 @@
 Pact's architecture is built around one rule: **the things that can lose your
 money never leave your machine, and the things that leave your machine can
 never lose your money.** Understanding where that wall sits is the single most
-important thing for anyone integrating against, operating, or auditing the
+important thing for anyone integrating against, operating, or reviewing the
 system.
 
 ## The three moving parts
@@ -18,9 +18,11 @@ between the first two (yours) and the third (hosted and untrusted):
    - **`pactd`** — the swap engine. It owns the BIP39 *seed*, derives every key,
      builds and broadcasts the swap transactions, and runs the scheduler that
      auto-refunds if a counterparty disappears.
-   - Your **coin backends** — a BTCX node and a BTC node (or Electrum backend),
-     reached over their own RPC. These hold the actual coins and the funding
-     wallet.
+   - Your **coin backends** — per coin either your own node, reached over
+     its RPC, or a set of Electrum servers (some coins, such as Dogecoin and
+     Pepecoin, are Electrum-only). With a node the node's wallet holds the
+     coins and funds the swaps; with Electrum the wallet is derived from the
+     Pact seed inside `pactd`.
 
 2. **Hosted, untrusted transport.** A **Nostr relay** (the default) or a
    **Corkboard** instance (self-hostable). Its only job is to carry
@@ -77,13 +79,14 @@ The transport stored and forwarded a signed advert. It never learned a key.
 
 Once an offer is taken, the two daemons coordinate to build and settle the swap:
 
-1. The takers exchange a short sequence of **sealed messages** through the
+1. The two parties exchange a short sequence of **sealed messages** through the
    transport — funding details, public keys, sweep addresses, and (for v2) the
    MuSig2 nonces and adaptor signatures. Each message is sealed to its recipient
    (`PACTSEALED1`), so the relay forwards opaque ciphertext.
-2. Each side independently **reconstructs the on-chain output** (the HTLC P2WSH
-   for v1, or the Taproot output for v2) and byte-compares it before any funds
-   move — neither side trusts the other's claim about the script.
+2. Each side independently **reconstructs the on-chain output** (the HTLC
+   output for v1 — P2WSH, or P2SH on a chain without SegWit — or the Taproot
+   output for v2) and byte-compares it before any funds move — neither side
+   trusts the other's claim about the script.
 3. The maker funds first; the taker verifies the funding on-chain, then funds
    its leg. Redemption on one chain reveals the secret (the preimage for v1, the
    adaptor secret `t` for v2) that lets the counterparty claim the other chain.
@@ -92,8 +95,8 @@ Once an offer is taken, the two daemons coordinate to build and settle the swap:
    re-derived (v2) **refund** — no human and no transport required.
 
 The detailed message sequence, the exact scripts, and the timelock margins are
-covered in the protocol part of this handbook — *see the chapters "What Pact Is"
-and the swap-protocol chapters*. The point here is structural: all of step 2
+covered in the protocol part of this handbook — *see the chapter "The Swap
+Lifecycle" and the swap-protocol chapters that follow it*. The point here is structural: all of step 2
 through step 4 happen between two local engines and two sets of nodes; the
 transport only relayed sealed blobs in step 1.
 
@@ -111,10 +114,34 @@ transport only relayed sealed blobs in step 1.
   │      │ owns BIP39 seed,     │  blobs  │   (self-hostable)        │
   │      │ keys, refunds        │         │                          │
   │      ▼                      │         └──────────────────────────┘
-  │  BTCX node + BTC backend    │
+  │  nodes or Electrum servers  │
   └─────────────────────────────┘
 ```
 
 Everything left of the arrow is yours and trusted. Everything right of it is
 hosted, replaceable, and assumed hostile. The arrow carries only signed adverts
 and sealed ciphertext — never a key, never custody, never a fee.
+
+## Where coins and brands sit
+
+Two things are data rather than code, and both stay outside the trust wall's
+moving parts:
+
+- **Coins are packs.** A coin is a folder `coins/<coin_id>/` (`coin.toml` plus
+  an icon). The `coin-packs` crate embeds the packs listed in
+  `coins/index.toml` into the build; `pact-coins` (`pact/coins`) parses and
+  validates them into the registry `libswap` consumes, and also loads any
+  user pack folders passed with `--coins-dir` as *unofficial* coins. The
+  dependency chain is `pactd` → `libswap` → `pact-coins` → `coin-packs`. See
+  the chapter *Coins, Pairs & Capabilities*.
+- **A brand is a face, not an engine.** A brand profile (`brands/<name>/`,
+  selected at build time with `SATCHEL_BRAND`, read by the `brand`
+  build-script helper crate) sets the desktop app's name, identifier, engine
+  RPC ports, update source, theme, optionally its own interface wording, and
+  which shipped coins it shows by default. It cannot
+  change relays, board ids, wire epochs or coin parameters. `pactd`,
+  `libswap` and `pact-coins` are built without any brand — a test in the
+  `brand` crate fails if one of them ever depends on it — so every face runs
+  the same engine and all faces trade on one network. Only the app and
+  `pact-cli` read the brand (the CLI needs the identifier and ports to find a
+  managed daemon). See `brands/README.md`.

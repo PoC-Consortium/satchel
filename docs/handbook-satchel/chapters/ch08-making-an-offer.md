@@ -27,15 +27,13 @@ connect at least two under **Settings → Coins**.
 
 A two-button **direction toggle** sets which way you're trading the pair's *base*
 coin: **Sell {base}** means you give the base coin, **Buy {base}** means you
-receive it. (If you've used an earlier version: the old flip button is gone —
-this toggle replaces it, and it's clearer about what's happening.)
+receive it.
 
 ### Amount
 
 The **Amount** is always entered in the **base coin**, with the base symbol shown
 at the end of the field. Just beneath it Satchel shows your **live balance** in
-that coin (pulled straight from your own node), so you can see what you have to
-work with.
+that coin, so you can see what you have to work with.
 
 There's also a floor. An offer where **either side of the trade comes to less
 than about 3,430 sats** is refused up front, with a message saying the leg is
@@ -44,6 +42,19 @@ worth less than the network fee needed to claim or refund it near the deadline �
 stranding coins that can never economically move again. Refusing it before
 anything is posted means a swap can never start that couldn't safely finish.
 (The same floor applies when someone tries to *take* an offer.)
+
+The floor is set **per coin**, and each side of the trade is measured against
+its own coin's floor. For BTCX, BTC and LTC it is 3,430 of the coin's smallest
+units.
+
+On top of that fixed floor there is a **moving** one for the side *you* fund,
+because network fees change. Before it lets you post (or take), the engine
+looks at the current fee rate on that coin and refuses a leg that fees would
+eat too far into: as a rule of thumb the amount must be at least **2,000 times
+the going fee rate** (so at 10 sat/vB, at least 20,000 sats). If you hit this,
+the message says the leg is too small for current fees, or to choose a larger
+amount or wait for lower fees. This check is skipped on the regtest practice
+network.
 
 ### Price
 
@@ -77,8 +88,8 @@ dropdown appears so you can pick:
 
 If the pair only supports one type, Satchel just shows it as a line of text —
 there's nothing to choose. Both are equally safe; the safety chapter explains the
-difference. **Private (Taproot)** is now selectable on **mainnet** too, not just
-on the test networks, whenever both coins support Taproot.
+difference. **Private (Taproot)** is offered on every network, mainnet
+included, whenever both coins support Taproot — as BTCX, BTC and LTC all do.
 
 ### Safety timelock
 
@@ -98,12 +109,18 @@ faster if something goes wrong, but leaves a thinner margin for the swap to
 complete normally. A **longer** one is the safest choice but means a stalled swap
 takes longer to unwind. When in doubt, leave it on **Medium**.
 
+The same three presets are offered for every pair.
+
 > **Tip** — The timelock only matters if a swap *stalls*. A normal swap completes
-> in minutes; the timelock is purely the safety net.
+> well inside it; the timelock is purely the safety net. How long a normal swap
+> takes depends on the confirmations each side waits for.
 
-### Valid for (minutes)
+### Valid for
 
-**Valid for** sets how long the offer stays listed, in minutes (default 60).
+**Valid for** sets how long the offer stays listed. Pick one of the preset
+chips — **1 h**, **4 h**, **8 h**, **24 h** or **1 week** — or choose
+**Custom** to type a number of minutes. A fresh install starts on **1 h**, and
+Satchel remembers your last choice for next time.
 While Satchel is open, the engine keeps the listing fresh automatically; once the
 window passes, the offer expires. Closing the app takes it off the board too —
 on the next start Satchel asks whether to revive it as a fresh listing or keep
@@ -120,6 +137,13 @@ before anything goes out, summarising:
 - how long the offer is valid, and
 - a **network-cost preview** so you know roughly what the on-chain fees will be.
 
+The preview shows a single line, **"Fees in total: about ... + ..."** — one
+figure in each of the two coins, which is what you pay when the swap goes
+through. The fee for a refund is not included, because you only pay it if the
+swap stalls. Click **Show details** to see the individual transactions behind
+the total, with the fee rate used on each chain and the refund fee marked
+*(if it stalls)*; **Hide details** folds them away again.
+
 Check it over, then confirm.
 
 ### The funds check
@@ -132,6 +156,11 @@ what you have, and the confirm button stays **disabled** until you lower the
 amount or top up. This catches the awkward case where you have *almost* enough but
 not quite enough to also pay the miner.
 
+The engine also counts what your **other live offers** on the same coin already
+promise. If this offer plus those would add up to more than your balance,
+posting is refused with a message telling you to withdraw some offers or let
+them expire first — so you can't advertise the same coins twice.
+
 > **Tip** — Fee figures in the preview are always shown to **8 decimal places**
 > (for example `0.00100000`), so you can read them exactly without rounding
 > surprises.
@@ -142,8 +171,8 @@ not quite enough to also pay the miner.
 
 ### The wallet-lock check
 
-Satchel also checks, before it posts, that the node wallet for the coin you're
-**giving** isn't locked. If that wallet is encrypted and currently locked, posting
+If the coin you're **giving** runs on your own node, Satchel also checks, before
+it posts, that the node wallet isn't locked. If that wallet is encrypted and currently locked, posting
 is refused up front with a clear message telling you to **unlock it first** — run
 `walletpassphrase` on the node — and to keep it unlocked until the swap completes.
 

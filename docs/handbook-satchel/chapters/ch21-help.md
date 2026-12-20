@@ -27,7 +27,7 @@ place to get it — and the only place to trust a download from.
 If something's broken or behaving oddly, a good bug report helps it get fixed
 fast. Open an issue on the repository's issue tracker, and include:
 
-1. **Your Satchel version** — from **Settings → About** (for example, 0.1).
+1. **Your Satchel version** — from **Settings → About** (for example, 1.1.0).
 2. **Which network** you were on (mainnet, testnet, or regtest) and which **coins
    and pair** were involved.
 3. **What you did, what you expected, and what actually happened** — step by step.
@@ -39,7 +39,7 @@ fast. Open an issue on the repository's issue tracker, and include:
 > anything you share. When in doubt, leave it out.
 
 > **Note** — A first quick stop before filing: the chapter *"Troubleshooting"*
-> covers the most common snags — a node that won't connect, an empty Corkboard, a
+> covers the most common snags — a coin that won't connect, an empty Corkboard, a
 > swap that looks stuck — and often saves you the trip.
 
 ## Community channels
