@@ -101,10 +101,13 @@ pub fn user_packs_dir(config_dir: &Path) -> PathBuf {
 /// Every pack the app knows: the shipped ones (in shipped order), then the
 /// user's, by id. Read fresh on each call so a dropped folder shows up
 /// without restarting the app (the engine picks it up on its next launch).
-fn load(config_dir: &Path) -> Vec<LoadedPack> {
+///
+/// `show_all` keeps every shipped pack; without it the shipped ones are
+/// narrowed to the brand's coin list.
+fn load(config_dir: &Path, show_all: bool) -> Vec<LoadedPack> {
     let mut packs: Vec<LoadedPack> = coin_packs::SHIPPED
         .iter()
-        .filter(|pack| brand_shows(env!("BRAND_COINS"), pack.id))
+        .filter(|pack| show_all || brand_shows(env!("BRAND_COINS"), pack.id))
         .map(|pack| LoadedPack {
             // Shipped packs are part of the build; `shipped_packs_parse`
             // below keeps them valid.
@@ -200,9 +203,10 @@ pub fn default_cookie_subpath(network: &str) -> &'static str {
 /// The coin templates for the current network, as JSON for the picker. Each
 /// entry carries the connection defaults (datadir already OS-expanded),
 /// whether an icon is available, and whether the pack is shipped (`official`)
-/// or one the user dropped in.
-pub fn templates_json(config_dir: &Path, network: &str) -> serde_json::Value {
-    let coins: Vec<serde_json::Value> = load(config_dir)
+/// or one the user dropped in. `show_all` is the user's expert option
+/// (`UiPrefs::all_coins`): list every shipped coin, not only the brand's.
+pub fn templates_json(config_dir: &Path, network: &str, show_all: bool) -> serde_json::Value {
+    let coins: Vec<serde_json::Value> = load(config_dir, show_all)
         .iter()
         .map(|pack| {
             let c = &pack.doc;
@@ -240,9 +244,10 @@ pub fn templates_json(config_dir: &Path, network: &str) -> serde_json::Value {
 /// The default Electrum server list a coin's pack carries for `network` —
 /// empty when it declares none (e.g. `btcx` has no public PoCX Electrum
 /// servers yet). Drives the coin-setup "reset to defaults" action and the
-/// "new default servers available" reconcile prompt.
+/// "new default servers available" reconcile prompt. Not narrowed by the
+/// brand: a shipped coin's server list is the same in every face.
 pub fn default_electrum(config_dir: &Path, coin_id: &str, network: &str) -> Vec<String> {
-    load(config_dir)
+    load(config_dir, true)
         .iter()
         .find(|p| p.doc.coin_id == coin_id)
         .and_then(|p| p.doc.net(network))
@@ -252,9 +257,9 @@ pub fn default_electrum(config_dir: &Path, coin_id: &str, network: &str) -> Vec<
 }
 
 /// The icon for a coin as a `data:` URL, or `None` if the coin's pack has no
-/// icon or it can't be read.
+/// icon or it can't be read. Not narrowed by the brand either.
 pub fn icon_data_url(config_dir: &Path, coin_id: &str) -> Option<String> {
-    let packs = load(config_dir);
+    let packs = load(config_dir, true);
     let pack = packs.iter().find(|p| p.doc.coin_id == coin_id)?;
     let (name, bytes) = match &pack.source {
         Source::Shipped(shipped) => {
@@ -356,7 +361,7 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
     #[test]
     fn shipped_packs_parse() {
         let cfg = TempDir::new("shipped");
-        let list = templates_json(cfg.path(), "mainnet");
+        let list = templates_json(cfg.path(), "mainnet", false);
         let ids: Vec<_> = list["coins"]
             .as_array()
             .unwrap()
@@ -381,10 +386,35 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
             .unwrap()
             .starts_with("data:image/svg+xml;base64,"));
         // Regtest connection defaults match the playground node ports.
-        let rt = templates_json(cfg.path(), "regtest");
+        let rt = templates_json(cfg.path(), "regtest", false);
         if let Some(btcx) = template(&rt, "btcx") {
             assert_eq!(btcx["defaults"]["rpc_port"], 19443);
         }
+    }
+
+    /// The expert option lists every shipped coin, whatever the brand shows,
+    /// and still lists the user's packs after them.
+    #[test]
+    fn show_all_lists_every_shipped_pack() {
+        let cfg = TempDir::new("all");
+        put_pack(cfg.path(), "foo", USER_PACK);
+        let list = templates_json(cfg.path(), "regtest", true);
+        let ids: Vec<_> = list["coins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["coin_id"].as_str().unwrap())
+            .collect();
+        let mut want: Vec<_> = coin_packs::SHIPPED.iter().map(|p| p.id).collect();
+        want.push("foo");
+        assert_eq!(ids, want);
+        // The brand's own list is never longer than the full one.
+        assert!(shown_shipped().len() <= coin_packs::SHIPPED.len());
+        // Icons and default servers are not narrowed by the brand at all.
+        for pack in coin_packs::SHIPPED {
+            assert!(icon_data_url(cfg.path(), pack.id).is_some(), "{}", pack.id);
+        }
+        assert!(!default_electrum(cfg.path(), "doge", "mainnet").is_empty());
     }
 
     #[test]
@@ -393,7 +423,7 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
         let dir = put_pack(cfg.path(), "foo", USER_PACK);
         std::fs::write(dir.join("icon.svg"), "<svg/>").unwrap();
 
-        let list = templates_json(cfg.path(), "regtest");
+        let list = templates_json(cfg.path(), "regtest", false);
         let foo = template(&list, "foo").expect("user pack listed");
         assert_eq!(foo["official"], false);
         assert_eq!(foo["defaults"]["rpc_port"], 12345);
@@ -414,7 +444,7 @@ connection = { rpc_port = 12345, electrum = ["tcp://127.0.0.1:1"] }
         put_pack(cfg.path(), "renamed", USER_PACK); // coin_id "foo" != folder
         put_pack(cfg.path(), "btc", &USER_PACK.replace("\"foo\"", "\"btc\""));
 
-        let list = templates_json(cfg.path(), "regtest");
+        let list = templates_json(cfg.path(), "regtest", false);
         assert_eq!(
             list["coins"].as_array().unwrap().len(),
             shown_shipped().len()

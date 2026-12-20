@@ -118,6 +118,19 @@ function lookup(bundle: unknown, key: string): string | undefined {
   return typeof cur === "string" ? cur : undefined;
 }
 
+// A brand's own wording wins over the standard text of the same language
+// (brands/<name>/wording/<language>.json, see brands/README.md). The order is:
+// brand wording in the active language, standard text in that language, brand
+// wording in English, standard English.
+function text(lang: string, key: string): string | undefined {
+  return (
+    BRAND.wording[lang]?.[key] ??
+    lookup(BUNDLES[lang], key) ??
+    BRAND.wording.en?.[key] ??
+    lookup(en, key)
+  );
+}
+
 // `{app}` is always the brand's product name (brands/<name>/brand.json), so
 // no bundle spells the name out; every other placeholder comes from `vars`.
 function fill(s: string, vars?: Record<string, string | number>): string {
@@ -152,7 +165,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback<Translate>(
     (key, vars) => {
-      const hit = lookup(BUNDLES[lang], key) ?? lookup(en, key);
+      const hit = text(lang, key);
       return hit === undefined ? key : fill(hit, vars);
     },
     [lang],
@@ -176,7 +189,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 // `useT()` (it subscribes them to re-render on a language switch); reach for
 // `tr()` only from plain functions outside the React tree.
 let _active: Translate = (key, vars) => {
-  const hit = lookup(en, key);
+  const hit = text("en", key);
   return hit === undefined ? key : fill(hit, vars);
 };
 

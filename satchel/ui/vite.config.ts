@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { en } from "./src/i18n/en";
 
 // The brand profile ("one network, many faces", see brands/README.md): the
 // same SATCHEL_BRAND variable the Rust builds read selects brands/<name>/.
@@ -25,6 +26,55 @@ const shippedCoins = [
 brand.hidden_coins = Array.isArray(brand.coins)
   ? shippedCoins.filter((id) => !brand.coins.includes(id))
   : [];
+
+// A brand may reword the interface (`wording/<language>.json` in its folder):
+// a flat map from a text's key ("nav.corkboard") to the brand's own text, per
+// language. Checked here so a typo fails the build instead of silently
+// showing the standard text: the language must be one the app ships, the key
+// must exist, and the text may only use the placeholders the standard text has.
+const languages = [
+  ...readFileSync(resolve(brandDir, "../../satchel/ui/src/i18n/index.tsx"), "utf8").matchAll(
+    /\{ code: "([a-z-]+)", name:/g,
+  ),
+].map((m) => m[1]);
+const standardText = (key: string): string | undefined => {
+  let cur: unknown = en;
+  for (const part of key.split(".")) {
+    if (cur === null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return typeof cur === "string" ? cur : undefined;
+};
+const placeholders = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
+const wordingDir = resolve(brandDir, "wording");
+brand.wording = {} as Record<string, Record<string, string>>;
+for (const file of existsSync(wordingDir) ? readdirSync(wordingDir) : []) {
+  const where = `brands/${brand_folder()}/wording/${file}`;
+  const lang = file.replace(/\.json$/, "");
+  if (!file.endsWith(".json") || !languages.includes(lang)) {
+    throw new Error(`${where}: not a language the app ships (${languages.join(", ")})`);
+  }
+  const map = JSON.parse(readFileSync(resolve(wordingDir, file), "utf8"));
+  if (map === null || typeof map !== "object" || Array.isArray(map)) {
+    throw new Error(`${where}: must be an object of "key": "text"`);
+  }
+  for (const [key, text] of Object.entries(map)) {
+    const standard = standardText(key);
+    if (standard === undefined) throw new Error(`${where}: unknown text key "${key}"`);
+    if (typeof text !== "string" || !text.trim()) {
+      throw new Error(`${where}: "${key}" must be a non-empty text`);
+    }
+    const allowed = placeholders(standard).add("app");
+    const extra = [...placeholders(text)].filter((name) => !allowed.has(name));
+    if (extra.length) {
+      throw new Error(`${where}: "${key}" uses {${extra.join("}, {")}}, which the standard text does not have`);
+    }
+  }
+  brand.wording[lang] = map;
+}
+function brand_folder(): string {
+  return process.env.SATCHEL_BRAND || "satchel";
+}
 
 // Satchel's frontend build. Output goes to `ui/dist`, which tauri.conf.json
 // points `frontendDist` at (and which `tauri::generate_context!()` embeds at

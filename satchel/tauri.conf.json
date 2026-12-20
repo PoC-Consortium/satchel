@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Satchel",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "identifier": "org.pocx.satchel",
   "build": {
     "frontendDist": "ui/dist",
@@ -26,7 +26,7 @@
     "targets": ["deb", "rpm", "appimage", "app", "dmg", "nsis", "msi"],
     "category": "Finance",
     "shortDescription": "Trustless P2P atomic swaps",
-    "longDescription": "Satchel — desktop wallet for trustless cross-chain atomic swaps (PoCX <-> BTC) over the Corkboard noticeboard. Bundles the pactd swap engine and the pact-cli client.",
+    "longDescription": "Satchel — desktop wallet for trustless cross-chain atomic swaps between Bitcoin-family coins, with offers carried over Nostr relays or a Corkboard noticeboard. Bundles the pactd swap engine and the pact-cli client.",
     "externalBin": ["binaries/pactd", "binaries/pact-cli"],
     "icon": [
       "icons/32x32.png",

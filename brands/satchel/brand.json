@@ -11,6 +11,11 @@
   },
   "update_repo": "PoC-Consortium/satchel",
   "user_agent": "Satchel-PoCX-Wallet",
+  "coins": [
+    "btcx",
+    "btc",
+    "ltc"
+  ],
   "theme": {
     "dark": {
       "primary": "#d9a743",

@@ -59,7 +59,7 @@ export const ro: Bundle = {
     balance: "Sold: {amt} {sym}",
     balanceLoading: "Sold: …",
     noCoins: "Nicio monedă configurată",
-    legDown: "Nodul uneia dintre aceste monede este oprit — pornește-l (sau verifică Setări → Monede) înainte de a posta.",
+    legDown: "Una dintre aceste monede nu este conectată — verific-o în Setări → Monede înainte de a posta.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Tip de swap",
@@ -358,7 +358,11 @@ export const ro: Bundle = {
     feeSaved: "Salvat",
     feeReset: "Resetează la valorile implicite",
     coins: "Monede și noduri",
-    coinsHint: "Conectează fiecare monedă la propriul tău nod. Genesis-ul este verificat înainte de a salva orice.",
+    coinsHint: "Conectează fiecare monedă prin servere Electrum sau prin propriul tău nod. Genesis-ul este verificat înainte de a salva orice.",
+    expert: "Opțiuni pentru experți",
+    allCoins: "Arată toate monedele",
+    allCoinsHint:
+      "{app} ascunde unele monede pe care engine-ul de swap le acceptă. Activează opțiunea pentru a le configura și tranzacționa și pe ele. Aici sunt mai puțin testate: începe cu sume mici.",
     about: "Despre",
     version: "Versiunea {version}",
     updateUpToDate: "La zi",
@@ -375,7 +379,7 @@ export const ro: Bundle = {
   },
   coins: {
     intro:
-      "Conectează fiecare monedă la propriul tău nod. Primul URL este chiar portofelul nodului tău — finanțează picioarele swap-ului și primește câștigurile. Înainte de a salva orice, {app} verifică blocul genesis al nodului astfel încât fondurile să nu poată fi trimise niciodată pe lanțul greșit. Conexiunile sunt partajate între toate merchant-urile tale.",
+      "Conectează fiecare monedă prin servere Electrum publice (niciun nod necesar; portofelul trăiește pe seed-ul tău Pact) sau, dacă moneda permite, prin propriul tău nod și portofelul lui. Acest portofel finanțează picioarele swap-ului și primește câștigurile. Înainte de a salva orice, {app} verifică blocul genesis astfel încât fondurile să nu poată fi trimise niciodată pe lanțul greșit. Conexiunile sunt partajate între toate merchant-urile tale.",
     networkBadge: "Se configurează pentru rețeaua {network}",
     needMerchant:
       "Conectează mai întâi un merchant — configurarea monedelor necesită engine-ul în funcțiune. Folosește selectorul de merchant din dreapta sus.",
@@ -403,7 +407,7 @@ export const ro: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Conectează {coin}",
     setupIntro:
-      "Îndreaptă {app} către propriul tău nod {sym}. Nimic nu este salvat până când nodul nu trece o verificare a blocului genesis — fondurile tale ating doar lanțul {sym} real.",
+      "Alege cum se conectează {app} la {sym}. Nimic nu este salvat până când conexiunea nu trece o verificare a blocului genesis — fondurile tale ating doar lanțul {sym} real.",
     confirmationsLabel: "Confirmări înainte de finalizare",
     confirmationsHint:
       "Cât de adânc trebuie să fie o finanțare sau un redeem pe acest lanț înainte ca un swap să acționeze pe el — marja de siguranță împotriva reorg-urilor. Interval permis {min}–{max}; lasă gol pentru valoarea implicită recomandată ({default}), care este și maximul.",
@@ -480,18 +484,18 @@ export const ro: Bundle = {
     connectAllFailed: "Conectare eșuată: {coins}",
     title: "Conectează-ți monedele",
     intro:
-      "Alege cel puțin două monede și îndreaptă fiecare către propriul tău nod. Un swap are nevoie de două lanțuri, așa că tranzacționarea se deblochează odată ce două noduri sunt conectate și active. Poți adăuga sau schimba monede mai târziu în Setări.",
+      "Alege cel puțin două monede și conectează fiecare prin servere Electrum (niciun nod necesar) sau prin propriul tău nod. Un swap are nevoie de două lanțuri, așa că tranzacționarea se deblochează odată ce două monede sunt conectate și active. Poți adăuga sau schimba monede mai târziu în Setări.",
     progress: "{count} din {min} monede conectate",
     continue: "Continuă",
     live: "Activ",
-    nodeDown: "Nod oprit",
+    nodeDown: "Neconectat",
   },
   wallets: {
     degraded: "degradat",
     degradedWalletTip: "Serverul portofelului este inaccesibil — soldul poate fi învechit, iar trimiterile trec pe serverele de rezervă.",
     degradedViewsTip: "{down} din {total} servere Electrum sunt căzute — serverele de rezervă acoperă.",
     intro:
-      "Acestea sunt portofelele propriilor tale noduri (cele pe care engine-ul le folosește pentru a finanța swap-uri și a primi câștiguri) — cheile tale, mașina ta. {app} nu îți deține niciodată monedele.",
+      "Acestea sunt propriile tale portofele, pe seed-ul tău Pact sau în propriul tău nod (cele pe care engine-ul le folosește pentru a finanța swap-uri și a primi câștiguri) — cheile tale, mașina ta. {app} nu îți deține niciodată monedele.",
     hotSeedNudge:
       "Acesta este un portofel de cheltuieli pe un seed fierbinte, nu un seif — mută soldurile considerabile în propriul tău portofel rece/core.",
     notConnected: "Neconectat",
@@ -598,7 +602,7 @@ export const ro: Bundle = {
     offerStagedTip:
       "Postată de pe acest dispozitiv și în așteptarea confirmării înapoi de la un relay. Se anunță; devine activă odată ce un relay o reflectă.",
     take: "Acceptă oferta",
-    legDown: "Nodul uneia dintre monedele acestei perechi este oprit — pornește-l (sau verifică Setări → Monede) înainte de a accepta.",
+    legDown: "Una dintre monedele acestei perechi nu este conectată — verific-o în Setări → Monede înainte de a accepta.",
     withdraw: "Retrage",
     withdrawTip: "Retrage instant — o ofertă nu blochează niciodată fonduri",
     safetyRefund: "rambursare de siguranță",

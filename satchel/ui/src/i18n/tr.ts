@@ -59,7 +59,7 @@ export const tr: Bundle = {
     balance: "Bakiye: {amt} {sym}",
     balanceLoading: "Bakiye: …",
     noCoins: "Yapılandırılmış coin yok",
-    legDown: "Bu coin'lerden birinin düğümü çalışmıyor — yayınlamadan önce başlatın (veya Ayarlar → Coin'ler bölümünü kontrol edin).",
+    legDown: "Bu coin'lerden biri bağlı değil — yayınlamadan önce Ayarlar → Coin'ler bölümünden kontrol edin.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Takas türü",
@@ -358,7 +358,11 @@ export const tr: Bundle = {
     feeSaved: "Kaydedildi",
     feeReset: "Varsayılanlara sıfırla",
     coins: "Coin'ler ve düğümler",
-    coinsHint: "Her coin'i kendi düğümünüze bağlayın. Hiçbir şey kaydedilmeden önce genesis kontrol edilir.",
+    coinsHint: "Her coin'i Electrum sunucuları veya kendi düğümünüz üzerinden bağlayın. Hiçbir şey kaydedilmeden önce genesis kontrol edilir.",
+    expert: "Uzman seçenekleri",
+    allCoins: "Tüm coin'leri göster",
+    allCoinsHint:
+      "{app}, takas motorunun desteklediği bazı coin'leri gizler. Onları da kurmak ve takas etmek için bunu açın. Burada daha az test edildiler: küçük tutarlarla başlayın.",
     about: "Hakkında",
     version: "Sürüm {version}",
     updateUpToDate: "Güncel",
@@ -375,7 +379,7 @@ export const tr: Bundle = {
   },
   coins: {
     intro:
-      "Her coin'i kendi düğümünüze bağlayın. İlk URL, düğümünüzün kendi cüzdanıdır — takas bacaklarınızı fonlar ve gelirleri alır. Hiçbir şey kaydedilmeden önce, fonlar asla yanlış zincire gönderilemesin diye {app} düğümün genesis bloğunu kontrol eder. Bağlantılar tüm satıcılarınız arasında paylaşılır.",
+      "Her coin'i herkese açık Electrum sunucuları üzerinden (düğüm gerekmez; cüzdan Pact seed'inizde yaşar) veya coin destekliyorsa kendi düğümünüz ve onun cüzdanı üzerinden bağlayın. Bu cüzdan takas bacaklarınızı fonlar ve gelirleri alır. Hiçbir şey kaydedilmeden önce, fonlar asla yanlış zincire gönderilemesin diye {app} genesis bloğunu kontrol eder. Bağlantılar tüm satıcılarınız arasında paylaşılır.",
     networkBadge: "{network} ağı için yapılandırılıyor",
     needMerchant:
       "Önce bir satıcı bağlayın — coin kurulumu için motorun çalışıyor olması gerekir. Sağ üstteki satıcı seçicisini kullanın.",
@@ -403,7 +407,7 @@ export const tr: Bundle = {
     // CoinSetup dialog.
     setupTitle: "{coin} bağla",
     setupIntro:
-      "{app}'ı kendi {sym} düğümünüze yönlendirin. Düğüm bir genesis-bloğu kontrolünden geçene kadar hiçbir şey kaydedilmez — fonlarınız yalnızca gerçek {sym} zincirine dokunur.",
+      "{app}'ın {sym} ile nasıl bağlanacağını seçin. Bağlantı bir genesis-bloğu kontrolünden geçene kadar hiçbir şey kaydedilmez — fonlarınız yalnızca gerçek {sym} zincirine dokunur.",
     confirmationsLabel: "Kesinleşmeden önceki onay sayısı",
     confirmationsHint:
       "Bu zincirdeki bir fonlama veya geri almanın, bir takas ona göre hareket etmeden önce ne kadar derin olması gerektiği — reorg güvenlik payı. İzin verilen aralık {min}–{max}; önerilen varsayılan ({default}) için boş bırakın — bu aynı zamanda en yüksek değerdir.",
@@ -480,18 +484,18 @@ export const tr: Bundle = {
     connectAllFailed: "Bağlanılamadı: {coins}",
     title: "Coin'lerinizi bağlayın",
     intro:
-      "En az iki coin seçin ve her birini kendi düğümünüze yönlendirin. Bir takas iki zincire ihtiyaç duyar, bu yüzden iki düğüm bağlanıp canlı olduğunda işlem yapma açılır. Daha sonra Ayarlar'dan coin ekleyebilir veya değiştirebilirsiniz.",
+      "En az iki coin seçin ve her birini Electrum sunucuları (düğüm gerekmez) veya kendi düğümünüz üzerinden bağlayın. Bir takas iki zincire ihtiyaç duyar, bu yüzden iki coin bağlanıp canlı olduğunda işlem yapma açılır. Daha sonra Ayarlar'dan coin ekleyebilir veya değiştirebilirsiniz.",
     progress: "{min} coin'den {count} tanesi bağlı",
     continue: "Devam et",
     live: "Canlı",
-    nodeDown: "Düğüm çalışmıyor",
+    nodeDown: "Bağlı değil",
   },
   wallets: {
     degraded: "kısıtlı",
     degradedWalletTip: "Cüzdan sunucusuna erişilemiyor — bakiye eski olabilir, gönderimler yedek sunuculara geçer.",
     degradedViewsTip: "{down} / {total} Electrum sunucusu erişilemez durumda — yedek sunucular devrede.",
     intro:
-      "Bunlar, kendi düğümlerinizin cüzdanlarıdır (motorun takasları fonlamak ve gelirleri almak için kullandıkları) — anahtarlar sizin, makine sizin. {app} asla coin'lerinizi tutmaz.",
+      "Bunlar sizin kendi cüzdanlarınızdır; Pact seed'inizde veya kendi düğümünüzde (motorun takasları fonlamak ve gelirleri almak için kullandıkları) — anahtarlar sizin, makine sizin. {app} asla coin'lerinizi tutmaz.",
     hotSeedNudge:
       "Bu, bir kasa değil, sıcak bir seed üzerindeki harcama cüzdanıdır — kayda değer bakiyeleri kendi soğuk/core cüzdanınıza süpürün.",
     notConnected: "Bağlı değil",
@@ -598,7 +602,7 @@ export const tr: Bundle = {
     offerStagedTip:
       "Bu cihazdan yayınlandı ve bir röleden geri onaylanmayı bekliyor. İlan veriyor; bir röle yansıttığında canlı hale gelir.",
     take: "Teklifi al",
-    legDown: "Bu paritenin düğümlerinden biri çalışmıyor — almadan önce başlatın (veya Ayarlar → Coin'ler bölümünü kontrol edin).",
+    legDown: "Bu paritenin coin'lerinden biri bağlı değil — almadan önce Ayarlar → Coin'ler bölümünden kontrol edin.",
     withdraw: "Geri çek",
     withdrawTip: "Anında geri çekin — bir teklif asla fon kilitlemez",
     safetyRefund: "güvenlik geri ödemesi",

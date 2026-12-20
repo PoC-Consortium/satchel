@@ -191,6 +191,9 @@ struct UiPrefs {
     /// Desktop-notification switches (issue #55). Satchel only persists them;
     /// the webview decides when to fire (it owns the swap poll + i18n).
     notify: NotifyPrefs,
+    /// Expert option: show every shipped coin, not only the ones the brand
+    /// lists (`coins` in brand.json). Off on a fresh install / missing field.
+    all_coins: bool,
 }
 
 impl Default for UiPrefs {
@@ -202,6 +205,7 @@ impl Default for UiPrefs {
             onboarded: false,
             offer_ttl_min: 60,
             notify: NotifyPrefs::default(),
+            all_coins: false,
         }
     }
 }
@@ -691,7 +695,10 @@ fn get_ui_prefs(state: tauri::State<AppState>) -> serde_json::Value {
 
 /// Write the per-install UI preferences (UI-1). Each field is optional so the
 /// UI can patch just the one that changed (theme / language / nav_open /
-/// onboarded / offer_ttl_min).
+/// onboarded / offer_ttl_min / notify / all_coins).
+// One flat optional argument per preference is the IPC shape the UI patches
+// through (`setUiPrefs`), so the list grows with the preferences.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 fn set_ui_prefs(
     state: tauri::State<AppState>,
@@ -701,6 +708,7 @@ fn set_ui_prefs(
     onboarded: Option<bool>,
     offer_ttl_min: Option<u32>,
     notify: Option<NotifyPrefs>,
+    all_coins: Option<bool>,
 ) -> Result<(), String> {
     let mut cfg = state.config.lock().unwrap();
     if let Some(theme) = theme {
@@ -720,6 +728,9 @@ fn set_ui_prefs(
     }
     if let Some(notify) = notify {
         cfg.ui.notify = notify;
+    }
+    if let Some(all_coins) = all_coins {
+        cfg.ui.all_coins = all_coins;
     }
     save_config(&state.config_dir, &cfg).map_err(|e| format!("{e:#}"))
 }
@@ -875,7 +886,9 @@ fn compose_coin_url(coin_id: String, conn: CoinConnInput) -> Result<String, Stri
 #[tauri::command]
 fn list_coin_templates(state: tauri::State<AppState>) -> serde_json::Value {
     let config_dir = state.config_dir.clone();
-    packs::templates_json(&config_dir, active_network())
+    // The expert option (Settings) widens the list to every shipped coin.
+    let show_all = state.config.lock().unwrap().ui.all_coins;
+    packs::templates_json(&config_dir, active_network(), show_all)
 }
 
 /// A coin's icon (from its coin pack) as a `data:` URL, or null
@@ -2113,21 +2126,29 @@ mod tests {
         assert_eq!(fresh.ui.language, "en");
         assert!(fresh.ui.nav_open);
         assert_eq!(fresh.ui.offer_ttl_min, 60);
+        assert!(!fresh.ui.all_coins);
 
         let mut cfg = Config::default();
         cfg.ui.theme = "dark".into();
         cfg.ui.language = "en".into();
         cfg.ui.nav_open = false;
+        cfg.ui.all_coins = true;
         let json = serde_json::to_string_pretty(&cfg).unwrap();
         let back: Config = serde_json::from_str(&json).unwrap();
         assert_eq!(back.ui.theme, "dark");
         assert!(!back.ui.nav_open);
+        assert!(back.ui.all_coins);
 
         // A satchel.json with no `ui` block loads the defaults (forward-compat).
         let legacy = r#"{ "network": "regtest" }"#;
         let cfg: Config = serde_json::from_str(legacy).unwrap();
         assert_eq!(cfg.ui.theme, "system");
         assert!(cfg.ui.nav_open);
+        // So does a `ui` block written before the expert option existed.
+        let older = r#"{ "ui": { "theme": "dark" } }"#;
+        let cfg: Config = serde_json::from_str(older).unwrap();
+        assert_eq!(cfg.ui.theme, "dark");
+        assert!(!cfg.ui.all_coins);
     }
 
     #[test]

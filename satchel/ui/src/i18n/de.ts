@@ -59,7 +59,7 @@ export const de: Bundle = {
     balance: "Guthaben: {amt} {sym}",
     balanceLoading: "Guthaben: …",
     noCoins: "Keine Coins konfiguriert",
-    legDown: "Die Node eines dieser Coins ist offline — starte sie (oder prüfe Einstellungen → Coins), bevor du einstellst.",
+    legDown: "Einer dieser Coins ist nicht verbunden — prüfe ihn unter Einstellungen → Coins, bevor du einstellst.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Swap-Typ",
@@ -358,7 +358,11 @@ export const de: Bundle = {
     feeSaved: "Gespeichert",
     feeReset: "Auf Standard zurücksetzen",
     coins: "Coins & Nodes",
-    coinsHint: "Verbinde jeden Coin mit deiner eigenen Node. Der Genesis-Block wird geprüft, bevor irgendetwas gespeichert wird.",
+    coinsHint: "Verbinde jeden Coin über Electrum-Server oder deine eigene Node. Der Genesis-Block wird geprüft, bevor irgendetwas gespeichert wird.",
+    expert: "Expertenoptionen",
+    allCoins: "Alle Coins anzeigen",
+    allCoinsHint:
+      "{app} blendet einige Coins aus, die die Swap-Engine unterstützt. Schalte dies ein, um auch sie einzurichten und zu handeln. Sie sind hier weniger getestet: Beginne mit kleinen Beträgen.",
     about: "Über",
     version: "Version {version}",
     updateUpToDate: "Aktuell",
@@ -375,7 +379,7 @@ export const de: Bundle = {
   },
   coins: {
     intro:
-      "Verbinde jeden Coin mit deiner eigenen Node. Die erste URL ist die eigene Wallet deiner Node — sie finanziert deine Swap-Legs und empfängt die Erlöse. Bevor irgendetwas gespeichert wird, prüft {app} den Genesis-Block der Node, damit Mittel nie an die falsche Chain gesendet werden können. Verbindungen werden über alle deine Merchants hinweg geteilt.",
+      "Verbinde jeden Coin über öffentliche Electrum-Server (keine Node nötig; die Wallet lebt auf deinem Pact-Seed) oder, wenn der Coin es unterstützt, über deine eigene Node und deren Wallet. Diese Wallet finanziert deine Swap-Legs und empfängt die Erlöse. Bevor irgendetwas gespeichert wird, prüft {app} den Genesis-Block, damit Mittel nie an die falsche Chain gesendet werden können. Verbindungen werden über alle deine Merchants hinweg geteilt.",
     networkBadge: "Konfiguration für das {network}-Netzwerk",
     needMerchant:
       "Verbinde zuerst einen Merchant — die Coin-Einrichtung braucht eine laufende Engine. Nutze den Merchant-Selektor oben rechts.",
@@ -403,7 +407,7 @@ export const de: Bundle = {
     // CoinSetup dialog.
     setupTitle: "{coin} verbinden",
     setupIntro:
-      "Richte {app} auf deine eigene {sym}-Node. Nichts wird gespeichert, bis die Node eine Genesis-Block-Prüfung besteht — deine Mittel berühren nur jemals die echte {sym}-Chain.",
+      "Wähle, wie sich {app} mit {sym} verbindet. Nichts wird gespeichert, bis die Verbindung eine Genesis-Block-Prüfung besteht — deine Mittel berühren immer nur die echte {sym}-Chain.",
     confirmationsLabel: "Bestätigungen bis final",
     confirmationsHint:
       "Wie tief eine Finanzierung oder ein Redeem auf dieser Chain sein muss, bevor ein Swap darauf reagiert — der Reorg-Sicherheitspuffer. Erlaubter Bereich {min}–{max}; lass es leer für den empfohlenen Standard ({default}), der zugleich das Maximum ist.",
@@ -480,18 +484,18 @@ export const de: Bundle = {
     connectAllFailed: "Verbindung fehlgeschlagen: {coins}",
     title: "Verbinde deine Coins",
     intro:
-      "Wähle mindestens zwei Coins und richte jeden auf deine eigene Node. Ein Swap braucht zwei Chains, daher wird der Handel freigeschaltet, sobald zwei Nodes verbunden und live sind. Du kannst Coins später in den Einstellungen hinzufügen oder ändern.",
+      "Wähle mindestens zwei Coins und verbinde jeden über Electrum-Server (keine Node nötig) oder deine eigene Node. Ein Swap braucht zwei Chains, daher wird der Handel freigeschaltet, sobald zwei Coins verbunden und live sind. Du kannst Coins später in den Einstellungen hinzufügen oder ändern.",
     progress: "{count} von {min} Coins verbunden",
     continue: "Weiter",
     live: "Live",
-    nodeDown: "Node offline",
+    nodeDown: "Nicht verbunden",
   },
   wallets: {
     degraded: "beeinträchtigt",
     degradedWalletTip: "Der Wallet-Server ist nicht erreichbar — der Kontostand kann veraltet sein; Sendungen weichen auf Backup-Server aus.",
     degradedViewsTip: "{down} von {total} Electrum-Servern sind ausgefallen — Backup-Server übernehmen.",
     intro:
-      "Dies sind die Wallets deiner eigenen Nodes (die, die die Engine nutzt, um Swaps zu finanzieren und Erlöse zu empfangen) — deine Schlüssel, deine Maschine. {app} hält nie deine Coins.",
+      "Dies sind deine eigenen Wallets, auf deinem Pact-Seed oder in deiner eigenen Node (die, die die Engine nutzt, um Swaps zu finanzieren und Erlöse zu empfangen) — deine Schlüssel, deine Maschine. {app} hält nie deine Coins.",
     hotSeedNudge:
       "Dies ist eine Ausgabe-Wallet auf einem heißen Seed, kein Tresor — überweise nennenswerte Guthaben auf deine eigene Cold-/Core-Wallet.",
     notConnected: "Nicht verbunden",
@@ -601,7 +605,7 @@ export const de: Bundle = {
     offerStagedTip:
       "Von diesem Gerät eingestellt und wartet auf Rückbestätigung von einem Relay. Es wirbt; es wird live, sobald ein Relay es zurückspielt.",
     take: "Angebot annehmen",
-    legDown: "Die Node eines dieser Paare ist offline — starte sie (oder prüfe Einstellungen → Coins), bevor du annimmst.",
+    legDown: "Ein Coin dieses Paares ist nicht verbunden — prüfe ihn unter Einstellungen → Coins, bevor du annimmst.",
     withdraw: "Zurückziehen",
     withdrawTip: "Sofort zurückziehen — ein Angebot sperrt nie Mittel",
     safetyRefund: "Sicherheits-Erstattung",

@@ -59,7 +59,7 @@ export const it: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "Nessuna coin configurata",
-    legDown: "Il nodo di una di queste coin è offline — avvialo (o controlla Impostazioni → Coin) prima di pubblicare.",
+    legDown: "Una di queste coin non è connessa — controllala in Impostazioni → Coin prima di pubblicare.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Tipo di swap",
@@ -358,7 +358,11 @@ export const it: Bundle = {
     feeSaved: "Salvato",
     feeReset: "Ripristina i valori predefiniti",
     coins: "Coin e nodi",
-    coinsHint: "Collega ogni coin al tuo nodo. Il genesis viene verificato prima che qualcosa venga salvato.",
+    coinsHint: "Collega ogni coin tramite server Electrum o il tuo nodo. Il genesis viene verificato prima che qualcosa venga salvato.",
+    expert: "Opzioni per esperti",
+    allCoins: "Mostra tutti i coin",
+    allCoinsHint:
+      "{app} nasconde alcuni coin supportati dall'engine di swap. Attiva questa opzione per configurarli e scambiarli. Qui sono meno testati: inizia con piccoli importi.",
     about: "Informazioni",
     version: "Versione {version}",
     updateUpToDate: "Aggiornato",
@@ -375,7 +379,7 @@ export const it: Bundle = {
   },
   coins: {
     intro:
-      "Collega ogni coin al tuo nodo. Il primo URL è il wallet del tuo nodo — finanzia le tue leg di swap e riceve i proventi. Prima che qualcosa venga salvato, {app} verifica il blocco genesis del nodo affinché i fondi non possano mai essere inviati alla chain sbagliata. Le connessioni sono condivise tra tutti i tuoi merchant.",
+      "Collega ogni coin tramite server Electrum pubblici (nessun nodo necessario; il wallet vive sul tuo seed Pact) oppure, se la coin lo supporta, tramite il tuo nodo e il suo wallet. Quel wallet finanzia le tue leg di swap e riceve i proventi. Prima che qualcosa venga salvato, {app} verifica il blocco genesis affinché i fondi non possano mai essere inviati alla chain sbagliata. Le connessioni sono condivise tra tutti i tuoi merchant.",
     networkBadge: "Configurazione per la rete {network}",
     needMerchant:
       "Collega prima un merchant — la configurazione delle coin richiede l'engine in esecuzione. Usa il selettore di merchant in alto a destra.",
@@ -403,7 +407,7 @@ export const it: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Collega {coin}",
     setupIntro:
-      "Punta {app} al tuo nodo {sym}. Nulla viene salvato finché il nodo non supera una verifica del blocco genesis — i tuoi fondi toccano solo la vera chain {sym}.",
+      "Scegli come {app} si collega a {sym}. Nulla viene salvato finché la connessione non supera una verifica del blocco genesis — i tuoi fondi toccano solo la vera chain {sym}.",
     confirmationsLabel: "Conferme prima del definitivo",
     confirmationsHint:
       "Quanto in profondità un funding o un redeem su questa chain deve essere prima che uno swap agisca su di esso — il margine di sicurezza contro i reorg. Intervallo consentito {min}–{max}; lascia vuoto per il predefinito consigliato ({default}), che è anche il massimo.",
@@ -479,18 +483,18 @@ export const it: Bundle = {
     connectAllFailed: "Connessione non riuscita: {coins}",
     title: "Collega le tue coin",
     intro:
-      "Scegli almeno due coin e punta ognuna al tuo nodo. Uno swap richiede due chain, quindi il trading si sblocca quando due nodi sono connessi e attivi. Puoi aggiungere o cambiare coin in seguito nelle Impostazioni.",
+      "Scegli almeno due coin e collega ognuna tramite server Electrum (nessun nodo necessario) o il tuo nodo. Uno swap richiede due chain, quindi il trading si sblocca quando due coin sono connesse e attive. Puoi aggiungere o cambiare coin in seguito nelle Impostazioni.",
     progress: "{count} di {min} coin connesse",
     continue: "Continua",
     live: "Attivo",
-    nodeDown: "Nodo offline",
+    nodeDown: "Non connesso",
   },
   wallets: {
     degraded: "degradato",
     degradedWalletTip: "Il server del portafoglio è irraggiungibile — il saldo può essere obsoleto e gli invii passano ai server di riserva.",
     degradedViewsTip: "{down} di {total} server Electrum offline — i server di riserva coprono.",
     intro:
-      "Questi sono i wallet dei tuoi nodi (quelli che l'engine usa per finanziare gli swap e ricevere i proventi) — le tue chiavi, la tua macchina. {app} non detiene mai le tue coin.",
+      "Questi sono i tuoi wallet, sul tuo seed Pact o nel tuo nodo (quelli che l'engine usa per finanziare gli swap e ricevere i proventi) — le tue chiavi, la tua macchina. {app} non detiene mai le tue coin.",
     hotSeedNudge:
       "Questo è un wallet di spesa su un seed caldo, non un caveau — trasferisci saldi consistenti al tuo cold/core wallet.",
     notConnected: "Non connesso",
@@ -596,7 +600,7 @@ export const it: Bundle = {
     offerStagedTip:
       "Pubblicata da questo dispositivo e in attesa di conferma di ritorno da un relay. È in fase di annuncio; diventa attiva non appena un relay la riecheggia.",
     take: "Accetta offerta",
-    legDown: "Il nodo di una delle coin di questa coppia è offline — avvialo (o controlla Impostazioni → Coin) prima di accettare.",
+    legDown: "Una delle coin di questa coppia non è connessa — controllala in Impostazioni → Coin prima di accettare.",
     withdraw: "Ritira",
     withdrawTip: "Ritira immediatamente — un'offerta non blocca mai i fondi",
     safetyRefund: "rimborso di sicurezza",

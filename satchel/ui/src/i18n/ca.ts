@@ -59,7 +59,7 @@ export const ca: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "No hi ha cap moneda configurada",
-    legDown: "El node d'una d'aquestes monedes no funciona — inicia'l (o revisa Configuració → Monedes) abans de publicar.",
+    legDown: "Una d'aquestes monedes no està connectada — revisa-la a Configuració → Monedes abans de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Tipus d'intercanvi",
@@ -358,7 +358,11 @@ export const ca: Bundle = {
     feeSaved: "Desat",
     feeReset: "Restableix els valors per defecte",
     coins: "Monedes i nodes",
-    coinsHint: "Connecta cada moneda al teu propi node. El bloc gènesi es comprova abans de desar res.",
+    coinsHint: "Connecta cada moneda mitjançant servidors Electrum o el teu propi node. El bloc gènesi es comprova abans de desar res.",
+    expert: "Opcions per a experts",
+    allCoins: "Mostra totes les monedes",
+    allCoinsHint:
+      "{app} amaga algunes monedes que el motor d'intercanvi admet. Activa-ho per configurar-les i operar-hi també. Aquí estan menys provades: comença amb imports petits.",
     about: "Quant a",
     version: "Versió {version}",
     updateUpToDate: "Al dia",
@@ -375,7 +379,7 @@ export const ca: Bundle = {
   },
   coins: {
     intro:
-      "Connecta cada moneda al teu propi node. La primera URL és la cartera del teu propi node — finança les teves potes d'intercanvi i rep els guanys. Abans de desar res, {app} comprova el bloc gènesi del node perquè els fons no es puguin enviar mai a la cadena equivocada. Les connexions es comparteixen entre tots els teus comerciants.",
+      "Connecta cada moneda mitjançant servidors Electrum públics (no cal cap node; la cartera viu a la teva llavor Pact) o, si la moneda ho admet, mitjançant el teu propi node i la seva cartera. Aquesta cartera finança les teves potes d'intercanvi i rep els guanys. Abans de desar res, {app} comprova el bloc gènesi perquè els fons no es puguin enviar mai a la cadena equivocada. Les connexions es comparteixen entre tots els teus comerciants.",
     networkBadge: "Configurant per a la xarxa {network}",
     needMerchant:
       "Connecta primer un comerciant — la configuració de monedes necessita el motor en marxa. Fes servir el selector de comerciant de dalt a la dreta.",
@@ -403,7 +407,7 @@ export const ca: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Connecta {coin}",
     setupIntro:
-      "Apunta {app} al teu propi node {sym}. No es desa res fins que el node passa una comprovació del bloc gènesi — els teus fons només toquen mai la cadena {sym} real.",
+      "Tria com es connecta {app} a {sym}. No es desa res fins que la connexió passa una comprovació del bloc gènesi — els teus fons només toquen la cadena {sym} real.",
     confirmationsLabel: "Confirmacions abans de final",
     confirmationsHint:
       "Com de profund ha de ser un finançament o bescanvi en aquesta cadena abans que un intercanvi hi actuï — el marge de seguretat davant reorganitzacions. Interval permès {min}–{max}; deixa-ho en blanc per al valor per defecte recomanat ({default}), que també és el màxim.",
@@ -479,18 +483,18 @@ export const ca: Bundle = {
     connectAllFailed: "No s'ha pogut connectar: {coins}",
     title: "Connecta les teves monedes",
     intro:
-      "Tria almenys dues monedes i apunta cadascuna al teu propi node. Un intercanvi necessita dues cadenes, així que la negociació es desbloqueja quan dos nodes estan connectats i actius. Pots afegir o canviar monedes més tard a Configuració.",
+      "Tria almenys dues monedes i connecta cadascuna mitjançant servidors Electrum (no cal cap node) o el teu propi node. Un intercanvi necessita dues cadenes, així que la negociació es desbloqueja quan dues monedes estan connectades i actives. Pots afegir o canviar monedes més tard a Configuració.",
     progress: "{count} de {min} monedes connectades",
     continue: "Continua",
     live: "Actiu",
-    nodeDown: "Node caigut",
+    nodeDown: "No connectat",
   },
   wallets: {
     degraded: "degradat",
     degradedWalletTip: "El servidor del moneder és inaccessible — el saldo pot ser antic i els enviaments passen als servidors de reserva.",
     degradedViewsTip: "{down} de {total} servidors Electrum caiguts — els servidors de reserva cobreixen.",
     intro:
-      "Aquestes són les carteres dels teus propis nodes (les que el motor fa servir per finançar intercanvis i rebre guanys) — les teves claus, la teva màquina. {app} mai conté les teves monedes.",
+      "Aquestes són les teves pròpies carteres, a la teva llavor Pact o al teu propi node (les que el motor fa servir per finançar intercanvis i rebre guanys) — les teves claus, la teva màquina. {app} mai conté les teves monedes.",
     hotSeedNudge:
       "Aquesta és una cartera de despesa sobre una llavor calenta, no una caixa forta — escombra els saldos considerables a la teva pròpia cartera freda/core.",
     notConnected: "No connectat",
@@ -600,7 +604,7 @@ export const ca: Bundle = {
     offerStagedTip:
       "Publicada des d'aquest dispositiu i a l'espera de ser confirmada de tornada per un relé. S'està anunciant; passa a estar activa quan un relé la repeteix.",
     take: "Accepta l'oferta",
-    legDown: "El node d'una moneda d'aquest parell no funciona — inicia'l (o revisa Configuració → Monedes) abans d'acceptar.",
+    legDown: "Una moneda d'aquest parell no està connectada — revisa-la a Configuració → Monedes abans d'acceptar.",
     withdraw: "Retira",
     withdrawTip: "Retira a l'instant — una oferta mai bloqueja fons",
     safetyRefund: "reemborsament de seguretat",

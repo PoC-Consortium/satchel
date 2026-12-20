@@ -59,7 +59,7 @@ export const lt: Bundle = {
     balance: "Likutis: {amt} {sym}",
     balanceLoading: "Likutis: …",
     noCoins: "Monetų nesukonfigūruota",
-    legDown: "Vienos iš šių monetų mazgas neveikia — paleiskite jį (arba patikrinkite Nustatymai → Monetos) prieš skelbdami.",
+    legDown: "Viena iš šių monetų neprijungta — patikrinkite ją skiltyje Nustatymai → Monetos prieš skelbdami.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Mainų tipas",
@@ -358,7 +358,11 @@ export const lt: Bundle = {
     feeSaved: "Įrašyta",
     feeReset: "Atstatyti numatytąsias",
     coins: "Monetos ir mazgai",
-    coinsHint: "Prijunkite kiekvieną monetą prie savo mazgo. Prieš ką nors įrašant patikrinamas genezės blokas.",
+    coinsHint: "Prijunkite kiekvieną monetą per Electrum serverius arba savo mazgą. Prieš ką nors įrašant patikrinamas genezės blokas.",
+    expert: "Eksperto parinktys",
+    allCoins: "Rodyti visas monetas",
+    allCoinsHint:
+      "{app} slepia kai kurias monetas, kurias palaiko mainų variklis. Įjunkite, kad galėtumėte nustatyti ir jas bei jomis prekiauti. Čia jos mažiau išbandytos: pradėkite nuo mažų sumų.",
     about: "Apie",
     version: "Versija {version}",
     updateUpToDate: "Naujausia versija",
@@ -375,7 +379,7 @@ export const lt: Bundle = {
   },
   coins: {
     intro:
-      "Prijunkite kiekvieną monetą prie savo mazgo. Pirmasis URL yra jūsų mazgo paties piniginė — ji finansuoja jūsų mainų atkarpas ir gauna pajamas. Prieš ką nors įrašant {app} patikrina mazgo genezės bloką, kad lėšos niekada nebūtų išsiųstos į netinkamą grandinę. Ryšiai bendrinami tarp visų jūsų prekiautojų.",
+      "Prijunkite kiekvieną monetą per viešus Electrum serverius (mazgo nereikia; piniginė gyvena jūsų Pact sėkloje) arba, jei moneta tai palaiko, per savo mazgą ir jo piniginę. Ši piniginė finansuoja jūsų mainų atkarpas ir gauna pajamas. Prieš ką nors įrašant {app} patikrina genezės bloką, kad lėšos niekada nebūtų išsiųstos į netinkamą grandinę. Ryšiai bendrinami tarp visų jūsų prekiautojų.",
     networkBadge: "Konfigūruojama {network} tinklui",
     needMerchant:
       "Pirmiausia prijunkite prekiautoją — monetų konfigūravimui reikia veikiančio variklio. Naudokite prekiautojo parinkiklį viršuje dešinėje.",
@@ -403,7 +407,7 @@ export const lt: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Prijungti {coin}",
     setupIntro:
-      "Nukreipkite {app} į savo paties {sym} mazgą. Niekas neįrašoma, kol mazgas nepraeina genezės bloko patikros — jūsų lėšos visada liečia tik tikrą {sym} grandinę.",
+      "Pasirinkite, kaip {app} jungiasi prie {sym}. Niekas neįrašoma, kol ryšys nepraeina genezės bloko patikros — jūsų lėšos visada liečia tik tikrą {sym} grandinę.",
     confirmationsLabel: "Patvirtinimų prieš galutinį",
     confirmationsHint:
       "Kaip giliai finansavimas ar atpirkimas šioje grandinėje turi būti, kol mainai į jį reaguoja — reorganizacijos saugumo atsarga. Leistinas intervalas {min}–{max}; palikite tuščią rekomenduojamai numatytajai ({default}), kuri kartu yra ir maksimumas.",
@@ -480,18 +484,18 @@ export const lt: Bundle = {
     connectAllFailed: "Nepavyko prijungti: {coins}",
     title: "Prijunkite savo monetas",
     intro:
-      "Pasirinkite bent dvi monetas ir kiekvieną nukreipkite į savo paties mazgą. Mainams reikia dviejų grandinių, todėl prekyba atsirakina, kai prijungiamos ir veikia dvi monetos. Vėliau monetas galite pridėti ar pakeisti skiltyje Nustatymai.",
+      "Pasirinkite bent dvi monetas ir kiekvieną prijunkite per Electrum serverius (mazgo nereikia) arba savo mazgą. Mainams reikia dviejų grandinių, todėl prekyba atsirakina, kai prijungiamos ir veikia dvi monetos. Vėliau monetas galite pridėti ar pakeisti skiltyje Nustatymai.",
     progress: "Prijungta {count} iš {min} monetų",
     continue: "Tęsti",
     live: "Veikia",
-    nodeDown: "Mazgas neveikia",
+    nodeDown: "Neprijungta",
   },
   wallets: {
     degraded: "pablogėjęs",
     degradedWalletTip: "Piniginės serveris nepasiekiamas — likutis gali būti pasenęs, o siuntimai pereina į atsarginius serverius.",
     degradedViewsTip: "{down} iš {total} Electrum serverių nepasiekiami — dengia atsarginiai serveriai.",
     intro:
-      "Tai jūsų pačių mazgų piniginės (tos, kurias variklis naudoja mainams finansuoti ir pajamoms gauti) — jūsų raktai, jūsų kompiuteris. {app} niekada nelaiko jūsų monetų.",
+      "Tai jūsų pačių piniginės, jūsų Pact sėkloje arba jūsų pačių mazge (tos, kurias variklis naudoja mainams finansuoti ir pajamoms gauti) — jūsų raktai, jūsų kompiuteris. {app} niekada nelaiko jūsų monetų.",
     hotSeedNudge:
       "Tai išlaidų piniginė su karšta sėkla, ne saugykla — didesnius likučius perveskite į savo pačių šaltą / core piniginę.",
     notConnected: "Neprijungta",
@@ -598,7 +602,7 @@ export const lt: Bundle = {
     offerStagedTip:
       "Paskelbta iš šio įrenginio ir laukiama patvirtinimo iš relės. Jis skelbiamas; jis tampa veikiantis, kai relė jį atkartoja.",
     take: "Priimti pasiūlymą",
-    legDown: "Vienos iš šios poros monetų mazgas neveikia — paleiskite jį (arba patikrinkite Nustatymai → Monetos) prieš priimdami.",
+    legDown: "Viena iš šios poros monetų neprijungta — patikrinkite ją skiltyje Nustatymai → Monetos prieš priimdami.",
     withdraw: "Pašalinti",
     withdrawTip: "Pašalinkite akimirksniu — pasiūlymas niekada neužrakina lėšų",
     safetyRefund: "saugumo grąžinimas",

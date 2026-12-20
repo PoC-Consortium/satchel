@@ -25,7 +25,7 @@ use std::time::Duration;
 #[command(
     name = "pact-cli",
     version,
-    about = "JSON-RPC client for pactd (PoCX trading)",
+    about = "JSON-RPC client for pactd (trustless atomic swaps)",
     after_help = "Any RPC method is a subcommand: `pact-cli getbalance btc`. \
                   `pact-cli help` lists them all (asks the daemon).",
     // `pact-cli help` must reach the daemon's help RPC, not clap's.

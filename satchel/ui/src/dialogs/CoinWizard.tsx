@@ -13,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useApp } from "../AppContext";
+import { usePrefs } from "../prefs";
 import { useT } from "../i18n";
 import { composeCoinUrl, errMsg, getCoinIcon, listCoinTemplates, rpc, saveCoin } from "../api/tauri";
 import CoinGlyph from "../components/CoinGlyph";
@@ -36,6 +37,8 @@ const MIN_COINS = 2;
 export default function CoinWizard({ onDone }: { onDone: () => void | Promise<void> }) {
   const { coins, refreshCoins } = useApp();
   const t = useT();
+  // Expert option: the template list follows it (every shipped coin when on).
+  const allCoins = usePrefs().prefs.all_coins;
   const [templates, setTemplates] = useState<CoinTemplate[]>([]);
   const [icons, setIcons] = useState<Record<string, string>>({});
   const [setupCoin, setSetupCoin] = useState<{ coin: CoinInfo; template?: NetConnDefaults } | null>(null);
@@ -53,7 +56,8 @@ export default function CoinWizard({ onDone }: { onDone: () => void | Promise<vo
     } catch {
       /* no templates — the engine coins still render with bare defaults */
     }
-  }, []);
+    // allCoins: the backend reads it, so a flip must re-run the load.
+  }, [allCoins]);
 
   useEffect(() => {
     void loadTemplates();

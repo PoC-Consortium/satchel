@@ -9,6 +9,7 @@ import {
 } from "react";
 import { getUiPrefs, inTauri, setUiPrefs } from "./api/tauri";
 import type { UiPrefs } from "./api/types";
+import { setShowAllCoins } from "./brand";
 
 // Per-install UI preferences (UI-1). These used to live in the webview's
 // localStorage; they now live in satchel.json so the UI persists nothing of its
@@ -32,6 +33,7 @@ const DEFAULTS: UiPrefs = {
     failed: true,
     reorg: true,
   },
+  all_coins: false,
 };
 
 interface PrefsCtx {
@@ -58,7 +60,13 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       }
       try {
         const p = await getUiPrefs();
-        if (alive && p) setPrefs({ ...DEFAULTS, ...p });
+        if (alive && p) {
+          // Mirror the expert option into brand.ts BEFORE the state update, so
+          // every effect that re-runs on `prefs.all_coins` already filters
+          // with the new value.
+          setShowAllCoins(!!p.all_coins);
+          setPrefs({ ...DEFAULTS, ...p });
+        }
       } catch {
         /* keep defaults */
       } finally {
@@ -71,6 +79,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const update = useCallback((patch: Partial<UiPrefs>) => {
+    if (patch.all_coins !== undefined) setShowAllCoins(patch.all_coins);
     setPrefs((prev) => ({ ...prev, ...patch }));
     // Best-effort persist; the in-memory value already updated the UI.
     if (inTauri()) void setUiPrefs(patch).catch(() => {});

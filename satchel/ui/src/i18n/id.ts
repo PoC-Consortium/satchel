@@ -59,7 +59,7 @@ export const id: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "Tidak ada koin yang dikonfigurasi",
-    legDown: "Salah satu node koin ini mati — jalankan (atau cek Pengaturan → Koin) sebelum memasang.",
+    legDown: "Salah satu koin ini tidak terhubung — cek di Pengaturan → Koin sebelum memasang.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Jenis swap",
@@ -358,7 +358,11 @@ export const id: Bundle = {
     feeSaved: "Tersimpan",
     feeReset: "Setel ulang ke bawaan",
     coins: "Koin & node",
-    coinsHint: "Hubungkan tiap koin ke node Anda sendiri. Genesis diperiksa sebelum apa pun disimpan.",
+    coinsHint: "Hubungkan tiap koin melalui server Electrum atau node Anda sendiri. Genesis diperiksa sebelum apa pun disimpan.",
+    expert: "Opsi ahli",
+    allCoins: "Tampilkan semua koin",
+    allCoinsHint:
+      "{app} menyembunyikan beberapa koin yang didukung engine swap. Aktifkan ini untuk menyiapkan dan memperdagangkannya juga. Koin tersebut kurang teruji di sini: mulailah dengan jumlah kecil.",
     about: "Tentang",
     version: "Versi {version}",
     updateUpToDate: "Versi terbaru",
@@ -375,7 +379,7 @@ export const id: Bundle = {
   },
   coins: {
     intro:
-      "Hubungkan tiap koin ke node Anda sendiri. URL pertama adalah dompet node Anda sendiri — ia mendanai leg swap Anda dan menerima hasilnya. Sebelum apa pun disimpan, {app} memeriksa blok genesis node sehingga dana tidak akan pernah dikirim ke chain yang salah. Koneksi dibagi di antara semua merchant Anda.",
+      "Hubungkan tiap koin melalui server Electrum publik (tidak perlu node; dompetnya hidup di seed Pact Anda) atau, jika koinnya mendukung, melalui node Anda sendiri beserta dompetnya. Dompet itu mendanai leg swap Anda dan menerima hasilnya. Sebelum apa pun disimpan, {app} memeriksa blok genesis sehingga dana tidak akan pernah dikirim ke chain yang salah. Koneksi dibagi di antara semua merchant Anda.",
     networkBadge: "Mengonfigurasi untuk jaringan {network}",
     needMerchant:
       "Hubungkan merchant dulu — pengaturan koin membutuhkan engine yang berjalan. Gunakan pemilih merchant di kanan atas.",
@@ -403,7 +407,7 @@ export const id: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Hubungkan {coin}",
     setupIntro:
-      "Arahkan {app} ke node {sym} Anda sendiri. Tidak ada yang disimpan sampai node lolos pemeriksaan blok genesis — dana Anda hanya pernah menyentuh chain {sym} yang asli.",
+      "Pilih cara {app} terhubung ke {sym}. Tidak ada yang disimpan sampai koneksi lolos pemeriksaan blok genesis — dana Anda hanya menyentuh chain {sym} yang asli.",
     confirmationsLabel: "Konfirmasi sebelum final",
     confirmationsHint:
       "Seberapa dalam sebuah pendanaan atau redeem di chain ini harus ada sebelum swap bertindak atasnya — margin keamanan reorg. Rentang yang diizinkan {min}–{max}; biarkan kosong untuk bawaan yang disarankan ({default}), yang juga merupakan maksimum.",
@@ -480,18 +484,18 @@ export const id: Bundle = {
     connectAllFailed: "Gagal terhubung: {coins}",
     title: "Hubungkan koin Anda",
     intro:
-      "Pilih setidaknya dua koin dan arahkan masing-masing ke node Anda sendiri. Swap membutuhkan dua chain, jadi perdagangan terbuka begitu dua node terhubung dan aktif. Anda bisa menambah atau mengubah koin nanti di Pengaturan.",
+      "Pilih setidaknya dua koin dan hubungkan masing-masing melalui server Electrum (tidak perlu node) atau node Anda sendiri. Swap membutuhkan dua chain, jadi perdagangan terbuka begitu dua koin terhubung dan aktif. Anda bisa menambah atau mengubah koin nanti di Pengaturan.",
     progress: "{count} dari {min} koin terhubung",
     continue: "Lanjutkan",
     live: "Aktif",
-    nodeDown: "Node mati",
+    nodeDown: "Tidak terhubung",
   },
   wallets: {
     degraded: "menurun",
     degradedWalletTip: "Server dompet tidak terjangkau — saldo mungkin usang dan pengiriman beralih ke server cadangan.",
     degradedViewsTip: "{down} dari {total} server Electrum tumbang — server cadangan menutupi.",
     intro:
-      "Ini adalah dompet dari node Anda sendiri (yang dipakai engine untuk mendanai swap dan menerima hasil) — kunci Anda, mesin Anda. {app} tidak pernah menyimpan koin Anda.",
+      "Ini adalah dompet Anda sendiri, di seed Pact Anda atau di node Anda sendiri (yang dipakai engine untuk mendanai swap dan menerima hasil) — kunci Anda, mesin Anda. {app} tidak pernah menyimpan koin Anda.",
     hotSeedNudge:
       "Ini dompet belanja pada seed panas, bukan brankas — sapu saldo yang besar ke dompet dingin/inti Anda sendiri.",
     notConnected: "Tidak terhubung",
@@ -598,7 +602,7 @@ export const id: Bundle = {
     offerStagedTip:
       "Dipasang dari perangkat ini dan menunggu dikonfirmasi balik dari relay. Sedang beriklan; menjadi aktif begitu sebuah relay menggemakannya.",
     take: "Ambil penawaran",
-    legDown: "Salah satu node pasangan ini mati — jalankan (atau cek Pengaturan → Koin) sebelum mengambil.",
+    legDown: "Salah satu koin pasangan ini tidak terhubung — cek di Pengaturan → Koin sebelum mengambil.",
     withdraw: "Tarik",
     withdrawTip: "Tarik seketika — penawaran tidak pernah mengunci dana",
     safetyRefund: "refund pengaman",
