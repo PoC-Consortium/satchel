@@ -59,7 +59,7 @@ export const fi: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "Ei määritettyjä kolikoita",
-    legDown: "Yksi näiden kolikoiden solmuista on alhaalla — käynnistä se (tai tarkista Asetukset → Kolikot) ennen julkaisua.",
+    legDown: "Yhtä näistä kolikoista ei ole yhdistetty — tarkista se kohdasta Asetukset → Kolikot ennen julkaisua.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Swap-tyyppi",
@@ -358,7 +358,7 @@ export const fi: Bundle = {
     feeSaved: "Tallennettu",
     feeReset: "Palauta oletukset",
     coins: "Kolikot ja solmut",
-    coinsHint: "Yhdistä jokainen kolikko omaan solmuusi. Genesis tarkistetaan ennen kuin mitään tallennetaan.",
+    coinsHint: "Yhdistä jokainen kolikko Electrum-palvelimien tai oman solmusi kautta. Genesis tarkistetaan ennen kuin mitään tallennetaan.",
     about: "Tietoja",
     version: "Versio {version}",
     updateUpToDate: "Ajan tasalla",
@@ -375,7 +375,7 @@ export const fi: Bundle = {
   },
   coins: {
     intro:
-      "Yhdistä jokainen kolikko omaan solmuusi. Ensimmäinen URL on solmusi oma lompakko — se rahoittaa swap-osasi ja vastaanottaa tuotot. Ennen kuin mitään tallennetaan, {app} tarkistaa solmun genesis-lohkon, jotta varoja ei voida koskaan lähettää väärään ketjuun. Yhteydet jaetaan kaikkien kauppiaidesi kesken.",
+      "Yhdistä jokainen kolikko julkisten Electrum-palvelimien kautta (solmua ei tarvita; lompakko elää Pact-seedilläsi) tai, jos kolikko tukee sitä, oman solmusi ja sen lompakon kautta. Tämä lompakko rahoittaa swap-osasi ja vastaanottaa tuotot. Ennen kuin mitään tallennetaan, {app} tarkistaa genesis-lohkon, jotta varoja ei voida koskaan lähettää väärään ketjuun. Yhteydet jaetaan kaikkien kauppiaidesi kesken.",
     networkBadge: "Määritetään {network}-verkolle",
     needMerchant:
       "Yhdistä ensin kauppias — kolikoiden määritys vaatii moottorin käynnissä. Käytä kauppiasvalitsinta oikeassa yläkulmassa.",
@@ -403,7 +403,7 @@ export const fi: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Yhdistä {coin}",
     setupIntro:
-      "Osoita {app} omaan {sym}-solmuusi. Mitään ei tallenneta ennen kuin solmu läpäisee genesis-lohkon tarkistuksen — varasi koskettavat vain oikeaa {sym}-ketjua.",
+      "Valitse, miten {app} yhdistää kolikkoon {sym}. Mitään ei tallenneta ennen kuin yhteys läpäisee genesis-lohkon tarkistuksen — varasi koskettavat vain oikeaa {sym}-ketjua.",
     confirmationsLabel: "Vahvistuksia ennen lopullisuutta",
     confirmationsHint:
       "Kuinka syvällä rahoituksen tai lunastuksen tässä ketjussa on oltava ennen kuin swap toimii sen perusteella — reorg-turvamarginaali. Sallittu väli {min}–{max}; jätä tyhjäksi suositellulle oletukselle ({default}), joka on myös enimmäismäärä.",
@@ -480,18 +480,18 @@ export const fi: Bundle = {
     connectAllFailed: "Yhdistäminen epäonnistui: {coins}",
     title: "Yhdistä kolikkosi",
     intro:
-      "Valitse vähintään kaksi kolikkoa ja osoita kukin omaan solmuusi. Swap tarvitsee kaksi ketjua, joten kaupankäynti avautuu, kun kaksi solmua on yhdistetty ja toiminnassa. Voit lisätä tai muuttaa kolikoita myöhemmin Asetuksissa.",
+      "Valitse vähintään kaksi kolikkoa ja yhdistä kukin Electrum-palvelimien (solmua ei tarvita) tai oman solmusi kautta. Swap tarvitsee kaksi ketjua, joten kaupankäynti avautuu, kun kaksi kolikkoa on yhdistetty ja toiminnassa. Voit lisätä tai muuttaa kolikoita myöhemmin Asetuksissa.",
     progress: "{count} / {min} kolikkoa yhdistetty",
     continue: "Jatka",
     live: "Toiminnassa",
-    nodeDown: "Solmu alhaalla",
+    nodeDown: "Ei yhdistetty",
   },
   wallets: {
     degraded: "heikentynyt",
     degradedWalletTip: "Lompakon palvelin ei vastaa — saldo voi olla vanhentunut ja lähetykset siirtyvät varapalvelimille.",
     degradedViewsTip: "{down} / {total} Electrum-palvelinta ei tavoitettavissa — varapalvelimet paikkaavat.",
     intro:
-      "Nämä ovat omien solmujesi lompakoita (ne joita moottori käyttää swapien rahoittamiseen ja tuottojen vastaanottamiseen) — sinun avaimesi, sinun koneesi. {app} ei koskaan pidä hallussaan kolikoitasi.",
+      "Nämä ovat omia lompakoitasi, Pact-seedilläsi tai omassa solmussasi (ne joita moottori käyttää swapien rahoittamiseen ja tuottojen vastaanottamiseen) — sinun avaimesi, sinun koneesi. {app} ei koskaan pidä hallussaan kolikoitasi.",
     hotSeedNudge:
       "Tämä on käyttölompakko kuumalla seedillä, ei holvi — pyyhkäise huomattavat saldot omaan kylmä-/core-lompakkoosi.",
     notConnected: "Ei yhdistetty",
@@ -601,7 +601,7 @@ export const fi: Bundle = {
     offerStagedTip:
       "Julkaistu tältä laitteelta ja odottaa vahvistusta releeltä. Se mainostaa; siitä tulee aktiivinen, kun relee toistaa sen.",
     take: "Ota tarjous",
-    legDown: "Yksi tämän parin solmuista on alhaalla — käynnistä se (tai tarkista Asetukset → Kolikot) ennen ottamista.",
+    legDown: "Yhtä tämän parin kolikoista ei ole yhdistetty — tarkista se kohdasta Asetukset → Kolikot ennen ottamista.",
     withdraw: "Vedä pois",
     withdrawTip: "Vedä pois välittömästi — tarjous ei koskaan lukitse varoja",
     safetyRefund: "turvapalautus",

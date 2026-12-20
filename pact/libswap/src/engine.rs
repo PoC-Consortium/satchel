@@ -191,7 +191,7 @@ fn resolve_offer_protocol(
             if p == crate::adaptor_swap::PROTOCOL_V2 {
                 ensure!(
                     adaptor_offer_allowed(give, get, network),
-                    "{give}<->{get} cannot run v2 adaptor swaps on {network:?} (needs Taproot, non-mainnet)"
+                    "{give}<->{get} cannot run v2 adaptor swaps on {network:?} (needs Taproot on both chains)"
                 );
             }
             Ok(p.to_string())

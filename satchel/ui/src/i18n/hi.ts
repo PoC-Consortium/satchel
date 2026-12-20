@@ -59,7 +59,7 @@ export const hi: Bundle = {
     balance: "बैलेंस: {amt} {sym}",
     balanceLoading: "बैलेंस: …",
     noCoins: "कोई coins कॉन्फ़िगर नहीं हैं",
-    legDown: "इन coins में से एक का node बंद है — पोस्ट करने से पहले उसे शुरू करें (या Settings → Coins जाँचें)।",
+    legDown: "इन coins में से एक कनेक्ट नहीं है — पोस्ट करने से पहले उसे Settings → Coins में जाँचें।",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "स्वैप का प्रकार",
@@ -358,7 +358,7 @@ export const hi: Bundle = {
     feeSaved: "सहेजा गया",
     feeReset: "डिफ़ॉल्ट पर रीसेट करें",
     coins: "Coins और nodes",
-    coinsHint: "हर coin को अपने node से कनेक्ट करें। कुछ भी सहेजने से पहले Genesis जाँचा जाता है।",
+    coinsHint: "हर coin को Electrum सर्वरों या अपने node के ज़रिए कनेक्ट करें। कुछ भी सहेजने से पहले Genesis जाँचा जाता है।",
     about: "बारे में",
     version: "संस्करण {version}",
     updateUpToDate: "अप-टू-डेट",
@@ -375,7 +375,7 @@ export const hi: Bundle = {
   },
   coins: {
     intro:
-      "हर coin को अपने node से कनेक्ट करें। पहला URL आपके node का अपना wallet है — यह आपके स्वैप legs को फंड करता है और आय प्राप्त करता है। कुछ भी सहेजने से पहले, {app} node के genesis block की जाँच करता है ताकि funds कभी गलत chain पर न भेजे जाएँ। कनेक्शन आपके सभी merchants में साझा होते हैं।",
+      "हर coin को सार्वजनिक Electrum सर्वरों के ज़रिए (किसी node की ज़रूरत नहीं; wallet आपकी Pact seed पर रहता है) या, जहाँ coin इसका समर्थन करता है, अपने node और उसके wallet के ज़रिए कनेक्ट करें। यही wallet आपके स्वैप legs को फंड करता है और आय प्राप्त करता है। कुछ भी सहेजने से पहले, {app} genesis block की जाँच करता है ताकि funds कभी गलत chain पर न भेजे जाएँ। कनेक्शन आपके सभी merchants में साझा होते हैं।",
     networkBadge: "{network} network के लिए कॉन्फ़िगर किया जा रहा है",
     needMerchant:
       "पहले एक merchant कनेक्ट करें — coin सेटअप के लिए engine का चलना आवश्यक है। ऊपर दाईं ओर merchant सेलेक्टर का उपयोग करें।",
@@ -403,7 +403,7 @@ export const hi: Bundle = {
     // CoinSetup dialog.
     setupTitle: "{coin} कनेक्ट करें",
     setupIntro:
-      "{app} को अपने स्वयं के {sym} node पर इंगित करें। node के genesis-block चेक पास करने तक कुछ भी सहेजा नहीं जाता — आपके funds केवल असली {sym} chain को ही छूते हैं।",
+      "चुनें कि {app} {sym} से कैसे कनेक्ट हो। कनेक्शन के genesis-block चेक पास करने तक कुछ भी सहेजा नहीं जाता — आपके funds केवल असली {sym} chain को ही छूते हैं।",
     confirmationsLabel: "अंतिम होने से पहले confirmations",
     confirmationsHint:
       "इस chain पर एक स्वैप के कार्य करने से पहले funding या redeem कितनी गहरी होनी चाहिए — reorg-सुरक्षा मार्जिन। अनुमत सीमा {min}–{max}; अनुशंसित डिफ़ॉल्ट ({default}) के लिए खाली छोड़ें, जो अधिकतम भी है।",
@@ -480,18 +480,18 @@ export const hi: Bundle = {
     connectAllFailed: "कनेक्ट नहीं हो सका: {coins}",
     title: "अपने coins कनेक्ट करें",
     intro:
-      "कम से कम दो coins चुनें और हर एक को अपने node पर इंगित करें। एक स्वैप के लिए दो chains चाहिए, इसलिए दो nodes कनेक्ट और लाइव होने पर व्यापार खुल जाता है। आप बाद में Settings में coins जोड़ या बदल सकते हैं।",
+      "कम से कम दो coins चुनें और हर एक को Electrum सर्वरों (किसी node की ज़रूरत नहीं) या अपने node के ज़रिए कनेक्ट करें। एक स्वैप के लिए दो chains चाहिए, इसलिए दो coins कनेक्ट और लाइव होने पर व्यापार खुल जाता है। आप बाद में Settings में coins जोड़ या बदल सकते हैं।",
     progress: "{min} में से {count} coins कनेक्टेड",
     continue: "जारी रखें",
     live: "लाइव",
-    nodeDown: "Node बंद",
+    nodeDown: "कनेक्ट नहीं है",
   },
   wallets: {
     degraded: "degraded",
     degradedWalletTip: "Wallet सर्वर पहुँच से बाहर है — बैलेंस पुराना हो सकता है और भेजना backup सर्वरों पर चला जाता है।",
     degradedViewsTip: "{total} में से {down} Electrum सर्वर डाउन हैं — backup सर्वर संभाल रहे हैं।",
     intro:
-      "ये आपके अपने nodes के wallets हैं (वे जिन्हें engine स्वैप फंड करने और आय प्राप्त करने के लिए उपयोग करता है) — आपकी keys, आपकी मशीन। {app} कभी आपके coins नहीं रखता।",
+      "ये आपके अपने wallets हैं, आपकी Pact seed पर या आपके अपने node में (वे जिन्हें engine स्वैप फंड करने और आय प्राप्त करने के लिए उपयोग करता है) — आपकी keys, आपकी मशीन। {app} कभी आपके coins नहीं रखता।",
     hotSeedNudge:
       "यह एक hot seed पर एक खर्च-योग्य wallet है, vault नहीं — बड़ी राशियों को अपने cold/core wallet में स्वीप करें।",
     notConnected: "कनेक्ट नहीं है",
@@ -598,7 +598,7 @@ export const hi: Bundle = {
     offerStagedTip:
       "इस डिवाइस से पोस्ट किया गया और एक relay से वापस पुष्टि की प्रतीक्षा में। यह विज्ञापित हो रहा है; relay द्वारा इसे प्रतिध्वनित करते ही यह लाइव हो जाता है।",
     take: "offer लें",
-    legDown: "इस pair के nodes में से एक बंद है — लेने से पहले उसे शुरू करें (या Settings → Coins जाँचें)।",
+    legDown: "इस pair का एक coin कनेक्ट नहीं है — लेने से पहले उसे Settings → Coins में जाँचें।",
     withdraw: "वापस लें",
     withdrawTip: "तुरंत वापस लें — एक offer कभी funds लॉक नहीं करता",
     safetyRefund: "सुरक्षा refund",
