@@ -1,0 +1,16 @@
+# THROWAWAY P3 probe — proves the Rust side can read the deployed PactHtlcTrc20
+# on the Nile testnet (the read half of a TRON AccountLeg adapter). Standalone,
+# not a workspace member.
+[package]
+name = "tron-rs-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ureq = { version = "2", features = ["json"] }
+serde_json = "1"
+
+[[bin]]
+name = "tron-rs-probe"
+path = "src/main.rs"
