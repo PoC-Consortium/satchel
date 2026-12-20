@@ -73,6 +73,13 @@ engine (`pactd`) is built without any brand, and a test keeps it that way.
 - To try a brand's installers without publishing, run the workflow by hand on
   a branch and give it the brand; the installers are attached to the run.
 
+## Coins Satchel shows
+
+The Satchel brand lists `btcx`, `btc` and `ltc`. Dogecoin and Pepecoin ship in
+every build's engine but are not shown in Satchel; a face that wants them
+names them in its own `coins` list (or leaves the list out to show every
+shipped coin).
+
 ## The sample brand
 
 `brands/demo` ("Demo Swap") is not a product. It exists so the brand switch
