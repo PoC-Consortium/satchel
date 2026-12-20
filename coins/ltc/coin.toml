@@ -22,9 +22,9 @@ consensus  = { header_format = "bitcoin", magic = "fbc0b6db", default_p2p_port =
 # Three endpoints verified 2026-09-11 with strict TLS, protocol 1.4+ and
 # LTC genesis: cargo run -p libswap --example electrum_probe -- ltc --all.
 # Legacy certificates and an unreachable endpoint were pruned; see ch06.
-# Two endpoints share cipig.net: this is only two apparent operator groups.
-# Re-run the probe before editing; availability/operator diversity is limited.
-connection = { rpc_host = "127.0.0.1", rpc_port = 9332, auth_method = "cookie", datadir = "%NODEDIR%/Litecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum1.cipig.net:20063", "ssl://electrum2.cipig.net:20063", "ssl://electrum-ltc.petrkr.net:60002"] }
+# Two endpoints share cipig.net: five servers, four apparent operators.
+# Re-run the probe before editing.
+connection = { rpc_host = "127.0.0.1", rpc_port = 9332, auth_method = "cookie", datadir = "%NODEDIR%/Litecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum1.cipig.net:20063", "ssl://electrum2.cipig.net:20063", "ssl://electrum-ltc.petrkr.net:60002", "ssl://ltc.aftrek.org:50002", "ssl://litecoin.stackwallet.com:20063"] }
 
 [testnet]
 min_feerate_sat_vb = 10
