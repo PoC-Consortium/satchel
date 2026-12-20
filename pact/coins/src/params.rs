@@ -121,7 +121,7 @@ mod tests {
             parse_coin_amount("BTC:1").unwrap(),
             ("btc".to_string(), 1_0000_0000)
         );
-        assert!(parse_coin_amount("doge:1").is_err());
+        assert!(parse_coin_amount("wow:1").is_err());
         assert!(parse_coin_amount("btc:0.000000001").is_err());
         assert!(parse_coin_amount("btc").is_err());
         assert!(parse_coin_amount("btc:").is_err());

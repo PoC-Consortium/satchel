@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.normpath(
 from framework.clock import chain_time  # noqa: E402
 from framework.daemon import Party  # noqa: E402
 from framework.dogefam import (  # noqa: E402
-    START_HEIGHT, ElectrumXServer, LegacyNode, malleate_legacy_tx, user_packs_dir,
+    START_HEIGHT, ElectrumXServer, LegacyNode, malleate_legacy_tx,
 )
 from framework.services import Corkboard  # noqa: E402
 from framework.testbase import PactTestFramework, run_scenarios  # noqa: E402
@@ -56,7 +56,6 @@ class Stack:
         self.node = LegacyNode(coin, h.workdir)
         self.electrum = ElectrumXServer(h.workdir, self.node)
         self.board = Corkboard(h.workdir)
-        self.packs = user_packs_dir(h.workdir, [coin])
 
     def start(self):
         self.node.start()
@@ -77,7 +76,6 @@ class Stack:
     def party(self, name, pocx_wallet, btc_wallet, auto_fund=True):
         return Party(name, self.h, self.h.workdir, pocx_wallet, btc_wallet,
                      board_url=self.board.url, auto_fund=auto_fund,
-                     coins_dir=self.packs,
                      extra_coins=[(self.coin, self.electrum.url)]).start()
 
     def mine(self, blocks=1):

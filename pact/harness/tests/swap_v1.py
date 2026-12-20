@@ -818,7 +818,7 @@ def test_coin_setup(h):
         info = alice.rpc("listcoins")
         assert info["network"] == "regtest", info
         by_id = {c["id"]: c for c in info["coins"]}
-        assert set(by_id) == {"btcx", "btc", "ltc"}, by_id
+        assert set(by_id) == {"btcx", "btc", "ltc", "doge", "pep"}, by_id
         assert all(c["official"] is True for c in by_id.values()), by_id
         assert by_id["ltc"]["configured"] is False, by_id["ltc"]
         assert by_id["ltc"]["status"] == "unconfigured", by_id["ltc"]
@@ -877,7 +877,7 @@ def test_coin_setup(h):
                   coins_dir=packs).start()
     try:
         by_id = {c["id"]: c for c in carol.rpc("listcoins")["coins"]}
-        assert set(by_id) == {"btcx", "btc", "ltc", "ltcu"}, by_id
+        assert set(by_id) == {"btcx", "btc", "ltc", "doge", "pep", "ltcu"}, by_id
         assert by_id["ltcu"]["official"] is False, by_id["ltcu"]
         assert by_id["ltcu"]["bech32_hrp"] == "rltc", by_id["ltcu"]
         # The shipped btc survived the impostor folder: still official, still

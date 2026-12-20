@@ -33,7 +33,7 @@ v1 (HTLC) — yes. v2 (Taproot) — not across rc9/rc10: rc10 changes how the co
 Yes. Both v1 (HTLC) and v2 (Taproot/MuSig2 adaptor) run on mainnet, reviewed. You alone hold your keys — safeguard your recovery phrase.
 
 **Which coins are supported?**
-The first pair is **BTCX ↔ BTC**. Litecoin (LTC) is the first added third coin. More coins can be added as coin packs without recompiling — see [Configuring Coins](Configuring-Coins).
+The first pair is **BTCX ↔ BTC**. Litecoin (LTC), Dogecoin (DOGE) and Pepecoin (PEP) ship as well; the last two swap as classic HTLCs and connect through Electrum servers only. More coins can be added as coin packs without recompiling — see [Configuring Coins](Configuring-Coins).
 
 **What are the default ports?**
 `pactd` JSON-RPC listens on **127.0.0.1:9737**; a Corkboard listens on **127.0.0.1:9780** by default. The RPC is loopback-only and refuses non-loopback addresses.

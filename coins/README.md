@@ -75,16 +75,12 @@ for that mechanism.
 `btcx` and `btc` are additionally defined in code, because the engine names
 them; a test holds their packs to the same values.
 
-## Packs in the repo that are not shipped yet
+## Electrum-only coins
 
-`pep` (Pepecoin) and `doge` (Dogecoin) are in this folder but not in
-`index.toml`: they are exercised by the regtest suite
-(`pact/harness/tests/dogefam.py`) and become shipped coins once their
-validation is complete. Until then they can be loaded as user packs.
-
-Both are reached through Electrum servers only. Their nodes are Bitcoin Core
-0.14 forks whose RPC lacks what the node-wallet connection needs; the
-`connection` RPC fields in those packs are placeholders.
+A pack whose `connection` tables carry no `rpc_*` defaults (only `electrum`)
+is reached through Electrum servers only, and the app offers no "own node"
+option for it. `doge` and `pep` are such coins: their nodes are Bitcoin Core
+0.14 forks whose RPC lacks what the node-wallet connection needs.
 
 ## The coin fingerprint
 

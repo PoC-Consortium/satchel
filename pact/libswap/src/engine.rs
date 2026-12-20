@@ -14914,7 +14914,7 @@ mod tests {
         let err = engine
             .offer(
                 Network::Regtest,
-                ("doge".into(), 100),
+                ("nope".into(), 100),
                 ("btc".into(), 100),
                 1_700_000_002,
                 1_700_000_001,
@@ -14923,7 +14923,7 @@ mod tests {
             )
             .unwrap_err()
             .to_string();
-        assert!(err.contains("doge"), "{err}");
+        assert!(err.contains("nope"), "{err}");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -15025,7 +15025,7 @@ mod tests {
             .estimate_swap_fees(Network::Regtest, "btc", "btc")
             .is_err());
         assert!(engine
-            .estimate_swap_fees(Network::Regtest, "doge", "btc")
+            .estimate_swap_fees(Network::Regtest, "nope", "btc")
             .is_err());
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -15487,7 +15487,7 @@ mod tests {
         assert!(engine
             .make_private_offer(
                 Network::Regtest,
-                ("doge".into(), 1),
+                ("nope".into(), 1),
                 ("btc".into(), 1),
                 2,
                 1,
@@ -16528,11 +16528,13 @@ mod tests {
         assert_eq!(wallet_kind(caps(true, true)), DescriptorKind::Bip86);
         assert_eq!(wallet_kind(caps(true, false)), DescriptorKind::Bip84);
         assert_eq!(wallet_kind(caps(false, false)), DescriptorKind::Bip44);
-        // Every shipped coin keeps the BIP-86 wallet it always had.
-        for def in registry::all() {
-            if def.official {
-                assert_eq!(wallet_kind_for(def.id).unwrap(), DescriptorKind::Bip86);
-            }
+        // The Taproot coins keep the BIP-86 wallet they always had; the
+        // Dogecoin family gets BIP-44.
+        for id in ["btcx", "btc", "ltc"] {
+            assert_eq!(wallet_kind_for(id).unwrap(), DescriptorKind::Bip86);
+        }
+        for id in ["doge", "pep"] {
+            assert_eq!(wallet_kind_for(id).unwrap(), DescriptorKind::Bip44);
         }
     }
 

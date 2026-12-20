@@ -2758,7 +2758,7 @@ mod tests {
             ("btc".to_string(), "http://a:1,tcp://b:2".to_string())
         );
         // Unknown coin, missing '=', and an empty URL list are all rejected.
-        assert!(parse_coin_arg("doge=http://a:1").is_err());
+        assert!(parse_coin_arg("nope=http://a:1").is_err());
         assert!(parse_coin_arg("btcx").is_err());
         assert!(parse_coin_arg("btcx=").is_err());
     }

@@ -1,6 +1,6 @@
 # Configuring Coins
 
-A *coin* in Pact is a chain the engine can swap on. Three coins ship with the build — **btcx** (Bitcoin-PoCX), **btc** (Bitcoin) and **ltc** (Litecoin) — and more can be added without recompiling. To trade you connect each coin either to **your own node** (Core RPC) or to **Electrum servers** (nodeless: the wallet lives on the Pact seed), and tradeable *pairs* are derived automatically from which coins are live and what they support.
+A *coin* in Pact is a chain the engine can swap on. Five coins ship with the build — **btcx** (Bitcoin-PoCX), **btc** (Bitcoin), **ltc** (Litecoin), **doge** (Dogecoin) and **pep** (Pepecoin) — and more can be added without recompiling. To trade you connect each coin either to **your own node** (Core RPC) or to **Electrum servers** (nodeless: the wallet lives on the Pact seed; Dogecoin and Pepecoin connect this way only), and tradeable *pairs* are derived automatically from which coins are live and what they support.
 
 For the full details see both handbooks: **Pact** <https://github.com/PoC-Consortium/satchel/tree/master/docs/handbook-pact> and **Satchel** <https://github.com/PoC-Consortium/satchel/tree/master/docs/handbook-satchel>.
 
