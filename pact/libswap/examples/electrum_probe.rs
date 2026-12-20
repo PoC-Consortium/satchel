@@ -25,9 +25,23 @@ fn probe(params: &'static ChainParams, url: &str) -> bool {
     match libswap::chain::ElectrumBackend::new(params, url) {
         Ok(b) => match b.verify_chain() {
             Ok(()) => {
+                // Tip + median time: parses the newest headers too, which is
+                // where a chain's header layout (e.g. AuxPoW) is exercised.
+                let tip = b.tip_height().and_then(|h| Ok((h, b.tip_median_time()?)));
                 let ms = started.elapsed().as_millis();
-                println!("OK  {url} — TLS + server.version + genesis verified ({ms} ms)");
-                true
+                match tip {
+                    Ok((height, mtp)) => {
+                        println!(
+                            "OK  {url} — TLS + server.version + genesis verified; \
+                             tip {height}, median time {mtp} ({ms} ms)"
+                        );
+                        true
+                    }
+                    Err(e) => {
+                        println!("HEADER-ERR {url}: {e:#}");
+                        false
+                    }
+                }
             }
             Err(e) => {
                 println!("VERIFY-ERR {url}: {e:#}");
@@ -82,6 +96,12 @@ fn probe_coin(coin: &str, urls: &[String]) -> (usize, usize) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // PACT_COINS_DIR: also load user coin packs (a coin not shipped yet).
+    if let Ok(dir) = std::env::var("PACT_COINS_DIR") {
+        let report = libswap::registry::init_from_dir(std::path::Path::new(&dir))
+            .expect("load user coin packs");
+        println!("user packs loaded: {:?}", report.loaded);
+    }
 
     // --all forms: vet the SHIPPED fleets (one coin or every coin).
     if let Some(idx) = args.iter().position(|a| a == "--all") {

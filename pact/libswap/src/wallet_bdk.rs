@@ -109,10 +109,14 @@ impl ChainBackend for BdkWalletBackend {
         &self,
         outpoint: &OutPoint,
         watch_spk: &ScriptBuf,
-        _from_height: u64,
+        from_height: u64,
     ) -> Result<Option<Vec<Vec<u8>>>> {
-        // Electrum searches by script history — no height hint needed.
-        self.chain().find_spend_witness(outpoint, watch_spk)
+        // Via the full spending tx: a legacy (P2SH) spend keeps its items in
+        // the scriptSig, which the witness-only lookup would miss.
+        crate::chain::spend_items_of(
+            ChainBackend::find_spend_tx(self.chain(), outpoint, watch_spk, from_height)?,
+            outpoint,
+        )
     }
 
     fn find_spend_tx(

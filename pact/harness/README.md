@@ -71,6 +71,8 @@ fallbacks. Copy the daemons in once:
 | PoCX electrs | `PACT_ELECTRS_BIN` | `electrs(.exe)` |
 | vanilla electrs (BTC leg) | `PACT_BTC_ELECTRS_BIN` | `btc-electrs(.exe)` |
 | Nostr relay | `PACT_NOSTR_RELAY_BIN` | `nostr-rs-relay(.exe)` |
+| Dogecoin node (`tests/dogefam.py`) | `DOGECOIND` | `dogecoind(.exe)` — official release 1.14.9 |
+| Pepecoin node (`tests/dogefam.py`) | `PEPECOIND` | `pepecoind(.exe)` — official release 1.1.0 |
 | rc19 pactd (upgrade suite) | `PACT_RC19_PACTD` | `pactd-rc19(.exe)` — build tag `v0.1.0-rc19` once (see `framework/binaries.py`) |
 
 Node startup asserts the regtest genesis hash per chain, so a mixed-up copy
@@ -81,6 +83,13 @@ sha256-pinned official downloads for bitcoind/litecoind, the electrs-btcx
 release for both electrs flavors, pinned source builds for nostr-rs-relay and
 pocx-bitcoind) and held in an actions cache keyed on that script — bump a pin
 there to roll a binary. Local dev keeps the manual copy flow above.
+
+`tests/dogefam.py` also needs ElectrumX, the only Electrum server that
+indexes Dogecoin-family chains: `pip install e-x` (into any interpreter; point
+`PACT_ELECTRUMX_PYTHON` at it if it is not the one running the harness). It
+runs with an in-memory index (`framework/electrumx_regtest.py`), so no
+LevelDB/RocksDB bindings are needed and it works on Windows. In CI
+`ci/fetch-dogefam.sh` fetches the two nodes under its own cache key.
 
 ## The playground (interactive) — `python -m play`
 

@@ -1,0 +1,49 @@
+# Pepecoin (a Dogecoin Core fork). Consensus values from
+# pepecoinppc/pepecoin v1.1.0 (4fb5a0c) src/chainparams.cpp, checked
+# 2026-12-19.
+# No SegWit and no Taproot: swaps run as v1 HTLCs wrapped in P2SH
+# (spec/protocol.md §14.1), addresses are base58 only (no bech32_hrp), and the
+# Electrum wallet is BIP-44 P2PKH.
+# BIP113 is not relied on: it rides on the CSV deployment, whose mainnet
+# signalling window in src/chainparams.cpp closed in May 2017. Without it a
+# block's own timestamp gates lock-times and may run up to two hours ahead of
+# real time, hence locktime_skew_secs = 7200 (§14.2). The value only widens
+# safety margins, so it is the safe choice either way.
+# Policy (src/policy/policy.h, src/validation.h): recommended fee 0.01 coin
+# per kB (= 1000 base units per vB; relay minimum is a tenth of that), dust
+# limit 0.01 coin per output.
+# Merge-mined with Litecoin: Electrum headers carry an AuxPoW proof after
+# the 80-byte base header, hence header_format = "auxpow".
+# One-minute blocks: 20 confirmations is about 20 minutes.
+pack_version = 1
+coin_id = "pep"
+display_name = "Pepecoin"
+symbol = "PEP"
+decimals = 8
+bip32_coin_type = 3434       # SLIP-44 "Pepecoin Core"
+target_spacing_secs = 60
+icon = "icon.svg"
+capabilities = { cltv = true, segwit_v0 = false, taproot = false }
+
+[mainnet]
+min_feerate_sat_vb = 1000
+dust_floor_sat = 1000000
+locktime_skew_secs = 7200
+default_confirmations = 20
+consensus  = { header_format = "auxpow", magic = "c0a0f0e0", default_p2p_port = 33874, p2pkh_prefix = 56, p2sh_prefix = 22, wif_prefix = 158, genesis_hash = "37981c0c48b8d48965376c8a42ece9a0838daadb93ff975cb091f57f8c2a5faa" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 33873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = ".cookie", wallet = "", electrum = ["ssl://electrum.pepeblocks.com:50002", "ssl://electrum.pepe.tips:50002"] }
+
+[testnet]
+min_feerate_sat_vb = 1000
+dust_floor_sat = 1000000
+locktime_skew_secs = 7200
+default_confirmations = 20
+consensus  = { header_format = "auxpow", magic = "fec1dbcc", default_p2p_port = 44874, p2pkh_prefix = 113, p2sh_prefix = 196, wif_prefix = 241, genesis_hash = "f9f4ea4ae7f6ea4c55040ede2019ba0a53e262f46ec9bce3dcda2cb11f96fc52" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 44873, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "testnet3/.cookie", wallet = "" }
+
+[regtest]
+min_feerate_sat_vb = 1000
+dust_floor_sat = 1000000
+locktime_skew_secs = 7200
+consensus  = { header_format = "auxpow", magic = "fabfb5da", default_p2p_port = 18444, p2pkh_prefix = 111, p2sh_prefix = 196, wif_prefix = 239, genesis_hash = "770975b0f98319520694563de107ff94fd501c0d1c16f3a405868faf36b51c28" }
+connection = { rpc_host = "127.0.0.1", rpc_port = 18601, auth_method = "cookie", datadir = "%NODEDIR%/Pepecoin", cookie_subpath = "regtest/.cookie", wallet = "" }

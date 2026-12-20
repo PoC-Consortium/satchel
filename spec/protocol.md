@@ -703,9 +703,19 @@ a disagreement fail before any funds move.
   minimal: the empty selector is `OP_0`, the `0x01` selector is `OP_1`.
 - Signatures commit with `SIGHASH_ALL` under the **legacy** signature hash,
   with the HTLC script as scriptCode.
-- Extracting `s` (§9.4) and classifying a spend read the scriptSig pushes
-  exactly as they would read a witness. A scriptSig containing anything but
-  pushes is not an HTLC spend.
+- Classifying a spend reads the scriptSig pushes exactly as it would read a
+  witness. `OP_1NEGATE` and `OP_1`…`OP_16` are pushes (of `0x81` and
+  `0x01`…`0x10`); the branch taken is decided by Script's truth value of the
+  selector, not by its encoding. A scriptSig that does not parse as pushes
+  is never classified as a redeem or a refund.
+- Extracting `s` (§9.4) MUST NOT depend on the shape of the scriptSig. The
+  scriptSig is not covered by any signature, so the claimer — or anyone
+  relaying the claim — can re-encode it (a different truthy selector, extra
+  items) without invalidating it. An implementation MUST find `s` in any
+  spend of the HTLC output: every pushed 32-byte item, and failing a clean
+  parse every 32-byte substring of the scriptSig, is tested against `H`.
+- An Electrum-style backend MUST read a spend's items from the full spending
+  transaction; a P2SH spend has an empty witness.
 - A spend is evidence only if its signature verifies against the funding
   output (legacy sighash, the key named by the taken branch). A P2SH spend
   never authenticates against the P2WSH output of the same script, nor the
@@ -726,8 +736,12 @@ chain with skew `S` (0 on BIP113 chains):
 - every §7.4 margin measured against a timelock on that chain grows by `S`
   (Bob funds chain B no later than `T2 − 3 h − S_B`; Alice reveals no later
   than `T2 − 2 h − S_B`; and so on);
-- §7.3 becomes `T2 ≥ t0 + 3 h + S_B` and
-  `T1 − T2 ≥ 4 h + max(0, S_A − S_B)`.
+- §7.3 becomes `T2 ≥ t0 + 3 h + S_B` and `T1 − T2 ≥ 4 h + S_A`. Chain B's
+  skew does not shrink the gap: `s` can be revealed as late as about `T2`
+  (an honest Bob refunds chain B only once its median time passes `T2`),
+  while Alice's chain-A refund can confirm from `T1 − S_A`;
+- Alice's deadline for confirming her chain-B claim is `T2 − S_B`, and her
+  fee escalation (§7.4) counts down to that.
 
 Both the party creating an offer and the party accepting it MUST enforce the
 widened §7.3 profile. Regtest stays exempt (§7.5).

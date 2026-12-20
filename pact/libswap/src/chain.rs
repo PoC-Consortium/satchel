@@ -1134,7 +1134,7 @@ impl ChainBackend for CoreRpcBackend {
                     .find(|input| input.previous_output == *outpoint)
                     .context("spend tx does not spend the watched outpoint")?;
                 // P2SH spends carry the items in the scriptSig.
-                Ok(Some(crate::htlc::spend_items(input).unwrap_or_default()))
+                Ok(Some(crate::htlc::spend_items_lossy(input)))
             }
             None => Ok(None),
         }
@@ -1921,6 +1921,23 @@ impl ChainBackend for CoreRpcBackend {
 /// ([`chain_electrum::ElectrumBackend`]) — a 1:1 delegation to its inherent
 /// methods. Chain data only: it has no wallet, so it cannot be the primary
 /// backend (funding and sweep addresses come from a Core-RPC wallet URL).
+/// The spend items of the input of `spend` that consumes `outpoint` (see
+/// [`crate::htlc::spend_items_lossy`]); `None` while there is no spend.
+pub(crate) fn spend_items_of(
+    spend: Option<(Transaction, u64)>,
+    outpoint: &OutPoint,
+) -> Result<Option<Vec<Vec<u8>>>> {
+    let Some((tx, _height)) = spend else {
+        return Ok(None);
+    };
+    let input = tx
+        .input
+        .iter()
+        .find(|input| input.previous_output == *outpoint)
+        .context("spend tx does not spend the watched outpoint")?;
+    Ok(Some(crate::htlc::spend_items_lossy(input)))
+}
+
 impl ChainBackend for ElectrumBackend {
     fn params(&self) -> &ChainParams {
         ElectrumBackend::params(self)
@@ -1958,11 +1975,15 @@ impl ChainBackend for ElectrumBackend {
         &self,
         outpoint: &OutPoint,
         watch_spk: &ScriptBuf,
-        _from_height: u64,
+        from_height: u64,
     ) -> Result<Option<Vec<Vec<u8>>>> {
-        // The scripthash history contains both the funding tx and any spend
-        // of it — no block scanning, so the height hint is not needed.
-        ElectrumBackend::find_spend_witness(self, outpoint, watch_spk)
+        // Read out of the full spending tx, so a legacy (P2SH) spend yields
+        // its scriptSig items — the extracted backend's own helper returns
+        // the SegWit witness only, which is empty there.
+        spend_items_of(
+            ChainBackend::find_spend_tx(self, outpoint, watch_spk, from_height)?,
+            outpoint,
+        )
     }
 
     fn find_spend_tx(
