@@ -12,6 +12,7 @@ import { errMsg, getCoinIcon, inTauri, listMerchants, rpc } from "./api/tauri";
 import { adaptorToSwap, fmtBare, isActive, pendingTakeToSwap, v1ToSwap } from "./format";
 import { notifySwapEvents, updateTray } from "./notify";
 import { tr, useI18n } from "./i18n";
+import { showsCoin } from "./brand";
 import { COIN_ICON } from "./assets/coins";
 import type {
   AdaptorSwapRecord,
@@ -283,6 +284,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     refreshCoinsPending.current = true;
     try {
       const r = await rpc<{ coins: CoinInfo[] }>("listcoins");
+      r.coins = r.coins.filter((c) => showsCoin(c.id));
       setCoins(r.coins);
       setCoinsLoaded(true);
       r.coins.forEach((c) => setSymbol(c.id, c.symbol));
@@ -418,6 +420,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // merchant typically has none, and the empty states nudge coin setup.
     try {
       const cl = await rpc<{ coins: CoinInfo[] }>("listcoins");
+      cl.coins = cl.coins.filter((c) => showsCoin(c.id));
       setCoins(cl.coins);
       setCoinsLoaded(true);
       cl.coins.forEach((c) => setSymbol(c.id, c.symbol));

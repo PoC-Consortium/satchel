@@ -10,6 +10,16 @@
 # Bundle scope = the end-user app (Satchel + pactd + pact-cli). The Corkboard
 # server is operator-hosted and released separately.
 #
+# Brands ("one network, many faces", see brands/README.md): the pipeline builds
+# ONE brand per run — `satchel` unless told otherwise. A face that publishes
+# its own releases keeps them in its own repository (its brand.json
+# `update_repo`): set the repository variable SATCHEL_BRAND there and push
+# version tags as usual. A manual run takes the brand as an input.
+#
+# Only a run on a TAG creates a release. A manual run on a branch builds the
+# installers and attaches them to the workflow run instead — the way to try a
+# brand's bundle without publishing anything.
+#
 # NOT YET WIRED (deferred): macOS code-signing + notarization (the .app/.dmg
 # ship unsigned → Gatekeeper warns) and Windows Authenticode. Add the signing
 # secrets to tauri-action when ready.
@@ -19,10 +29,19 @@ name: Release Satchel
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      brand:
+        description: "Brand to build (a folder under brands/). Empty = the repository's default."
+        required: false
+        default: ""
 
 permissions:
   contents: write
+
+env:
+  # Read by the UI build, the app's build script and pact-cli's alike.
+  SATCHEL_BRAND: ${{ github.event.inputs.brand || vars.SATCHEL_BRAND || 'satchel' }}
 
 jobs:
   # Pre-create ONE draft release up front so the parallel build matrix all upload
@@ -35,13 +54,16 @@ jobs:
     outputs:
       release_id: ${{ steps.create.outputs.id }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Create or reuse the draft release
         id: create
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           tag="${{ github.ref_name }}"
+          brand="$(jq -r .name "brands/$SATCHEL_BRAND/brand.json")"
           # Idempotent: reuse an existing draft for this tag on a re-run, else
           # create exactly one. Hyphenated tags (rcN/alpha/beta) are pre-releases,
           # matching the in-app updater's releases/latest filter.
@@ -51,7 +73,7 @@ jobs:
             prerelease=false
             case "$tag" in *-*) prerelease=true ;; esac
             rid="$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
-                     -f tag_name="$tag" -f name="Satchel $tag" \
+                     -f tag_name="$tag" -f name="$brand $tag" \
                      -F draft=true -F prerelease=$prerelease --jq '.id')"
             echo "created draft release $rid for $tag"
           else
@@ -135,10 +157,27 @@ jobs:
           cp "$src/pactd$ext"    "satchel/binaries/pactd-${{ matrix.triple }}$ext"
           cp "$src/pact-cli$ext" "satchel/binaries/pact-cli-${{ matrix.triple }}$ext"
 
+      # Another brand than Satchel: write the Tauri overlay (product name, app
+      # identifier, window title, icons). Satchel builds from tauri.conf.json
+      # as it is.
+      - name: Brand overlay
+        id: brand
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="$(jq -r .name "brands/$SATCHEL_BRAND/brand.json")"
+          echo "building brand: $name ($SATCHEL_BRAND)"
+          echo "prefix=${name// /-}" >> "$GITHUB_OUTPUT"
+          if [ "$SATCHEL_BRAND" != "satchel" ]; then
+            node brands/tauri-config.mjs "$SATCHEL_BRAND"
+            echo "config=--config tauri.brand.conf.json" >> "$GITHUB_OUTPUT"
+          fi
+
       # tauri-action runs `tauri build` (which runs beforeBuildCommand
       # `npm run build` in satchel/ui) and uploads the installers to a draft
       # release for this tag on this repo.
-      - name: Build + publish Satchel
+      # Without a release id (a run that is not on a tag) it only builds.
+      - name: Build + publish
         id: build
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
@@ -149,7 +188,28 @@ jobs:
           # find-or-creating by tag — this is what removes the duplicate-draft race.
           # Draft/prerelease flags now live on that job.
           releaseId: ${{ needs.create-release.outputs.release_id }}
-          args: --target ${{ matrix.triple }}
+          args: --target ${{ matrix.triple }} ${{ steps.brand.outputs.config }}
+
+      # Not a tag: no release — attach the installers to this run instead.
+      - name: List built installers
+        id: built
+        if: github.ref_type != 'tag'
+        shell: bash
+        env:
+          ARTIFACTS: ${{ steps.build.outputs.artifactPaths }}
+        run: |
+          {
+            echo "paths<<EOF"
+            echo "$ARTIFACTS" | jq -r '.[]'
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Attach installers to the run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.brand.outputs.prefix }}-${{ matrix.label }}
+          path: ${{ steps.built.outputs.paths }}
+          if-no-files-found: error
 
       # Tauri's bundler emits inconsistent asset names (Satchel_0.1.0_x64-setup.exe,
       # Satchel-0.1.0-1.x86_64.rpm, Satchel_aarch64.app.tar.gz — mixed separators,
@@ -162,8 +222,10 @@ jobs:
       # The in-app updater compares tag_name only — it doesn't read asset names —
       # so renaming is safe for auto-update. bash 3.2-safe (macOS): no assoc arrays.
       - name: Tidy asset names
+        if: github.ref_type == 'tag'
         shell: bash
         env:
+          PREFIX: ${{ steps.brand.outputs.prefix }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LABEL: ${{ matrix.label }}
           ARTIFACTS: ${{ steps.build.outputs.artifactPaths }}
@@ -183,13 +245,13 @@ jobs:
             sig=""; name="$orig"
             case "$name" in *.sig) sig=".sig"; name="${name%.sig}";; esac
             case "$name" in
-              *-setup.exe)  clean="Satchel-${ver}-${LABEL}-Setup.exe" ;;
-              *.msi)        clean="Satchel-${ver}-${LABEL}.msi" ;;
-              *.AppImage)   clean="Satchel-${ver}-${LABEL}.AppImage" ;;
-              *.deb)        clean="Satchel-${ver}-${LABEL}.deb" ;;
-              *.rpm)        clean="Satchel-${ver}-${LABEL}.rpm" ;;
-              *.dmg)        clean="Satchel-${ver}-${LABEL}.dmg" ;;
-              *.app.tar.gz) clean="Satchel-${ver}-${LABEL}.app.tar.gz" ;;
+              *-setup.exe)  clean="${PREFIX}-${ver}-${LABEL}-Setup.exe" ;;
+              *.msi)        clean="${PREFIX}-${ver}-${LABEL}.msi" ;;
+              *.AppImage)   clean="${PREFIX}-${ver}-${LABEL}.AppImage" ;;
+              *.deb)        clean="${PREFIX}-${ver}-${LABEL}.deb" ;;
+              *.rpm)        clean="${PREFIX}-${ver}-${LABEL}.rpm" ;;
+              *.dmg)        clean="${PREFIX}-${ver}-${LABEL}.dmg" ;;
+              *.app.tar.gz) clean="${PREFIX}-${ver}-${LABEL}.app.tar.gz" ;;
               *) echo "::warning::no rename rule for $orig — left as-is"; continue ;;
             esac
             clean="${clean}${sig}"

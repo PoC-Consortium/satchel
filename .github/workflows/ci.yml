@@ -138,6 +138,16 @@ jobs:
         run: cargo clippy --locked --manifest-path satchel/Cargo.toml --all-targets -- -D warnings
       - name: Test Satchel app
         run: cargo test --locked --manifest-path satchel/Cargo.toml
+      # The brand switch stays built and tested: the sample second face
+      # (brands/demo) through the UI build, the Tauri overlay and the app.
+      - name: Build + test a second brand
+        env:
+          SATCHEL_BRAND: demo
+        run: |
+          (cd satchel/ui && npm run build)
+          node brands/tauri-config.mjs
+          cargo test --locked --manifest-path satchel/Cargo.toml
+          cargo build --locked --manifest-path pact/Cargo.toml -p pact-cli
 
   e2e:
     name: E2E (regtest harness)

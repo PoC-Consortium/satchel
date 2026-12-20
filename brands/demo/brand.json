@@ -1,0 +1,30 @@
+{
+  "name": "Demo Swap",
+  "window_title": "Demo Swap — a second face",
+  "identifier": "org.pocx.demoswap",
+  "short_description": "Trustless P2P atomic swaps",
+  "long_description": "Demo Swap — a sample second face of the same swap network. Not a product: it exists so the brand switch stays built and tested.",
+  "ports": {
+    "mainnet": 9747,
+    "testnet": 9748,
+    "regtest": 9749
+  },
+  "update_repo": "PoC-Consortium/satchel",
+  "user_agent": "Demo-Swap-Wallet",
+  "coins": [
+    "btc",
+    "ltc",
+    "doge",
+    "pep"
+  ],
+  "theme": {
+    "dark": {
+      "primary": "#4fb3a5",
+      "primary_contrast": "#10201d"
+    },
+    "light": {
+      "primary": "#1f7f72",
+      "primary_contrast": "#ffffff"
+    }
+  }
+}
