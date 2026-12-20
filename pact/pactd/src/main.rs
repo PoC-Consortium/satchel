@@ -115,7 +115,7 @@ fn init_logging(data_dir: &Path) -> Option<tracing_appender::non_blocking::Worke
 }
 
 #[derive(Parser, Debug)]
-#[command(name = "pactd", version, about = "Pact swap daemon (PoCX trading)")]
+#[command(name = "pactd", version, about = "Pact swap daemon (trustless atomic swaps)")]
 struct Args {
     /// Data directory (seed, SQLite state, .cookie, pact.conf). Defaults to
     /// the platform data dir — %APPDATA%\Pact on Windows, ~/Library/
@@ -2198,7 +2198,7 @@ fn parse_network(name: &str) -> Result<Network> {
         "regtest" => Ok(Network::Regtest),
         "testnet" => Ok(Network::Testnet),
         "mainnet" => Ok(Network::Mainnet),
-        other => bail!("unknown network {other:?} (regtest | testnet)"),
+        other => bail!("unknown network {other:?} (regtest | testnet | mainnet)"),
     }
 }
 
