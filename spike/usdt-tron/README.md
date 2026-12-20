@@ -63,9 +63,31 @@ the real SHA-256 precompile. That needs network access, a funded Nile account
 the session. The offline proof above covers the mechanism; Nile covers the
 real-node/energy integration.
 
+## TRON wallet/wire primitives (P3/P4 building blocks)
+
+`src/tron.mjs` + `test/tron.spec.mjs` prove, offline, the pieces the engine
+needs to speak TRON — validated against **TronWeb** (the canonical library) and
+against the deployed contract:
+
+- a TRON account is secp256k1 (the same curve the Pact seed derives); the module
+  derives a `T…` address from a key and it matches TronWeb exactly;
+- base58check `T…` ⟷ the 20-byte on-chain identity round-trips and matches
+  TronWeb's `address.toHex`/`fromHex`. That 20-byte value **is** the `address`
+  the HTLC contract stores — one identity, two encodings;
+- the off-chain `swapId` equals the contract's on-chain `swapId()`;
+- `newSwap`/`claim`/`refund` calldata is built with the standard Ethereum ABI,
+  which the TVM uses verbatim (what `triggerSmartContract` carries).
+
 ## Files
 
 - `contracts/PactHtlcTrc20.sol` — the immutable singleton HTLC (the P1 audit
-  target, in draft form).
+  target, in draft form; nonReentrant + SafeTransfer).
 - `contracts/MockUsdt.sol` — a 6-decimal USDT-like TRC-20 for the harness.
-- `test/htlc.spec.mjs` — compile (`solc`) + run (`ganache`/`ethers`) + assert.
+- `contracts/WeirdTokens.sol` — no-return and false-return TRC-20 variants that
+  exercise the SafeTransfer path.
+- `src/tron.mjs` — TRON key→address, base58⟷hex20, swapId, calldata.
+- `test/htlc.spec.mjs` — mechanism + lifecycle (12 assertions).
+- `test/edge.spec.mjs` — SafeTransfer variants + input guards (7 assertions).
+- `test/tron.spec.mjs` — TRON primitives vs TronWeb + the contract (12 assertions).
+
+`npm test` runs all three suites.
