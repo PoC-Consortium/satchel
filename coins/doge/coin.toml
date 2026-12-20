@@ -33,7 +33,7 @@ dust_floor_sat = 1000000
 locktime_skew_secs = 7200
 default_confirmations = 20
 consensus  = { header_format = "auxpow", magic = "c0c0c0c0", default_p2p_port = 22556, p2pkh_prefix = 30, p2sh_prefix = 22, wif_prefix = 158, genesis_hash = "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691" }
-connection = { electrum = ["ssl://doge.electrum1.cipig.net:20060", "ssl://doge.electrum2.cipig.net:20060"] }
+connection = { electrum = ["ssl://doge.electrum1.cipig.net:20060", "ssl://doge.electrum2.cipig.net:20060", "ssl://doge.aftrek.org:50002", "ssl://dogecoin.stackwallet.com:50022"] }
 
 [testnet]
 min_feerate_sat_vb = 1000
