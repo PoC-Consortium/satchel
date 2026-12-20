@@ -1988,9 +1988,15 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             // Targets clamp to Core's estimatesmartfee range (1..=1008).
             let fee = match (p.opt_u64(3, "conf_target"), p.opt_f64(4, "fee_rate")) {
                 (_, Some(rate)) => {
+                    // 500 sat/vB, or ten times the coin's own minimum where
+                    // that is higher (the Dogecoin family needs 1000 sat/vB
+                    // to relay) - the same rule as the swap fee ceiling.
+                    let floor_vb = libswap::registry::lookup(&parse_coin(&chain)?, net)
+                        .map_or(0, |c| c.min_feerate_sat_kvb / 1000);
+                    let max_vb = floor_vb.saturating_mul(10).max(500) as f64;
                     anyhow::ensure!(
-                        rate.is_finite() && rate > 0.0 && rate <= 500.0,
-                        "fee_rate must be between 0 and 500 sat/vB"
+                        rate.is_finite() && rate > 0.0 && rate <= max_vb,
+                        "fee_rate must be between 0 and {max_vb} sat/vB"
                     );
                     SendFee::RatePerKvb((rate * 1000.0).round() as u64)
                 }
