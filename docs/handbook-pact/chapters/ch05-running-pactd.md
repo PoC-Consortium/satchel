@@ -13,6 +13,7 @@ unauthenticated `GET /health`), loopback-only:
 
 ```text
 pactd [--data-dir <DIR>] [--coins-dir <DIR>] [--coin <id>=<url[,url]> ...]
+      [--coin-config-file <FILE> [--delete-coin-config-file]]
       [--coin-confs <id>=<N> ...] [--listen <addr:port>] [--network <net>]
       [--board-url <url[,url]>] [--nostr-relay <wss://…[,…]>] [--auto-fund]
       [--tick-secs <s>] [--once] [--auto-init] [--merchants]
@@ -26,8 +27,10 @@ on any chain until a backend is attached.
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
 | `--data-dir` | path | platform default | Data directory holding the seed, SQLite state, `.cookie`, and `pact.conf`. In `--merchants` mode this is the *parent* of `merchants/<id>/`. Defaults bitcoind-style to `%APPDATA%\Pact` (Windows), `~/Library/Application Support/Pact` (macOS), `~/.pact` (elsewhere), with mainnet at the root and `testnet`/`regtest` nested beneath — `pact-cli` autodiscovers the same location. |
-| `--coins-dir` | path | none | A folder of user coin packs (`<DIR>/<coin_id>/coin.toml`) adding coins beyond the ones shipped with the build; loaded at startup as **unofficial** coins. A pack whose id collides with a shipped coin is ignored, and a bad pack is logged and skipped rather than refusing boot. |
+| `--coins-dir` | path | none | A folder of user coin packs (`<DIR>/<coin_id>/coin.toml`) adding coins beyond the ones shipped with the build; loaded at startup as **unofficial** coins. A pack whose id collides with a shipped coin is ignored, and a bad pack is logged and skipped rather than refusing boot. Replaces the former `--coins-file`, which no longer exists. Satchel passes the `coins` folder next to its `satchel.json`. |
 | `--coin` | repeatable `id=url[,url]` | none | Per-coin chain backend. An `http://` first URL is the wallet-qualified Core-RPC primary that funds swaps, and any further Electrum URLs (`tcp://` / `ssl://`) are light chain views. A list with **no** `http://` URL (Electrum-only) runs the coin **nodeless** — a bdk wallet on the Pact seed, with the first Electrum URL serving the wallet (see the chapter *Coins, Pairs & Capabilities*). The coin id must be in the registry; the last `--coin` for a given id wins. |
+| `--coin-config-file` | path | none | A private file holding a JSON array of `--coin` argument strings (`["btc=http://user:pass@…", …]`), read in addition to any `--coin` flags. Keeps RPC credentials out of the process argument list; a launcher such as Satchel uses it. |
+| `--delete-coin-config-file` | flag | false | Remove the `--coin-config-file` after it has been read successfully. |
 | `--coin-confs` | repeatable `id=N` | network/spacing default | Per-coin confirmation depth (reorg finality). Clamped into the `[2, default]` band on mainnet/testnet — the default heuristic is also the maximum; regtest floors at 1. Gates auto-redeem and completion in v1 and v2. Omitted coins use the default (see the chapter *Coins, Pairs & Capabilities*). |
 | `--listen` | `addr:port` | `127.0.0.1:9737` | JSON-RPC listen address. **Must be loopback** — this is enforced; a non-loopback address aborts boot. |
 | `--network` | string | `regtest` | One of `regtest`, `testnet`, `mainnet`. |
@@ -36,7 +39,7 @@ on any chain until a backend is attached.
 | `--auto-fund` | flag | false | Auto-fund our leg of swaps (the engine mechanism). The standalone CLI flag is opt-in; **Satchel always launches `pactd` with it on**. v2 (adaptor) swaps auto-fund regardless via the autopilot. The end-to-end harness uses this flag to drive manual-vs-auto funding. |
 | `--tick-secs` | u64 | `30` | Scheduler interval in seconds; `0` disables the background loop entirely. |
 | `--once` | flag | false | Run a single scheduler pass (`sync_board` + `tick`), print the resulting events as JSON, and exit. Exit code is `1` if any event has `action == "error"`. |
-| `--auto-init` | flag | false | Create the seed + state on first run (flat layout). No-op if a seed already exists. |
+| `--auto-init` | flag | false | Create the seed + state on first run (flat layout). No-op if a seed already exists. If `PACT_PASSPHRASE` is set, the new seed is encrypted under it. |
 | `--merchants` | flag | false | Use the nested `merchants/<id>/` layout with an in-process registry. Without it, the legacy **flat** layout (one seed in the data-dir root) is used. Ignored once a flat seed already exists. |
 
 > **Note** — The default `--network` is `regtest`. For a real deployment you
@@ -98,9 +101,9 @@ Authentication is HTTP Basic, modelled on `bitcoind`:
 - Both forms are expanded to `Basic <base64(user:pass)>` and compared in
   constant time. The `GET /health` endpoint is unauthenticated.
 
-> **Note** — To open an *encrypted* seed at boot without an interactive unlock,
-> set the `PACT_PASSPHRASE` environment variable; the daemon uses it to decrypt
-> the seed on startup. See the chapter *Seeds, Wallets & Merchants*.
+> **Note** — To open a *passphrase-encrypted* seed at boot without an
+> interactive unlock, set the `PACT_PASSPHRASE` environment variable; the
+> daemon uses it to decrypt the seed on startup. See the chapter *Seeds, Wallets & Merchants*.
 
 The default RPC port is **9737**. (Coin peer-to-peer ports live in each coin's
 chain params and are unrelated to the RPC port.)
@@ -108,16 +111,23 @@ chain params and are unrelated to the RPC port.)
 ## The scheduler tick model
 
 `pactd` runs a background loop that fires every `--tick-secs` seconds (default
-`30`). Each pass does two things: it syncs configured boards/relays (pulling new
-offers and inbound sealed messages) and it runs the engine `tick`, which advances
-every live swap's state machine — funding when due, redeeming when the secret is
-available, fee-bumping a stuck transaction, and broadcasting a refund when a
-timelock deadline passes. This is the mechanism that makes swaps *unattended*:
+`30`). Each pass syncs the configured boards/relays (publishing the outbox,
+pulling new offers and inbound sealed messages), imports other same-seed
+machines' swaps as read-only *followed* records, and then runs the engine
+`tick`, which advances every live swap's state machine — funding when due,
+redeeming when the secret is available, fee-bumping a stuck transaction, and
+broadcasting a refund when a timelock deadline passes. It finishes by
+refreshing your own offers (rolling their relay expiry, retiring expired
+ones). The first pass after a merchant becomes usable also runs the one-time
+revoke-on-open sweep of your offers and the read-only rescue check (see the
+chapters "API: Board, Private Offers & Fees" and "Seeds, Wallets &
+Merchants"). This is the mechanism that makes swaps *unattended*:
 once a swap is underway, the scheduler will redeem your winnings and refund your
 losses without any further RPC calls.
 
 Setting `--tick-secs 0` disables the loop; the engine then advances only when
-you call `tick` (or run with `--once`). That is useful for tests and for
+you call `tick` (or run with `--once`). The offer refresh and the
+revoke-on-open sweep belong to the background loop only. That is useful for tests and for
 externally orchestrated setups, but for a normal deployment leave the scheduler
 running — a disabled scheduler means **no auto-refund**, which can lose funds if
 a counterparty disappears.
@@ -158,5 +168,10 @@ PACT_PASSPHRASE='…' pactd \
 Here `--merchants` puts each seed under `merchants/<id>/`, `PACT_PASSPHRASE`
 unlocks the encrypted seed at boot, the two `--coin` flags attach
 wallet-qualified Core-RPC backends that fund the swap legs, and `--coin-confs`
-overrides the per-coin finality depth. The defaults for coins, pairs, and
+overrides the per-coin finality depth. The hosts, ports, credentials and
+wallet names are placeholders: use your own nodes' RPC ports (each shipped
+pack lists its coin's default as `connection.rpc_port`). Any coin can instead
+be given Electrum URLs only (`--coin btc=ssl://host:50002,ssl://host2:50002`),
+which is the only form `doge` and `pep` accept; on mainnet such a list needs
+at least two servers. The defaults for coins, pairs, and
 confirmation depth are explained in the next chapter.

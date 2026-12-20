@@ -168,9 +168,10 @@ The **Take offer** button is disabled in two cases:
 
 - **It's your own offer** — you can't take yourself. (Use **Withdraw** instead, see
   below.)
-- **A node is down** — if one of the two coins for this pair isn't reachable,
-  Satchel blocks the take with a note to start the node or check **Settings →
-  Coins**. This is a friendly guard; the engine would refuse it anyway.
+- **A coin is down** — if one of the two coins for this pair isn't reachable
+  right now (its node isn't running, or none of its Electrum servers answer),
+  Satchel blocks the take with a note pointing you to **Settings → Coins**.
+  This is a friendly guard; the engine would refuse it anyway.
 
 ## Your own offers on the board
 

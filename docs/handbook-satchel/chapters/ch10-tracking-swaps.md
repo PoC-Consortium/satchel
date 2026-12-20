@@ -77,6 +77,14 @@ running commentary you see in the activity log. It marks the turning points for
 you: the moment your lock transaction goes out, the story says so — and notes
 that from here the timelocks, not cancelling, are your safety net.
 
+The narration is equally plain about the one bad ending. If no engine of yours
+was running when it needed to act and a deadline passed, the other side can end
+up with both coins. A swap that the blockchain shows ended that way says so in
+so many words: *"The counterparty claimed your locked funds and refunded the
+other leg. You received neither the swap payment nor a refund. Review the
+on-chain history."* Keeping the engine running until a swap finishes (see the
+exit gate, below) is what prevents this.
+
 ### The live progress line
 
 While a swap is in flight, a compact **progress line** sits just beneath the
@@ -95,8 +103,7 @@ waiting for, you'll see one of:
   indeterminate, with a **+N blocks** liveness count beside it; a count that keeps
   growing flags a fund that's genuinely stuck, most often because the give-coin's
   node wallet is locked. This state is honest about *whose* action is outstanding —
-  it's yours. (Previously a stuck taker in this position mis-displayed as though it
-  were the maker's turn; now it names the wait correctly.)
+  it's yours.
 - **Your lock confirming · 2/6** — *your own* funding is burying toward the depth
   your counterparty needs before they'll lock their side. You'll see this as the
   maker of either kind of swap: the wait is on your lock maturing, not on a slow
@@ -126,13 +133,18 @@ hidden. It's purely informational — the engine drives the swap either way.
 > automatically on every tick**. So if you see **"Locking your {coin}"** sitting
 > stuck, just unlock the wallet (`walletpassphrase`) and the swap **self-heals** on
 > the next pass, with no manual step from you. The retry is idempotent — it
-> locates any funding already on chain first, so it never double-funds — and this
-> locate-first guard now covers **both** Standard (HTLC) and Private (Taproot)
-> swaps. A **Standard** swap also auto-retries its funding on every tick. A
-> **Private (Taproot)** swap instead broadcasts *your* leg only once both sides
-> have signed **and** the counterparty's leg is confirmed on-chain — so you never
-> lock first-in-the-dark — and a Taproot swap that funds and then stalls
-> auto-refunds at its timelock, so nothing strands unattended either way.
+> locates any funding already on chain first, so it never double-funds — and it
+> works the same way for **both** Standard (HTLC) and Private (Taproot) swaps.
+> As the taker you never lock first-in-the-dark either way: your leg goes out
+> only once the maker's leg is confirmed on-chain. And a swap that funds and
+> then stalls auto-refunds at its timelock, so nothing strands unattended.
+
+> **Note** — A swap's lock is always paid from **confirmed** coins. If the coins
+> it needs are still unconfirmed — typically the change from a transaction you
+> made moments ago, such as the lock of another swap — the engine doesn't fail:
+> it waits and sends the lock by itself as soon as those coins confirm, usually
+> about one block later. This is deliberate: a lock built on unconfirmed change
+> could be knocked out if the earlier transaction's fee had to be raised.
 
 ### On-chain detail
 
@@ -230,13 +242,6 @@ comes back online, it checks each of its swaps against the blockchain before
 acting, sees the ones you finished here, and simply records them as completed —
 it won't fight you for them or re-broadcast anything.
 
-> **Note** — Upgrading from an older Satchel needs no ceremony here: your
-> **finished** swaps stay in the ledger automatically. A swap that was still
-> **in flight** when you upgraded shows up once under **Another machine** —
-> one **Take over** and it carries on as this machine's swap. (A followed card
-> an older version left stuck showing **active** needs nothing from you either:
-> it sorts itself out on the first pass after the upgrade.)
-
 ### Dump logs: diagnostics for support
 
 Every swap has a **Dump logs** button — on its card in the active-swaps dock, and
@@ -267,6 +272,16 @@ Your choices:
 - **Force-quit** — stops the engine entirely. This is deliberately hard: you must
   type the word `QUIT` to confirm, and the dialog warns you in plain terms that
   doing so can lose funds.
+
+If you also have offers on the board at that moment, the keep-running choice
+splits in two: **Keep running + withdraw offers** (recommended — the engine
+finishes the swap but stops advertising) or **Keep running, leave offers up**
+(the engine also keeps serving anyone who takes them).
+
+If Satchel cannot hand the engine over to the background for some reason, the
+window does **not** close: the dialog stays open with a message beginning
+*"Could not hand the engine off to keep running"*, and the engine carries on
+watching your swaps. Sort out what the message names and try again.
 
 > **Warning** — Choose **Keep running** whenever a swap is live. **Force-quit**
 > kills the engine mid-flight, and with nothing left to redeem or refund before the

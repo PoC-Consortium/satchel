@@ -6,7 +6,8 @@ connected. Click **Wallets** in the left navigation to open it.
 ![The Wallets page: per-coin balances with Send and Receive.](images/processed/ch11-wallets.png){width=80%}
 
 You'll see one card per configured coin, each with the coin's icon, name, symbol,
-and a large balance figure. The balances come live from your own coin nodes.
+and a large balance figure. The balances come live from each coin's connection —
+your own node, or the Electrum servers.
 
 The headline figure counts **everything that's yours** — spendable funds plus any
 money still confirming — so a deposit or a sweep on its way in never makes the
@@ -25,19 +26,24 @@ Each card also tells you **where that coin's wallet lives**:
   node's default wallet. On a node with more than one wallet loaded, naming it
   removes any doubt about which balance you're looking at.
 - A coin connected via **Electrum servers** shows **"pact seed wallet"**: there
-  is no node — the wallet lives on your Pact seed (a standard BIP-86 branch of
-  the same recovery phrase), and the servers only supply chain data. They never
+  is no node — the wallet lives on your Pact seed (a standard branch of the
+  same recovery phrase), and the servers only supply chain data. They never
   see your keys.
 
 ## Send, Receive and Activity
 
 Every card carries **Receive** (a fresh address each time — old ones keep
-working, fresh is better for privacy) and **Send**. The send form takes the
+working, fresh is better for privacy) and **Send**. The Receive dialog shows the
+address as a **QR code**, so a phone wallet can scan it, with the address in
+text below and a wide **Copy address** button.
+
+The send form takes the
 recipient address and amount, then lets you pick the network fee — added on
 top of the amount — as **Slow / Normal / Fast** presets priced from the live
 fee market, or a **Custom** sat/vB rate. When the market has no estimates
 (a quiet or brand-new chain), the presets grey out and the form falls back to
-a custom rate at the coin's minimum. A **Review** step shows recipient,
+a custom rate at the coin's minimum. A custom rate may have up to three
+decimals and can be at most 500 sat/vB. A **Review** step shows recipient,
 amount, estimated fee and total before anything is broadcast — transactions
 are irreversible, so check the address there. Any address of the coin's
 network is accepted as a destination: bech32 / bech32m (`bc1q…`, `bc1p…`,
@@ -102,8 +108,9 @@ blocks the others:
 
 - **`…`** — the balance is still loading.
 - **`—`** — Satchel couldn't read this coin's balance. Hover the dash for a tooltip
-  explaining the error; usually it means that coin's node is unreachable, so start
-  it (or check **Settings → Coins**).
+  explaining the error; usually it means that coin's node isn't running or its
+  Electrum servers can't be reached, so start the node or check **Settings →
+  Coins** and the **Network** screen.
 
 If you haven't connected a merchant yet, or haven't set up any coins, the page
 shows a short prompt with a link to **Coins** in Settings rather than empty cards.

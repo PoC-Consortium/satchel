@@ -14,8 +14,8 @@ blockchain's miners, never to us, and you'd pay it for any on-chain transaction.
 ## Who holds my coins?
 
 **You do — always.** At no point does Satchel, a noticeboard, or your trading
-partner hold your funds. Your coins stay in wallets you control, on nodes you run,
-secured by keys only you have. During a swap they're briefly locked into an
+partner hold your funds. Your coins stay in wallets you control, secured by keys
+only you have. During a swap they're briefly locked into an
 all-or-nothing arrangement enforced by the blockchain itself — not handed to anyone.
 
 ## Do I need to run nodes?
@@ -31,10 +31,16 @@ Your Coins"*.
 > **Note** — On mainnet an Electrum coin requires **at least two independent
 > servers**, which cross-check each other's view of the chain.
 
+## Can I still trade with someone on version 1.0.1?
+
+**Yes.** Version 1.1.0 and 1.0.1 speak the same language, so offers and swaps
+work in both directions. The one exception is Dogecoin and Pepecoin, if you
+have switched them on: those two need version 1.1.0 or later on both sides.
+
 ## Is it safe to close the app?
 
-**Not during a swap.** While a swap is in progress, keep Satchel and your nodes
-running — the engine needs to be awake to broadcast each step (including your
+**Not during a swap.** While a swap is in progress, keep Satchel (and any nodes
+you use) running — the engine needs to be awake to broadcast each step (including your
 refund) on time. If you try to quit mid-swap, Satchel warns you and offers **Keep
 running** in the background; take that. The same warning guards **Quit** in the
 tray icon's menu, so no exit path skips it — and while Satchel runs in the
@@ -64,18 +70,27 @@ settle with the same atomic-swap safety.
 reviewed and running on real mainnet today.
 
 > **Warning** — You alone hold your keys. Safeguard your recovery phrase, and
-> keep Satchel and your nodes running until a swap completes so the engine can
-> finish or refund on time.
+> keep Satchel (and any nodes you use) running until a swap completes so the
+> engine can finish or refund on time.
 
 ## What coins are supported?
 
-The first supported pair is **BTCX ↔ BTC** (BTCX is Bitcoin-PoCX). **Litecoin
-(LTC)** was the first added third coin. The list grows over time: each coin is
-defined by a small *coin pack* (a folder with a text file and an icon). The packs
-for the supported coins are built into the app; a pack you add yourself, in the
-`coins` folder next to `satchel.json`, shows up after a restart labelled
-**Unofficial** — trade such a coin only if you trust where its pack came from. **Settings → Coins** shows what's available and
-which pairs are ready to trade.
+Satchel shows three by default: **BTCX** (Bitcoin-PoCX), **BTC** (Bitcoin) and
+**LTC** (Litecoin). Any two of them can be traded against each other, which
+gives three pairs: BTCX-BTC, BTCX-LTC and BTC-LTC.
+
+Two more, **Dogecoin** and **Pepecoin**, are hidden by default. To switch
+them on, open **Settings → Coins**, go to the **Expert options** card at the
+bottom and turn on **Show all coins**. They are less tested in Satchel, so
+start with small amounts; the chapter *"Setting Up Your Coins"* lists what is
+different about them.
+
+Each coin is defined by a small *coin pack* (a folder with a text file and an
+icon). The packs for these five coins are built into the app; a pack you add
+yourself, in the `coins` folder next to `satchel.json`, shows up after a
+restart labelled **Unofficial** — trade such a coin only if you trust where its
+pack came from. **Settings → Coins** shows what's available and which pairs are
+ready to trade.
 
 ## Where are my keys and seed stored?
 

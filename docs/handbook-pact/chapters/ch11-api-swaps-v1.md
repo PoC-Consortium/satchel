@@ -35,12 +35,27 @@ Terminal failure states:
 | `refunded` | A funded leg timed out and was refunded. |
 | `aborted` | Swap cancelled before our HTLC funded. |
 
+Two record flags qualify a terminal state. `settled` becomes `true` once the
+settlement transaction of a `completed` or `refunded` swap is buried to the
+leg's own confirmation depth; until then the scheduler keeps re-broadcasting
+and fee-bumping it, and from then on it never queries the chain for that
+record again (see "The Swap Lifecycle"). `settlement_loss` marks the rare
+`refunded` record where both legs are spent but neither by us: our claim leg
+was refunded and our funded leg redeemed by the counterparty.
+
 ## The `coin:amount` convention
 
 `give` and `get` are strings of the form `coin:amount`, where `coin` is a
 registry coin id and `amount` is a decimal in whole coin units — for example
-`"btcx:1.0"` and `"btc:0.5"`. `t1`/`t2` are the two relative timelocks in
-blocks (initiator and counterparty legs respectively).
+`"btcx:1.0"` and `"btc:0.5"`. `t1`/`t2` are the two refund timelocks as
+**absolute UNIX timestamps** in seconds (the initiator's leg A and the
+participant's leg B respectively), compared against each chain's
+median-time-past. `t2` must be earlier than `t1`. Off regtest the engine also
+requires `t2` at least 3 hours away, `t1 - t2` at least 4 hours and `t1` at
+most 48 hours away, each widened by the lock-time skew of a chain without
+BIP113 (see "Timelocks & Action Deadlines"). The board and private-offer
+methods take offsets in seconds (`t1_secs` / `t2_secs`) instead; they become
+timestamps when the offer is taken.
 
 ## Read methods
 
@@ -48,7 +63,8 @@ blocks (initiator and counterparty legs respectively).
 |---|---|---|---|
 | `listswaps` | — | `[SwapRecord]` | no |
 | `getswap` | `swap_id` | one `SwapRecord` | no |
-| `listpendingtakes` | — | outstanding takes awaiting maker init | no |
+| `listpendingtakes` | — | `[{ offer_id, from, body, created_at, last_error }]` | no |
+| `swapprogress` | — | `[SwapProgress]` (below) | no |
 | `listmyoffers` | — | `[{ offer_id, offer, state, created, valid_for, current_expiry, final_expiry, now }]` | no |
 
 - `listswaps` — every v1 swap record for the active merchant. Each entry
@@ -57,10 +73,26 @@ blocks (initiator and counterparty legs respectively).
   read-only) — and `machine_label`, the short one-way label of the record's
   originating machine (for foreign swaps, which machine owns it). Both are
   computed server-side; the raw derive scope is never exposed.
-- `getswap` — a single record by `swap_id`.
-- `listpendingtakes` — takes that have arrived but for which the maker has not
-  yet initiated a swap (no `SwapRecord` exists yet — the UI's "initiating"
-  pre-swaps).
+- `getswap` — a single v1 record by `swap_id`, as stored (without the
+  `source` / `machine_label` stamps).
+- `listpendingtakes` — the takes **this side has sent** that the maker has not
+  yet answered with an `init` (no `SwapRecord` exists yet — the UI's
+  "initiating" pre-swaps). `offer_id` equals the eventual `swap_id`; `from` is
+  the maker's identity; `body` is the signed offer body; `created_at` drives
+  the 15-minute take timeout; `last_error` is why the maker's `init` last
+  failed to process (`null` when none was seen).
+- `swapprogress` — live per-swap progress for a UI, covering v1 and v2 swaps
+  and followed ones. It is rebuilt on every scheduler tick and served from
+  memory, so polling it costs no chain query; a settled swap drops out of it.
+  Each entry: `swap_id`; `watching` — the current wait, one of
+  `awaiting_lock`, `awaiting_claim` (waiting on the counterparty),
+  `their_lock`, `our_lock` (a lock burying toward its depth), `funding` (our
+  own funding pending or retrying) or `settlement` (our claim or refund
+  burying); `coin` (display symbol of the watched leg); `confs` / `needed`
+  (`0` in the awaiting phases); optional `blocks_elapsed` (awaiting and
+  funding phases), `feerate_sat_vb` (settlement phase), `last_action` /
+  `last_detail` (the latest scheduler event for the swap); and `updated_at`
+  (UNIX seconds). Secret-free.
 - `listmyoffers` — the maker's own offers (the My-offers view; also what feeds
   Satchel's boot-time revive dialog). `state` is the lifecycle state — `live`,
   `taken`, `revoked`, `expired`, or `revoked_on_open` (retired by the boot
@@ -92,8 +124,12 @@ blocks (initiator and counterparty legs respectively).
 - `fund` — builds and broadcasts our HTLC funding transaction, then **relays the
   `funded` envelope to the counterparty** (via the engine's notify path), so a
   manually or hand-recovered swap notifies the maker exactly like the automatic
-  auto-fund path does. (Previously the RPC just returned the envelope without
-  relaying it.)
+  auto-fund path does. A swap funding spends **confirmed coins only**. If the
+  confirmed balance is short but the total including your own unconfirmed
+  change would cover it, the call fails with a "funding queued" wait rather
+  than a plain insufficient-funds error; with the scheduler running, the
+  auto-fund arm reports `funding-queued` and retries each tick until the
+  change confirms.
 - `redeem` — spends the counterparty's funded HTLC, revealing the preimage.
 - `refund` — reclaims our own funded HTLC once its timelock has expired.
 - `abort` — cancels the given `swap_id`; `reason` defaults to `"user aborted"`.
@@ -119,10 +155,17 @@ blocks (initiator and counterparty legs respectively).
   on more than one machine" in the chapter "Seeds, Wallets & Merchants" and
   the takeover bullet in "Network Support, Reorgs & Safety".
 - `tick` — runs one scheduler pass (board sync + engine tick) and returns the
-  resulting `events`, each `{ swap_id, action, detail }`.
+  resulting `events`, each `{ swap_id, action, detail }` (`action` is a short
+  tag such as `auto-fund`, `funding-queued`, `settled` or `error`). It also
+  kicks a Nostr relay pass and the followed-swap import in the background
+  without waiting for them. With `--tick-secs 0` this call is the only thing
+  that advances swaps.
 
-> **Warning** — `abort` is **refused once our HTLC has funded** (v1) or once
-> our leg is funded (v2). After funding, the only safe exits are `redeem` (if
+> **Warning** — `abort` is **refused once our HTLC has funded** (v1: `cannot
+> abort: our HTLC is funded — use refund after the timelock instead`) or once
+> our leg is funded (v2: `cannot abort: our leg is funded — use the
+> timelocked refund instead`), and while a funding broadcast's outcome is
+> still unknown (`funding outcome pending; cannot abort`). After funding, the only safe exits are `redeem` (if
 > you can claim the counterparty's leg) or `refund` (after your timelock
 > expires). Aborting a funded swap is not an option because the coins are
 > already committed on-chain.
@@ -133,8 +176,11 @@ blocks (initiator and counterparty legs respectively).
 > message: both sides' schedulers independently time out their own copy of the
 > stalled handshake. `signed` is excluded from this auto-timeout, since funding
 > may already be in flight by then. See the chapter "API: v2 Adaptor Swaps".
-> A v1 swap stuck in `Created` with no accept auto-aborts at the same
-> 15-minute timeout, instead of erroring "no accept yet" every tick forever.
+> A v1 swap stuck in `created` or `accepted` with nothing funded auto-aborts
+> at the same 15-minute timeout (tick event `abort-timeout`). One case keeps
+> waiting past it: an initiator whose funding is *queued* behind its own
+> unconfirmed change is retried each tick for as long as the leg-A fund
+> window is open.
 
 > **Note** — **Every inbound relay handler is idempotent on re-delivery.**
 > Relay delivery is at-least-once, and a re-sent message mints a fresh
@@ -142,7 +188,7 @@ blocks (initiator and counterparty legs respectively).
 > `take` for an offer already served to the same taker is therefore a no-op,
 > surfaced as a `"take-duplicate"` tick event — **not** answered with an
 > `abort` (an abort keyed to the offer id would delete the taker's still-live
-> pending take and kill the handshake, a real field failure fixed in rc15).
+> pending take and kill the handshake).
 > The same invariant holds across the rest of the inbound set
 > (`accept`/`funded`/`redeemed`/nonces/partial-sigs/`funding`/`abort`); a
 > replayed v1 `funded` in particular never regresses `FundedB → FundedA` or

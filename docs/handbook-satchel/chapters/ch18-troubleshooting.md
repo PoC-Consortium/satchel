@@ -10,14 +10,39 @@ jump to the one that matches what you're seeing.
 > live swap count all tell you at a glance what's healthy and what isn't. Hover any
 > of them for a tooltip.
 
+## Reading an error message
+
+For the most common problems Satchel puts the cause in a plain sentence first
+and keeps the technical message after it in brackets. The sentences you may
+see:
+
+- **"Not enough coins for this (fees included)."** — the wallet can't cover the
+  amount plus the network fee. Lower the amount or top the wallet up.
+- **"No connection to the server. Check your internet and try again in a
+  moment."** — a node or Electrum server didn't answer. Check your connection
+  and the coin's status in **Settings → Coins**.
+- **"Satchel is still starting. Please wait a moment and try again."** — the
+  engine isn't reachable yet. See the next section if it doesn't clear.
+- **"The password is not correct."** — the passphrase you typed doesn't match.
+- **"This address is not valid for this coin."** — check the address for a
+  typo, and that it belongs to the coin you're sending.
+- **"The amount is too small."** — the amount is below what the network will
+  carry, or (for an offer or a take) below the minimum swap size at current
+  fees; raise it. The chapter *"Making an Offer"* explains the minimums.
+
+Anything else is shown as the technical message alone.
+
+> **Tip** — When you ask for help or report a bug, copy the **whole** message,
+> brackets included. The part in brackets is what a developer needs.
+
 ## "Engine not running" or disconnected
 
 If Satchel shows a disconnected state — the engine indicator is red, and screens
 can't load data — the app can't reach its swap engine. The usual causes:
 
-1. **A node is down.** The engine talks to your cryptocurrency nodes (Bitcoin,
-   BTCX, and so on). If one isn't running, start it and give it a moment to come
-   up.
+1. **A node is down.** For a coin you connected to your own node, the engine
+   talks to that node. If it isn't running, start it and give it a moment to
+   come up.
 2. **The wrong RPC credentials.** If a node is running but the engine can't log in
    to it, the connection details are off. Open **Settings → Coins**, edit the coin,
    and re-check the host, port, and authentication (cookie file path, or
@@ -34,35 +59,49 @@ can't load data — the app can't reach its swap engine. The usual causes:
 
 ## Satchel won't start — "another network's engine is on this port"
 
-If you run **more than one Satchel** — say one on the practice network and one on
-mainnet — they each start their own engine, and each engine needs its **own port**
-to listen on. If a second Satchel finds that another network's engine is **already
-using the port** it was told to use, it now **refuses to start** and shows a clear
-error rather than quietly latching onto the wrong engine (which could have it
-trading on a network you didn't mean).
+This one only concerns people who use Satchel on **more than one network** —
+say the practice network as well as mainnet. Each network has its own engine,
+and each engine needs its **own port** to listen on. An engine can still be
+alive in the background after you chose **Keep running**, so when Satchel
+starts for one network and finds **another network's engine already on the
+port** it was told to use, it **refuses to start** and shows a clear error
+rather than quietly latching onto the wrong engine (which could have it trading
+on a network you didn't mean).
 
-This is a deliberate safety stop. To clear it, give each Satchel its own port — or
-shut the other one down:
+This is a deliberate safety stop. To clear it, give each network its own port —
+or shut the other engine down:
 
 1. **Use a distinct port per network.** In the `satchel.json` settings file for the
    one that won't start, set its **`listen`** port to the value for its network:
    **9739** for regtest, **9738** for testnet, **9737** for mainnet. With each
    network on its own port, they stop colliding.
-2. **Or stop the other instance** that's already holding the port, if you didn't
-   mean to have two running.
+2. **Or stop the other engine** that's already holding the port, if you didn't
+   mean to leave it running.
 3. Relaunch Satchel.
 
-> **Note** — This only comes up when two Satchels (or their engines) try to share
-> one port. A single Satchel never hits it. The chapter *"Settings"* explains where
-> `satchel.json` lives.
+> **Note** — Out of the box each network already uses its own port, so this
+> only appears if a `listen` value was changed by hand. The chapter *"Settings"*
+> shows where `satchel.json` lives for each network.
+
+## Starting Satchel again just brings the old window forward
+
+That is intended. Satchel runs one copy at a time: starting it while it is
+already running shows the existing window rather than opening a second one. If
+you meant to switch networks, quit the running Satchel first.
 
 ## A coin shows a connection error
 
 In **Settings → Coins**, each coin carries a status pill. **Connection error**
 (rather than **Connected**) means Satchel reached the engine but the engine can't
-talk to that particular node.
+talk to that particular coin's node or Electrum servers.
 
-To fix it:
+For a coin on **Electrum servers**,
+open **Network** in the left navigation and look at that coin's tab: it shows
+which servers are healthy. One server being down is harmless; if all are down,
+check your internet connection, then open the coin's **Edit connection** and
+press **Validate servers**.
+
+For a coin on **your own node**:
 
 1. Confirm the node itself is running and has finished starting up.
 2. Open the coin's **Edit connection**, check the host, port, and authentication,
@@ -106,6 +145,11 @@ If the **Corkboard** screen is empty, it's usually one of these:
 - **The wrong pair, or coins you haven't connected.** The Corkboard filters to the
   trading pair you've selected, and only shows pairs whose coins you've set up. Try
   another pair, or connect more coins in **Settings → Coins** to see their offers.
+- **The maker's release doesn't match yours.** Offers posted by a release that
+  speaks a different protocol version are left off your board entirely, as are
+  offers whose coin is defined differently from yours. Versions 1.0.1 and 1.1.0
+  match each other; if you expected to see someone's
+  offer and don't, check that you are both up to date.
 - **It's just quiet.** Sometimes nobody's posted recently. Consider posting your
   own offer — see the chapter on posting offers.
 
@@ -126,8 +170,8 @@ reachable, and the **Settings → Network** list can flag individual ones. Usual
 A swap that seems frozen is usually just *waiting* — for blockchain confirmations,
 or for the other side to take their step. Swaps are not instant.
 
-1. **Keep Satchel and your nodes running.** This is the single most important
-   thing. The engine needs to be awake to broadcast the next step — including the
+1. **Keep Satchel (and any nodes you use) running.** This is the single most
+   important thing. The engine needs to be awake to broadcast the next step — including the
    refund — at the right time.
 2. **Let it run its course.** Check the **Swaps** screen; each row shows a plain-
    language narration of where it is. If the other side has gone quiet, the engine
@@ -146,7 +190,9 @@ or for the other side to take their step. Swaps are not instant.
 If a swap's progress line reads **"Locking your {coin} — unlock wallet if
 stalled"** with a **+N blocks** count that keeps climbing — or posting or taking an
 offer was refused with a message that the wallet is locked — the cause is almost
-always the same: the node's coin wallet is **encrypted and locked**. A locked
+always the same: the node's coin wallet is **encrypted and locked**. (This
+applies only to a coin connected to your own node; an Electrum coin has no node
+wallet to lock.) A locked
 wallet can still read its balance, but it can't sign the funding transaction, so
 your side of the swap can't lock.
 
@@ -154,17 +200,22 @@ To fix it:
 
 1. **Unlock the node wallet.** Run `walletpassphrase` on the coin's node, and keep
    it unlocked until the swap completes.
-2. **Let the swap self-heal.** For a **Standard (HTLC)** swap the engine retries the
-   fund automatically on every tick, so once the wallet is open the swap funds
-   itself on the next pass — there's nothing more to press. The retry is safe to
-   repeat; it won't double-fund.
-3. **Or fund it manually.** If you'd rather not wait, use the **fund** action on the
-   swap's card. A manual fund now also notifies the counterparty, exactly like the
-   automatic path, so the other side picks up from where you left off.
+2. **Let the swap self-heal.** The engine retries the fund automatically on
+   every pass — for both Standard (HTLC) and Private (Taproot) swaps — so once
+   the wallet is open the swap funds itself within moments. There is nothing to
+   press (the swap card has no fund button), and the retry is safe to repeat;
+   it won't double-fund.
 
 > **Note** — A swap completes purely by **chain-watching** even if relay messages
 > are missed: once your funding is on chain, the engine settles it from what it sees
 > on the blockchain. The unlock is the only thing it needs from you.
+
+There is one other, harmless reason a lock can take a little while to go out:
+a swap's lock is only ever paid from **confirmed** coins. If the coins it needs
+are still unconfirmed — for example the change from another swap's lock, or
+from a payment you just made — the engine waits for them to confirm and then
+sends the lock by itself. That is usually a matter of one block and needs
+nothing from you.
 
 ## I can't take an offer
 
@@ -175,6 +226,15 @@ available to you right now. Common reasons:
   **Withdraw** it.
 - **A leg is down.** If one of the two coins involved isn't connected, the take is
   blocked until you fix that coin (**Settings → Coins**).
+- **The maker blocked you.** A maker who has blocked you in their contacts
+  never answers your take. You get no refusal — the take just sits as
+  "initiating" and clears itself after about 15 minutes, with nothing lost.
+- **The two of you don't agree on the coin.** Satchel compares each coin's
+  basic facts with the other trader's before a trade. An offer whose coin is
+  defined differently from yours is left off your board, and a trade that
+  starts with a mismatch is stopped before any funds move. With the built-in
+  coins this means one side is on a different release; with an **Unofficial**
+  coin it means you two don't have the same pack.
 - **It expired.** Offers have a "valid for" window. An expired offer can't be
   taken; refresh the board and look for a current one.
 - **It was already taken or withdrawn.** Someone else may have taken it first, or

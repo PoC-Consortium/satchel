@@ -44,11 +44,14 @@ pub struct Envelope {
 
 The `type` value is one of:
 
-`offer`, `take`, `revoke`, `relay_poll`, `init`, `accept`, `funded`,
-`redeemed`, `abort`
+`offer`, `take`, `revoke`, `relay_post`, `relay_poll`, `init`, `accept`,
+`funded`, `redeemed`, `abort`
 
-The first four are board/coordination messages; `init`/`accept`/`funded`/
-`redeemed`/`abort` drive the swap handshake itself. The *bodies* for these live
+The first five are board/coordination messages; `init`/`accept`/`funded`/
+`redeemed`/`abort` drive the v1 swap handshake itself (v2 adds
+`funding_ready`, `nonces` and `partial_sigs`; see "API: v2 Adaptor Swaps"). `relay_post` is the signed wrapper a
+client uses to deposit a sealed blob on an HTTP Corkboard: its body is
+`{ "to", "blob", "created" }`, with `created` in Unix seconds. The *bodies* for these live
 in the engine, not in `pact-proto`.
 
 ### `OfferBody`
@@ -58,6 +61,7 @@ The body of an `offer` envelope (`libswap` `board.rs`):
 | Field | Type | Meaning |
 |---|---|---|
 | `protocol` | string | `pact-htlc-v1` or `pact-htlc-v2`. |
+| `wire` | `u32` | Wire-compatibility epoch of `protocol` (currently v1 = 2, v2 = 3). Absent parses as 1. An offer whose epoch differs from the reader's is dropped from the board view and cannot be taken. |
 | `network` | string | `regtest` / `testnet` / `mainnet`. |
 | `give_asset` | string | Coin id the maker gives. |
 | `give_amount` | `u64` | Amount, smallest units. |
@@ -66,12 +70,52 @@ The body of an `offer` envelope (`libswap` `board.rs`):
 | `t1_secs` | `u32` | T1 timelock as a **duration**, not an absolute time. |
 | `t2_secs` | `u32` | T2 timelock duration (`t2_secs < t1_secs`). |
 | `ttl_secs` | `u64?` | Offer lifetime; defaults to 24h when omitted. |
-| `created` | `u64` | Unix creation time, **inside** the signed body, so expiry is verifiable from the envelope alone. |
+| `created` | `u64` | Unix creation time, **inside** the signed body, so expiry (`created + ttl_secs`) is verifiable from the envelope alone and cannot be renewed by re-posting the same envelope. |
+| `give_fp` | string? | The maker's coin fingerprint of `give_asset` (32 hex characters). Left out of the JSON entirely when absent. |
+| `get_fp` | string? | The maker's coin fingerprint of `get_asset`. Same rule. |
 
-A `take` body simply echoes the maker's full signed offer back:
-`{ "offer": <full signed offer envelope> }`. The maker can therefore rebuild the
-terms statelessly and cannot be tricked into different terms — the embedded
-offer's signature is re-verified and must carry the maker's own identity.
+A `take` body echoes the maker's full signed offer back, with the taker's
+clock and wire epoch:
+`{ "offer": <full signed offer envelope>, "taken_at": <unix secs>, "wire": <u32> }`.
+The maker can therefore rebuild the terms statelessly and cannot be tricked
+into different terms — the embedded offer's signature is re-verified and must
+carry the maker's own identity. A take whose signed `taken_at` is older than
+15 minutes is dropped as stale rather than served.
+
+### Coin fingerprints in `offer` and `init`
+
+Since v1.1.0 two message bodies carry the sender's *coin fingerprints* (spec
+§15), inside the signed body:
+
+| Message | Fields |
+|---|---|
+| `offer` | `give_fp`, `get_fp` |
+| `init` (v1 and v2) | `fp_a`, `fp_b` |
+
+A fingerprint is the first 16 bytes, hex, of the SHA-256 of the ASCII string
+
+```text
+pact-coin-fingerprint-v1|<coin_id>|<network>|<genesis_hash>|decimals=<n>|cltv=<b>|segwit_v0=<b>|taproot=<b>|locktime_skew_secs=<n>
+```
+
+with booleans as `true` / `false`, the network as `mainnet` / `testnet` /
+`regtest`, and the genesis hash as 64 lowercase hex digits in display order.
+
+The fields are optional on the wire and are skipped when absent, so a body
+without them serializes — and therefore signs and verifies — byte-identically
+to the pre-v1.1.0 format. **No wire epoch changed**: epochs stay v1 = 2,
+v2 = 3, and an older peer simply ignores the extra keys.
+
+Rules for an implementation:
+
+- A sender MUST include them.
+- A receiver MUST compare each against its own definition of that coin and
+  refuse on mismatch: an offer is not listed and cannot be taken; an `init`
+  is answered with `abort`.
+- A missing fingerprint MUST be refused too, with one closed exception: it is
+  accepted for `btcx`, `btc` and `ltc` when the receiver holds them as
+  shipped coins, because releases before v1.1.0 sent none. This is what
+  keeps a v1.0.x peer tradable on those three coins and on no others.
 
 ## Canonical JSON
 
@@ -134,6 +178,8 @@ Construction:
 3. Derive the symmetric key: `tagged_hash("pact/relay/ecdh/v1", shared)`.
 4. Pick a random 12-byte nonce; encrypt the envelope JSON with
    **ChaCha20-Poly1305**.
+
+A blob whose nonce field is not exactly 12 bytes is rejected as malformed.
 
 Opening reverses this with the recipient's identity key (negating the secret if
 its parity is odd, to match the even-Y lift). The operator sees only the

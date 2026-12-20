@@ -3,7 +3,7 @@
   "window_title": "Satchel — trustless swaps",
   "identifier": "org.pocx.satchel",
   "short_description": "Trustless P2P atomic swaps",
-  "long_description": "Satchel — desktop wallet for trustless cross-chain atomic swaps (PoCX <-> BTC) over the Corkboard noticeboard. Bundles the pactd swap engine and the pact-cli client.",
+  "long_description": "Satchel — desktop wallet for trustless cross-chain atomic swaps between Bitcoin-family coins, with offers carried over Nostr relays or a Corkboard noticeboard. Bundles the pactd swap engine and the pact-cli client.",
   "ports": {
     "mainnet": 9737,
     "testnet": 9738,

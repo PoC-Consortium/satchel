@@ -72,10 +72,12 @@ single hard rule: **your coins and your keys never leave your own machine.**
    keys, builds and watches the swap transactions, and — importantly —
    automatically gives you your money back if the other side walks away. (Its
    proper name is *Pact*; the app simply calls it "the engine".)
-3. **Your coin nodes** — your own copies of the Bitcoin-PoCX and Bitcoin
-   networks. Satchel is a *node-backed* app, which means it trades using wallets
-   that live on nodes you run. We cover setting these up in the chapter
-   *"Installing Satchel"* and connecting them in *"Setting Up Your Coins"*.
+3. **Your coin connections** — how Satchel reaches each coin's network. For
+   each coin you choose: either **your own node** (your own copy of that coin's
+   network, whose wallet then funds your trades) or **Electrum servers** (no
+   node at all; the wallet lives on your own recovery phrase and the servers
+   only supply blockchain data). We cover this in the chapter *"Setting Up
+   Your Coins"*.
 
 **Hosted elsewhere** (and trusted with almost nothing):
 
@@ -92,9 +94,30 @@ single hard rule: **your coins and your keys never leave your own machine.**
 
 ## What you can trade today
 
-The first supported pair is **BTCX ↔ BTC** — that is, Bitcoin-PoCX traded
-against Bitcoin. *BTCX* is the ticker for Bitcoin-PoCX. More coins will follow,
-and the app is built so new coins can be added without a new release.
+Satchel shows three coins by default:
+
+- **BTCX** — Bitcoin-PoCX
+- **BTC** — Bitcoin
+- **LTC** — Litecoin
+
+Any two of them form a trading pair, so there are three pairs in all:
+**BTCX-BTC**, **BTCX-LTC** and **BTC-LTC**. Every pair can use either of the
+two swap styles (the chapter *"Understanding Atomic Swaps"* explains them).
+
+Two more coins, **Dogecoin** and **Pepecoin**, are part of Satchel but hidden
+by default. You can switch them on under **Settings → Coins**, in the
+**Expert options** card, with **Show all coins**; the chapter *"Setting Up
+Your Coins"* explains what is different about them.
+
+Further coins can be added without a new release, as a *coin pack* you place in
+a folder yourself. Such a coin is labelled **Unofficial** in the app — see the
+chapter *"Setting Up Your Coins"*.
+
+> **Note** — Satchel is one face of an open swap network. Other apps, under a
+> different name and look, can be built on the same engine; their users see the
+> same offers for the coins you share and can trade with you as if they were
+> using Satchel. Such an app may show a different set of coins from the
+> start. This handbook describes Satchel itself.
 
 ## Setting expectations
 

@@ -72,14 +72,24 @@ A coin that needs more than a Bitcoin-Core-compatible chain offers (a
 different header layout, a different HTLC wrapping) also needs engine support
 for that mechanism.
 
+Shipping a pack makes the coin available to the engine of every build,
+whatever the brand. Whether an app *shows* it by default is decided by each
+brand's `coins` list (see [`brands/README.md`](../brands/README.md)): a brand
+without a list shows every shipped coin, a brand with one shows only the ids
+it names. Satchel's list is `btcx`, `btc`, `ltc`, so `doge` and `pep` ship in
+its engine but are not shown in the Satchel app by default, and a new coin
+appears there by default only once its id is added to
+`brands/satchel/brand.json` as well. A user can show all shipped coins anyway
+with the expert option "Show all coins" in Settings (Coins tab).
+
 `btcx` and `btc` are additionally defined in code, because the engine names
 them; a test holds their packs to the same values.
 
 ## Electrum-only coins
 
 A pack whose `connection` tables carry no `rpc_*` defaults (only `electrum`)
-is reached through Electrum servers only, and the app offers no "own node"
-option for it. `doge` and `pep` are such coins: their nodes are Bitcoin Core
+is reached through Electrum servers only, and an app that shows the coin
+offers no "own node" option for it. `doge` and `pep` are such coins: their nodes are Bitcoin Core
 0.14 forks whose RPC lacks what the node-wallet connection needs.
 
 ## The coin fingerprint

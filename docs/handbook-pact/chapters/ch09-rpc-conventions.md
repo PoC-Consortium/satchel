@@ -45,12 +45,16 @@ sources are accepted (either works):
    `rpcpassword`, those credentials are accepted **alongside** the cookie.
 
 Both sources are normalized to a `Basic <base64(user:password)>` header and
-compared in constant time. `pact-cli` reads `.cookie` automatically when you
-pass `--data-dir`; pass `--rpcuser`/`--rpcpassword` to override.
+compared in constant time. A request without valid credentials gets HTTP
+`401` with the body `{ "error": "auth required: cookie (.cookie) or
+rpcuser/rpcpassword (pact.conf)" }`. `pact-cli` finds the `.cookie` on its own
+(the platform default data dir, then Satchel's managed one) or reads it from
+the `--data-dir` you pass; `--rpcuser`/`--rpcpassword` override both. See the
+chapter "The pact-cli".
 
 > **Tip** — The passphrase that unlocks an encrypted seed is **not** an RPC
 > credential. Supply it via the `unlock` method or the `PACT_PASSPHRASE`
-> environment variable at boot. See the chapter "Wallet & Seed Lifecycle".
+> environment variable at boot. See the chapter "Seeds, Wallets & Merchants".
 
 ## Request shape
 
@@ -71,15 +75,18 @@ Every request is a JSON object:
 equivalent:
 
 ```json
-{ "method": "offer", "params": ["btcx:1.0", "btc:0.5", 144, 72] }
+{ "method": "offer", "params": ["btcx:1.0", "btc:0.5", 1798761600, 1798718400] }
 ```
 
 ```json
 { "method": "offer",
-  "params": { "give": "btcx:1.0", "get": "btc:0.5", "t1": 144, "t2": 72 } }
+  "params": { "give": "btcx:1.0", "get": "btc:0.5",
+              "t1": 1798761600, "t2": 1798718400 } }
 ```
 
-Numeric params also accept numeric strings (e.g. `"144"`), matching
+(`t1` / `t2` here are absolute UNIX timestamps; see the chapter "API: v1 HTLC
+Swaps".) Numeric params also accept numeric strings (e.g. `"144"`), and string
+params accept a bare number or boolean (`0.5` is read as `"0.5"`), matching
 `bitcoin-cli` behaviour. A missing required param fails with
 `missing param '<name>'` (positional form adds `(position <i>)`).
 
@@ -109,11 +116,14 @@ An unknown method returns JSON-RPC's standard *method not found* code
 `-32601`; every other error is code `-1`, with the human-readable detail in
 `message`.
 
-> **Note** — All swap, board, offer, and seed RPCs operate on the **active
-> merchant's** engine. If no merchant is loaded (fresh nested-mode datadir
-> with nothing selected), they fail with
+> **Note** — All swap, board, offer, wallet and seed RPCs operate on the
+> **active merchant's** engine. If no merchant is loaded (fresh nested-mode
+> datadir with nothing selected), they fail with
 > `no active merchant — create or load one first`. Use `createmerchant` /
-> `loadmerchant` first. See the chapter "API: Node, Seed, Merchants, Coins".
+> `loadmerchant` first. The exceptions need no merchant: `help`,
+> `listmethods`, `stop`, `generateseed`, `tlspin`, `boardstatus` and the
+> merchant methods themselves. See the chapter "API: Node, Seed, Merchants,
+> Coins".
 
 ## Examples
 
@@ -121,6 +131,8 @@ A raw `curl` call against the cookie file:
 
 ```sh
 # Cookie file holds "__cookie__:<hex>"; pass it straight to --user.
+# ~/.pact/.cookie is a mainnet daemon's; a regtest one (the default network)
+# writes ~/.pact/regtest/.cookie, a testnet one ~/.pact/testnet/.cookie.
 curl -s --user "$(cat ~/.pact/.cookie)" \
   -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"getinfo","params":[]}' \
@@ -136,7 +148,7 @@ pact-cli getinfo
 
 Any method is callable this way — `pact-cli <method> [params...]` — with each
 argument parsed as JSON if possible, otherwise treated as a string. `pact-cli
-help` lists the daemon's full catalog — all **69 public methods**, the same
+help` lists the daemon's full catalog — all **70 public methods**, the same
 list `listmethods` returns as a name array — and an unknown method is refused
 with JSON-RPC code `-32601` and a *did-you-mean* suggestion (all other errors
 are code `-1` today).

@@ -43,8 +43,13 @@ A few practical do's and don'ts:
 ## Encrypting with a passphrase
 
 When you set up your identity, Satchel offers to protect your seed with a
-*passphrase* — a password of your choosing. This is **optional but strongly
-recommended**, especially on a computer others might use.
+*passphrase* — a password of your choosing. This is **optional**, and it is a
+genuine trade-off rather than a default. The setup screen recommends **No
+passphrase** for most people, because a merchant's seed is a hot working seed
+and the automatic refund then keeps working through a reboot with nothing to
+type. Choose a passphrase if other people can get at this computer or its
+files — and accept that after every restart the engine can't act on your swaps
+until you have typed it in.
 
 Here's what the passphrase does and doesn't do:
 
@@ -107,8 +112,8 @@ for exactly what a board can and can't see.
 
 This rule prevents the most avoidable kind of loss.
 
-> **Warning** — **While a swap is in progress, keep Satchel (and your nodes)
-> running.** A swap is a sequence of timed on-chain steps, and the engine has to
+> **Warning** — **While a swap is in progress, keep Satchel running — and, for
+> any coin you connected to your own node, that node too.** A swap is a sequence of timed on-chain steps, and the engine has to
 > be awake to broadcast each transaction — including the refund — at the right
 > moment. If you close everything mid-swap, those steps can't fire on time.
 
@@ -128,8 +133,9 @@ notifications, so backgrounding a swap never means losing sight of it.
 
 ## A note on hot seeds
 
-When you open the **Wallets** screen, a banner reminds you that these balances
-belong to your own nodes' wallets, and nudges you about *hot seeds*. A "hot" seed
+When you open the **Wallets** screen, a banner reminds you that these wallets
+are your own — your keys, on your machine, whether a coin's wallet sits in
+your node or on your recovery phrase — and nudges you about *hot seeds*. A "hot" seed
 is simply one that lives on an internet-connected, running machine — which is
 exactly what a live trader needs. That's normal and fine, but it carries the usual
 caution:
@@ -142,7 +148,7 @@ caution:
 ## One seed on more than one machine
 
 You can restore the same recovery phrase on a **second machine** — a warm
-standby, a backup box, a replacement laptop — and that is now **safe**. Each
+standby, a backup box, a replacement laptop — and that is **safe**. Each
 install gets its own short identity: open **Settings → About** and you'll see
 **This machine · M-xxxx**, this computer's label. Each machine drives only its
 own swaps:
@@ -228,10 +234,10 @@ Putting those together, if a machine dies mid-swap:
   it still can, or refunding you once the timelock allows — with no data folder
   to carry over by hand.
 
-> **Warning** — This safety net only covers swaps **started after this
-> feature shipped**. A swap that was already in flight when you upgraded was
-> never backed up to the relays and is not retroactively rescuable — for those,
-> the data folder is still what carries the swap across machines (see below).
+> **Warning** — This safety net travels over your **Nostr relays**. If you
+> have turned Nostr off (an empty relay list), there is nothing for a new
+> machine to find — then the data folder is what carries a swap across
+> machines (see below).
 > And in the rare case where you were the **maker of a Private (Taproot)** swap
 > and your machine died in the narrow window after accepting but before the
 > final signatures were assembled, the swap cannot be completed even after
@@ -250,5 +256,5 @@ Putting those together, if a machine dies mid-swap:
 > a swap*; your **recovery phrase** protects your *identity and keys* and, via the
 > relay rescue, lets a new machine rediscover an *in-flight swap* too; your
 > **data folder**, if you happen to still have it, restores a swap instantly with
-> no waiting. Back up the phrase always — it's now doing more work than ever.
+> no waiting. Back up the phrase always.
 > Without it, a lost computer is a disaster — write it down.

@@ -9,8 +9,8 @@ straight into the app after you unlock, and you can **browse the Corkboard** wit
 zero coins configured — the board shows every pair on offer. Coin setup is what
 turns browsing into trading. Reach it any time from **Settings → Coins**.
 
-> **Note** — *Live* means a coin is connected **and** its node is up and
-> answering. Trading is gated **per action**, not by an app-wide wall: with fewer
+> **Note** — *Live* means a coin is connected **and** its node (or its Electrum
+> servers) is up and answering. Trading is gated **per action**, not by an app-wide wall: with fewer
 > than two live coins the **Post an offer** and **Create slip** screens show a soft
 > "Set up two coins to trade" prompt, and a board offer's **Take** button stays
 > disabled until both of its coins are live. That's the safety gate: no trading
@@ -20,11 +20,15 @@ turns browsing into trading. Reach it any time from **Settings → Coins**.
 ## The coins screen
 
 Open **Settings → Coins** and you'll see a card for
-each coin Satchel knows about. The first pair is **BTCX** (Bitcoin-PoCX) and
-**BTC** (Bitcoin). Each card shows:
+each coin Satchel shows. Three coins are shown by default: **BTCX**
+(Bitcoin-PoCX), **BTC** (Bitcoin) and **LTC** (Litecoin); two more can be
+switched on (see *"Showing all coins: Dogecoin and Pepecoin"* below). Each
+card shows:
 
-- The coin's **icon, name, and symbol**.
-- A **status pill** — *Not set up*, *Connected* (with the node's current block
+- The coin's **icon, name, and symbol** — plus an **Unofficial** label if the
+  coin comes from a pack you added yourself (see *"Adding a coin yourself"*
+  below).
+- A **status pill** — *Not set up*, *Connected* (with the chain's current block
   height, called the *tip*), or *Connection error*.
 - Once configured, a **connection chip** — **RPC (local)**, **RPC (remote)**,
   **Electrum (local)**, or **Electrum (remote)** — telling you at a glance how
@@ -39,11 +43,36 @@ each coin Satchel knows about. The first pair is **BTCX** (Bitcoin-PoCX) and
 
 To connect a coin, click **Set up** on its card.
 
+Removing a coin from its card withdraws any offers of yours that involve it.
+Satchel refuses to disconnect a coin while a swap of yours on that coin is
+still in flight — including one whose claim or refund is still confirming —
+because the engine needs that connection to finish or refund the swap. Let the
+swap end first, then disconnect.
+
 ![The Coins screen, with one coin connected and one still to set up.](images/processed/ch05-coins-screen.png){width=85%}
+
+## The quick way: Connect all via Electrum
+
+The first-run coin dialog (titled **Connect your coins**) carries a button,
+**Connect all via Electrum**, with the hint *"No node needed: connects every
+coin that has public servers."* Press it and Satchel sets up every coin you
+haven't configured yet, using the Electrum servers that ship with each coin.
+The wallets for those coins live on your own recovery phrase.
+
+Satchel checks every coin first — the same right-chain check described under
+*"Validate before you save"* below — and then saves the ones that passed. If a
+coin could not be reached, a **"Could not connect: ..."** line names it and
+leaves it untouched; the others are still connected. You can set that coin up
+by hand later, or simply try again.
+
+> **Note** — Nothing connects on its own. Satchel contacts these servers only
+> after you press the button (or set a coin up yourself). You can change any
+> coin afterwards with **Edit connection**, for example to move Bitcoin over to
+> your own node.
 
 ## Just want to look?
 
-Maybe you're not ready to connect nodes yet — you'd just like to see what's
+Maybe you're not ready to connect coins yet — you'd just like to see what's
 trading before you commit. You don't have to do anything special: with no coins
 configured, Satchel still opens on the **Corkboard** and shows you the whole live
 board, every pair on offer. Browse all you like.
@@ -114,9 +143,8 @@ The fields, in order:
     inside (it shows you the exact path it will read). It comes **prefilled with
     the right default for your operating system** — `%LOCALAPPDATA%\<Node>` on
     Windows, `~/Library/Application Support/<Node>` on macOS, `~/.<node>` on Linux
-    — so the cookie path is correct out of the box and Windows users no longer
-    have to hand-fix it. Change it only if your node keeps its data somewhere
-    custom.
+    — so the cookie path is correct out of the box. Change it only if your node
+    keeps its data somewhere custom.
 
   - **User / password** — if your node is set up with a fixed `rpcuser` and
     `rpcpassword` (common for a node on another machine), choose this and enter
@@ -133,7 +161,8 @@ The fields, in order:
   the maximum, and the form checks the range. Higher numbers within the range
   are a little safer against rare blockchain reshuffles, but make swaps slower.
   This setting is yours alone: your trading partner picks their own, and each
-  side simply shows the other's choice while waiting.
+  side simply shows the other's choice while waiting. The field is there for
+  Electrum coins too.
 
 ![The coin connection form, set to read login from the node's cookie file.](images/processed/ch05-coin-setup.png){width=80%}
 
@@ -147,9 +176,10 @@ The fields, in order:
 Here is the part that keeps you safe from a costly mistake: **Satchel checks it's
 talking to the right blockchain before it saves anything.**
 
-1. With the form filled in, click **Validate node**.
-2. Satchel connects to the node and reads its *genesis block* — the unique first
-   block that identifies a chain. It compares that to the genesis it expects for
+1. With the form filled in, click **Validate node** (for an Electrum coin the
+   button reads **Validate servers**).
+2. Satchel connects to the node or servers and reads the *genesis block* — the
+   unique first block that identifies a chain. It compares that to the genesis it expects for
    this coin and network.
 3. You'll see one of:
    - **Checking the node…** while it works.
@@ -169,7 +199,7 @@ talking to the right blockchain before it saves anything.**
 > directory) and validate again.
 
 Click **Save**, and Satchel records the connection and reconnects the engine to
-that node. Repeat for your second coin.
+that coin. Repeat for your second coin.
 
 ## Capabilities and trading pairs
 
@@ -191,9 +221,68 @@ list. Each pair shows a readiness label:
 - **Not buildable yet** — the coins can't form a swap together (for example, one
   lacks a needed capability).
 
-When **BTCX ↔ BTC** reads **Ready to trade**, you're set.
+When the pair you want — say **BTCX ↔ BTC** — reads **Ready to trade**, you're
+set. With the three default coins connected there are three pairs: BTCX ↔ BTC,
+BTCX ↔ LTC and BTC ↔ LTC.
 
 ![The Trading pairs list showing BTCX and BTC ready to trade.](images/processed/ch05-pairs.png){width=80%}
+
+## Showing all coins: Dogecoin and Pepecoin
+
+Satchel shows three coins by default, but the swap engine inside it supports
+two more: **Dogecoin** (DOGE) and **Pepecoin** (PEP). To see them, open
+**Settings → Coins**, go to the **Expert options** card at the bottom and
+switch on **Show all coins**. Both coins appear at once, without a restart:
+as cards on this screen, in the first-run coin dialog, on the wallets page, in
+the pair list and on the Corkboard. Switch the option off and they are hidden
+again; a coin you had connected stays set up in the engine, it is just no
+longer shown.
+
+Once shown, you set the two coins up like any other. A few things are
+different about them:
+
+- **Electrum servers only.** There is no own-node option for them. The wallet
+  lives on your recovery phrase, as for every Electrum coin.
+- **Standard (HTLC) swaps only.** A pair that includes Dogecoin or Pepecoin
+  cannot use the Private (Taproot) swap type.
+- **About 20 confirmations.** Their blocks arrive about once a minute, so
+  swaps wait for 20 confirmations by default, roughly 20 minutes.
+- **A higher minimum swap size.** Each side of a swap in one of these coins
+  must be at least **0.01654 coin** (1,654,000 base units: a dust floor of
+  1,000,000 plus the fee for a 327 vB claim at 2,000 per vB).
+- **Older-style addresses.** Dogecoin addresses start with **D**, Pepecoin
+  addresses with **P**.
+- **Version 1.1.0 or later on both sides.** Someone on an older version
+  cannot trade these two coins with you.
+
+> **Warning** — Dogecoin and Pepecoin are less tested in Satchel than the
+> three default coins. Start with small amounts.
+
+## Adding a coin yourself: unofficial coins
+
+The coins above are built into Satchel. A coin that isn't among them can
+be added without a new release, as a *coin pack*: a small folder holding the
+coin's definition file and its icon, which you get from whoever supports that
+coin.
+
+1. Find the folder that holds Satchel's settings file, `satchel.json` (on
+   Windows it is `%LOCALAPPDATA%\org.pocx.satchel`; the chapter *"Settings"*
+   lists the folder for every system).
+2. Inside it, open the folder named `coins` (create it if it isn't there) and
+   copy the pack folder into it.
+3. Restart Satchel.
+
+The coin now appears under **Settings → Coins** with an **Unofficial** label,
+and you set it up like any other coin. If a pack is faulty, Satchel skips that
+one pack and loads the rest. A pack can never replace or alter one of the
+built-in coins.
+
+> **Warning** — *Unofficial* means nobody but you has vouched for that coin's
+> definition. Satchel still checks that the coin's servers or node are on the
+> chain the pack names, but it cannot check the pack's other values, and wrong
+> values can make swaps on that coin unsafe. **Only add a pack if you trust
+> where it came from.** You can trade an unofficial coin only with someone who
+> added the very same pack.
 
 ## Your credentials stay local
 

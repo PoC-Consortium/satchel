@@ -14,8 +14,8 @@ atomic, still auto-refunding, still safe.
 
 1. Click **Create slip** in the left navigation.
 2. Fill in the **same offer form** you'd use to post publicly — coins, amounts,
-   price, swap type, safety timelock. (See the chapter on making an offer for the
-   field-by-field details.)
+   price, swap type, safety timelock, and **Valid for**. (See the chapter on
+   making an offer for the field-by-field details.)
 3. Review and confirm. Satchel produces a slip: a string that begins with
    `pactoffer1:`, shown in a copyable box.
 4. Click **Copy** and send the slip to your counterparty over **any chat** —
@@ -23,8 +23,11 @@ atomic, still auto-refunding, still safe.
 
 ![Create slip: the offer form produces a copyable pactoffer1: slip.](images/processed/ch12-create-slip.png){height=75%}
 
-The slip box also notes that it **expires in about 24 hours**. After that it's no
-good and your counterparty will have to ask for a fresh one.
+A slip does not last forever: it stays good for the **Valid for** time you chose
+in the form (a fresh install starts on **1 h**), so pick a window long enough
+for your counterparty to act on it. After that it's no good and they will have
+to ask for a fresh one. The countdown under **My slips** shows exactly how long
+each slip has left.
 
 ## Taking a slip
 
@@ -43,8 +46,8 @@ Click **My slips** to see the private offers you've handed out. Each card shows
 the amounts and a countdown to expiry, with a **Cancel** button.
 
 Cancelling stops you honouring that slip: a friend who still holds it can no longer
-take it. (Slips also expire on their own after roughly 24 hours, so an unused one
-lapses even if you forget.) If you have no slips out, the screen offers a button
+take it. (Slips also expire on their own once their **Valid for** time is up, so
+an unused one lapses even if you forget.) If you have no slips out, the screen offers a button
 to create one.
 
 ![My slips: outstanding private offers with expiry countdowns and Cancel.](images/processed/ch12-my-slips.png){width=70%}

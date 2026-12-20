@@ -118,8 +118,9 @@ tooltip.
   reachable right now. (Relays are one way your offers travel — see *Settings* in
   the relevant chapter.)
 - **Per-coin health** — a small glyph for each coin you've connected, bordered by
-  its status. The tooltip tells you whether that coin's node is connected (and its
-  current block height), not set up, or in error.
+  its status. The tooltip tells you whether that coin is connected — and how
+  (**node RPC** or **Electrum**), with the current block height — not set up,
+  or in error.
 - **Live-swaps counter** — a gently pulsing swaps icon with a number badge showing
   how many swaps are running right now. Click it to jump straight to the Corkboard
   where you can act on them.

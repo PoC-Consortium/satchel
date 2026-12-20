@@ -202,6 +202,8 @@ say, a main identity and a separate one for private trades. We cover the
 With your merchant created and your seed backed up, Satchel drops you straight
 into the app. On this first run it offers a **one-time, skippable coin-setup
 dialog** to help you connect two coins — but it never blocks: click **Later** to
-go straight to browsing with zero coins configured, or set them up now. It won't
-appear again once dismissed. Connecting coins is exactly what the next chapter,
+go straight to browsing with zero coins configured, or set them up now. The
+dialog's **Connect all via Electrum** button is the quickest way: one press
+connects every coin without needing a node. It won't appear again once
+dismissed. Connecting coins is exactly what the next chapter,
 *"Setting Up Your Coins"*, covers.

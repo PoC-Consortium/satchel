@@ -15,8 +15,12 @@ anything. It lays out:
   rows also show their muted **~Cash** equivalents in your own money.
 - **Counterparty** — who you'd be trading with.
 - **The protocol** — **Standard (HTLC)** or **Private (Taproot)**.
-- **Safety refund** — the auto-refund deadlines (`t2h / t1h`).
-- **A network-cost preview** — the on-chain fees you'll pay.
+- **Safety refund** — the auto-refund deadlines (`t2h / t1h`). The maker chose
+  these when posting; as the taker you accept them as offered.
+- **Offer age** — how long ago the offer was posted.
+- **A network-cost preview** — the on-chain fees you'll pay, as one **"Fees in
+  total"** line; **Show details** opens the per-transaction breakdown (see the
+  chapter *"Making an Offer"*).
 
 Crucially, it also reassures you about order of operations: *the maker locks their
 coins first — you never send first.* You can still cancel before you fund your own
@@ -29,15 +33,20 @@ can't, it shows a "Not enough … (amount + funding fee)" alert and blocks the t
 until you can.
 
 It also runs the same **wallet-lock check** posting does, on the coin you'd be
-**getting** (the side you fund): if that node wallet is encrypted and locked, the
-take is refused up front, asking you to unlock it first with `walletpassphrase`.
+**giving** — the side you fund. This matters only when that coin runs on your
+own node: if the node's wallet is encrypted and locked, the take is refused up
+front, asking you to unlock it first with `walletpassphrase`. (A coin on
+Electrum servers has no node wallet to lock.)
 And the same **minimum size** rule from posting applies here too: a take is
-refused if either side of the trade comes to less than about 3,430 sats — too
-small to claim or refund safely once network fees are paid.
+refused if either side of the trade is below its coin's floor — 3,430 of the
+smallest units for BTCX, BTC and LTC — too small to claim or refund safely
+once network fees are paid.
+The side you fund must also clear the fee-dependent floor described in
+*"Making an Offer"* (about 2,000 times the going fee rate).
 
 > **Warning** — A locked wallet can read its balance but can't sign your funding
 > transaction, so taking with it locked would strand the swap at funding. Unlock
-> the get-coin's wallet before you take, and keep it unlocked until the swap
+> the give-coin's wallet before you take, and keep it unlocked until the swap
 > completes.
 
 ![The take-offer confirmation dialog.](images/processed/ch09-take-confirm.png){width=65%}
@@ -64,7 +73,8 @@ cryptography:
    needs *your* coins, Satchel funds your side for you — you don't have to click
    anything. This is how every swap works — there is nothing to configure.
 3. **The engine watches both chains.** Satchel's engine monitors the blockchains
-   for both coins, waiting for each funding to confirm to a safe depth.
+   for both coins, waiting for each funding to confirm to a safe depth. How
+   long that takes depends on the coin and on how quickly its blocks arrive.
 4. **The funds are released atomically.** Once both sides are locked, the engine
    completes the exchange so that each of you can only claim your coin in a way
    that simultaneously lets the other claim theirs. Neither side can run off with

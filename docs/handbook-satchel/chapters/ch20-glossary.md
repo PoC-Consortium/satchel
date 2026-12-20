@@ -16,8 +16,17 @@ funds. The blockchain itself enforces it. See *"Understanding Atomic Swaps"*.
 Corkboard uses this convention to lay out bids and asks.
 
 **BTCX / PoCX** — **BTCX** is the ticker for **Bitcoin-PoCX** (PoCX = Proof-of-
-Capacity eXtended), the first coin Satchel trades. BTCX ↔ BTC is the first
-supported pair.
+Capacity eXtended), the first coin Satchel traded. Satchel now shows three
+coins by default: BTCX, BTC and LTC.
+
+**Coin fingerprint** — A short code that sums up a coin's basic facts. Satchel
+compares it with the other trader's before a trade, so two people can only
+trade a coin they both define the same way. You never need to type or read it.
+
+**Coin pack** — The small folder (a definition file and an icon) that tells
+Satchel about one coin. The packs for the coins Satchel ships with are built
+in. See
+*"Setting Up Your Coins"*.
 
 **Confirmation** — A blockchain's way of recording that a transaction is settled.
 Each new block adds one confirmation; more confirmations mean the transaction is
@@ -26,6 +35,10 @@ more firmly final. Swaps wait for a set number of confirmations before proceedin
 **Corkboard** — A self-hostable *noticeboard* a community can run on its own
 server. You point Satchel at its web address to post and browse offers there. See
 *"Trading over Nostr & Corkboard"*.
+
+**Electrum server** — A server that supplies blockchain data so you don't have
+to run a node. The wallet stays on your own recovery phrase; the server never
+sees your keys.
 
 **Engine (pactd)** — The local program that does the real swap work on your
 machine: holding your keys for the session, building and watching swaps, and
@@ -47,9 +60,10 @@ them in the Merchant Manager.
 paid to miners — not to Satchel. The only cost of a swap, beyond the coins
 themselves.
 
-**Node** — The software that connects you to a cryptocurrency's network and holds
-your wallet for that coin (for example, Bitcoin Core for BTC). Satchel talks to
-the nodes you run. See *"Setting Up Your Coins"*.
+**Node** — Your own copy of a cryptocurrency's network software, which can also
+hold your wallet for that coin (for example, Bitcoin Core for BTC). Running one
+is optional: Satchel can talk to a node you run, or use *Electrum servers*
+instead. See *"Setting Up Your Coins"*.
 
 **Nostr** — An open, public messaging network of independent servers (*relays*).
 Satchel's default *noticeboard*, prewired with six relays. No setup needed. See
@@ -93,7 +107,7 @@ no single relay can silence you. The header's relay dot shows whether any are
 reachable.
 
 **RPC** — *Remote Procedure Call*: the technical channel Satchel's engine uses to
-talk to your nodes. You'll meet the term only when entering a node's connection
+talk to a node you run. You'll meet the term only when entering a node's connection
 details (RPC host, port, credentials) in **Settings → Coins**.
 
 **Slip** — A private, unposted offer in text form (it starts with `pactoffer1:`).
@@ -109,8 +123,13 @@ better privacy. Also called an *adaptor swap*. See *"Understanding Atomic Swaps"
 **Timelock** — A built-in deadline on the funds locked in a swap. If the swap
 doesn't complete by then, your funds become refundable to you automatically. The
 safety net behind every swap. You pick a **Short / Medium / Long** preset when
-trading.
+you post an offer; a taker accepts the maker's choice.
 
 **Trustless** — Describes a trade where you don't have to trust the other person or
 any middleman, because the rules are enforced by the blockchain itself. The whole
 point of atomic swaps.
+
+**Unofficial coin** — A coin that comes from a coin pack you added yourself
+rather than one built into Satchel. It carries an **Unofficial** label. Trade it
+only if you trust where the pack came from, and only with someone who has the
+same pack.

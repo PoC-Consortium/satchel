@@ -9,21 +9,17 @@ where one path can be bumped and one cannot — the funding-bump nurse, and how
 the engine fires the timelock refund automatically and safely.
 
 All the numeric fee parameters in this chapter are a **single configurable
-policy** (`FeeBumpPolicy`, `crate::fee_policy`) rather than scattered constants;
-the defaults below reproduce the historical behaviour. See "Configurable fee
-policy" at the end of this chapter.
+policy** (`FeeBumpPolicy`, `crate::fee_policy`) rather than scattered constants.
+See "Configurable fee policy" at the end of this chapter.
 
 ## The unified fee-bump strategy (market-tracking)
 
 Every local fee-bump in Pact — the v1 redeem and refund, and the v2 single-key
-refund — shares **one** strategy (`maybe_bump`, `engine.rs:3360`;
-`adaptor_bump_refund`, `engine.rs:2339`; unified 2026-06-25). It replaces an
-earlier market-**blind** escalator that simply added `step_pct` percent per tick
-until it hit the ceiling. That escalator caused a real incident: a live mainnet
-redeem ratcheted **159 → 358 sat/vB** into a roughly **1 sat/vB** market — a
-"redeem fee storm" — because nothing tied the bump to what the market actually
-was. The unified strategy fixes that by tracking the live estimate and gating on
-block height and mempool state.
+refund — shares **one** strategy (`maybe_bump` and `adaptor_bump_refund`,
+`engine.rs`). It is market-**tracking**: a bump never adds a blind percentage
+per tick, it follows the live estimate and is gated on block height and
+mempool state, so a spend can never ratchet its fee far above a quiet
+market.
 
 **Two value-capped targets — funding vs. claim** (`FeeBumpPolicy::target_feerate`
 and `::claim_feerate`, `fee_policy.rs`). They differ only in the ceiling:
@@ -34,8 +30,7 @@ claim:   target = min(market, value_at_risk × FEE_CAP_PCT / vsize).max(1)
 ```
 
 - `market` is the backend's live feerate estimate, so the bump **never bids
-  above what the network is charging** — the storm is impossible by
-  construction.
+  above what the network is charging**.
 - `value_at_risk × FEE_CAP_PCT / vsize` is the **value-at-risk cap**: with
   `FEE_CAP_PCT = 100` (a hardcoded constant, `fee_policy.rs`, *not* a knob)
   the absolute fee can never exceed the amount being claimed. This is Eclair's
@@ -49,24 +44,33 @@ claim:   target = min(market, value_at_risk × FEE_CAP_PCT / vsize).max(1)
   refund race, so it keeps the flat ceiling. The estimator's own sanity clamp was
   correspondingly raised to 10 000 sat/vB (an overflow guard, **not** the fee
   cap) so a real spike shows through to the claim path.
-- The result is floored at 1 sat/vB.
+- The result is floored at 1 sat/vB. The nurses carry feerates in sat/kvB,
+  the estimator's native unit, so a fractional market such as 1.4 sat/vB is
+  not rounded down to 1 on the way.
+
+**Two floors under the market term.** A feerate the *estimator* produced is
+never taken below 1 sat/vB or the coin's own minimum (`min_feerate_sat_kvb`
+from the coin pack), whichever is higher. A feerate a *user* names
+explicitly (an ordinary wallet send or bump) is held only to the coin's
+minimum, which may be fractional — 0.1 sat/vB on Bitcoin and BTCX (Litecoin:
+10 sat/vB; Dogecoin and Pepecoin: 1000 base units per vB). Swap
+spends always take the estimator path.
 
 Around that target, the loop applies three gates:
 
-- **Block-driven cadence** (`last_action_height`, `store.rs:87`). The loop acts
-  **at most once per block**; if the tip has not advanced since the last action
-  it does nothing. This replaces the old 30-second scheduler tick that produced
-  the per-tick churn behind the storm — a back-off when the chain is quiet.
+- **Block-driven cadence** (`last_action_height` on the swap record). The loop
+  acts **at most once per block**; if the tip has not advanced since the last
+  action it does nothing — a back-off when the chain is quiet.
   One deliberate exception: a **redeem** inside the final 90 minutes before its
-  confirm-by deadline re-arms **every tick** (`REDEEM_FINAL_BAND_SECS = 5400`,
-  `engine.rs:544`) — per-block cadence bumps at the first tick of a block
+  confirm-by deadline re-arms **every tick** (`REDEEM_FINAL_BAND_SECS = 5400`)
+  — per-block cadence bumps at the first tick of a block
   interval and then goes deaf for the rest of it, which on an hour-long block
   is exactly the wrong moment to be deaf. The gates below still bound the
   cost: a flat market stays a no-op at any cadence. Refunds are always
   once-per-block.
 - **BIP125 Rule-4 gate.** A replacement is broadcast only when `target` clears
   the current feerate by the node's **incremental-relay fee** (`getmempoolinfo`
-  → `incremental_relay_feerate`, `chain.rs:389`). If the market has not risen —
+  → `incremental_relay_feerate`). If the market has not risen —
   or we are already paying enough — there is nothing relayable to do, so the
   loop emits no replacement. When a bump *is* warranted, the replacement's
   **absolute** fee is also floored at `old_fee + incremental_relay_feerate ×
@@ -75,21 +79,21 @@ Around that target, the loop applies three gates:
   minimum and be rejected (`-26`, "insufficient fee, rejecting replacement").
   Flooring the absolute fee guarantees that a bump the engine decides to make is
   one the node will accept.
-- **Evicted-only rebroadcast** (`reanchor_if_evicted`, `engine.rs:3457`). When
-  no bump is warranted, the engine re-broadcasts the *same* transaction (same
-  txid — invisible to the wallet) **only if it actually fell out of the
-  mempool**. In steady state the tx is present, so this is a silent no-op — the
-  per-tick rebroadcast the old escalator emitted is gone.
+- **Evicted-only rebroadcast** (`reanchor_if_evicted`). When no bump is
+  warranted, the engine re-broadcasts the *same* transaction (same txid —
+  invisible to the wallet) **only if it actually fell out of the mempool**. In
+  steady state the tx is present, so this is a silent no-op.
 
 A dust guard still applies: a target whose `new_fee` would push the swept output
-below that output type's real dust threshold (`dust_threshold`, `swap.rs:34` —
+below that output type's real dust threshold (`dust_threshold`, `swap.rs` —
 Core's `minimal_non_dust`, line-for-line: **294** sat P2WPKH, **330** P2TR/P2WSH,
 **546** legacy P2PKH) is treated as "no bump" and falls through to the
-evicted-only rebroadcast path rather than dusting the output. The old flat
-`DUST_LIMIT_SAT = 546` (`swap.rs:25`) was *stricter than the network* — it
-rejected small sweeps the network would happily relay — and survives only as
-the conservative floor on the v2 CPFP child value, where skipping a near-dust
-fee-bump child never strands funds.
+evicted-only rebroadcast path rather than dusting the output. The flat
+`DUST_LIMIT_SAT = 546` is stricter than the network for SegWit outputs, so it
+is used only as the conservative floor on the v2 CPFP child value, where
+skipping a near-dust fee-bump child never strands funds. On a chain whose pack sets a flat
+`dust_floor_sat` (Dogecoin, Pepecoin: 1,000,000 base units) the v1 redeem and
+refund use the larger of the two as their minimum output.
 
 **Deadline-aware redeem escalation.** The market-tracking baseline keeps fees
 cheap when there is time, but a pure market follower never reacts to the *clock*:
@@ -97,7 +101,7 @@ in a flat market a marginal redeem can sit unconfirmed into its timelock and los
 the leg. So the **redeem** nurse (v1 RBF and v2 CPFP alike) is deadline-aware —
 as the redeem's confirm-by deadline nears it escalates the estimator's
 `(conf_target, estimate mode)`, keyed off absolute time-to-deadline thresholds
-(`redeem_conf_target`, `engine.rs:527`):
+(`redeem_conf_target`):
 
 ```text
 remaining > 6 h           → (funding conf-target, economical)   [= 3 on Bitcoin]
@@ -115,11 +119,12 @@ feerate — the signing-time commitment that can never be re-signed. The final
 `conf_target = 1` band arms a full **90 minutes** out (a single block can take
 an hour, so the §7.4 margin becomes a reserve, not the primary buffer), and
 inside it the bump **cadence** escalates too: once-per-block becomes every tick
-(`REDEEM_FINAL_BAND_SECS`, the cadence exception above). Field motivation: a
-2026-07-21 mainnet claim priced at the old flat 6-block economical rate missed
-four slow blocks and settled 73 minutes after the reveal. Deadlines: the
-initiator's leg-B redeem → `T2`; the participant's leg-A redeem → `T1 −
-redeem-a margin`. Escalation only raises the *market* term — the value-at-risk
+(`REDEEM_FINAL_BAND_SECS`, the cadence exception above). Deadlines: the
+initiator's leg-B redeem → `T2` (less the chain's lock-time skew); the
+participant's leg-A redeem → `T1 − redeem-a margin`. These are what the
+escalation counts down to, not cutoffs: a participant whose claim is still
+unconfirmed at `T1` stays in the final band and keeps bidding while the
+output is unspent. Escalation only raises the *market* term — the value-at-risk
 cap still bounds the absolute fee, so it is insurance, never overpay. Refunds
 keep the cheap flat-6 baseline and the once-per-block cadence — we are the only
 spender, no counterparty race, so escalation buys nothing. Regtest is exempt
@@ -133,13 +138,20 @@ RBF (`nSequence = 0xFFFFFFFD`), and because the v1 keys sign deterministically
 (`maybe_bump`). Both follow the **unified market-tracking strategy** above:
 `target_feerate` toward the live market, at most once per block (every tick for
 a redeem inside the final 90-min band), only when the target clears the BIP125
-Rule-4 floor, otherwise a silent evicted-only rebroadcast
-(`max_feerate_sat_vb = 500` by default).
+Rule-4 floor, otherwise a silent evicted-only rebroadcast.
 
-**RBF-race safety (`nurse_settlement`, post-mortem 2026-08-10).** Every
-replacement creates a race: the *pre-bump* version can win the block while the
-record tracks the replacement. The settlement arms therefore nurse through a
-wrapper with two protections, in order:
+**Durable before broadcast.** A claim or refund, in both protocols, is
+written to disk — signed transaction and new state — *before* it is
+broadcast, and a broadcast that did not land is retried from those bytes on
+the next tick. A crash between signing and sending therefore never loses a
+reveal that may already be on the wire. A broadcast rejected because the
+input is already spent is not retried blindly: the record steps back to a
+non-terminal state and chain reconciliation decides who settled.
+
+**RBF-race safety (`nurse_settlement`).** Every replacement creates a race:
+the *pre-bump* version can win the block while the record tracks the
+replacement. The settlement arms therefore nurse through a wrapper with two
+protections, in order:
 
 1. **Adopt the winner** (`adopt_settlement_winner` → `settlement-pointer-heal`).
    When the HTLC outpoint is spent by a *different* tx that is provably our own
@@ -152,24 +164,35 @@ wrapper with two protections, in order:
 2. **A spent input is a question, never an error.** A rebroadcast or bump
    rejected `-25 bad-txns-inputs-missingorspent` (or a mempool conflict) means
    some other version settled the HTLC: the arm emits `settlement-conflict` and
-   re-arms the chain reconciliation (#201), whose terminal matrix decides who
-   settled. Before this rule the `-25` propagated as a tick **error** that
-   aborted the arm each tick — reconcile was never even requested, and the
-   field record wedged in `redeemed_b` for hours while the redeemed coins sat
-   confirmed in the wallet.
+   re-arms the chain reconciliation, whose terminal matrix decides who
+   settled. It is never surfaced as a tick error that would stop the arm.
 
-**The settled latch (field diagnosis 2026-08-28).** The settlement watch has an
-end. Once a Completed/Refunded record's settlement tx is buried to the leg's
-own depth policy (`n_a`/`n_b` — the depth the swap already trusted against
-reorgs for its locks), the tick persists `settled = true`, emits one `settled`
-event, and never queries the chain for that record again: no nurse arm, no
-`swapprogress` line (the initiator's `completed` at `n_b` is the same latch,
-v1 and v2 alike). Before it, every terminal record cost two chain round-trips
-per tick forever — a merchant with ~160 finished swaps and *zero* live ones
-was issuing ~120 Electrum calls per pass, and because the scheduler pass holds
-the engine lock, every RPC (the take-offer dialog's `getbalance` +
-`estimateswapfees` included) queued behind it for 30–45 s. Records written
-before the field existed load as unsettled and latch on their first tick.
+**Losing a race is recorded, not hidden.** Reconciliation also runs for
+`Completed` and `Refunded` records that are not yet settled (below): it adopts
+the transaction that actually won, clears a claim of ours that lost, and
+records the loss. Two cases follow from that:
+
+- An **initiator in `redeemed_b`** (reveal broadcast, not yet final) still
+  checks her own leg-A refund on every tick, including when nursing the
+  reveal fails or chain B is unreachable. If her reveal loses to Bob's
+  leg-B refund, she refunds leg A at `T1` like anyone else; a reveal that
+  became final in the same tick prevents the refund. The published reveal
+  stays on record either way.
+- A **participant whose leg-A claim loses** to the initiator's refund ends
+  with the loss recorded, not with a claim that looks pending forever.
+
+**The settled latch.** The settlement watch has an end. Once a
+Completed/Refunded record's settlement tx is buried to the leg's own depth
+policy (`n_a`/`n_b` — the depth the swap already trusted against reorgs for
+its locks), the tick persists `settled = true`, emits one `settled` event (or
+a `reconciled` event when reconciliation was what booked it), and never
+queries the chain for that record again: no nurse arm, no `swapprogress`
+line (v1 and v2 alike). Finality uses the *minimum* confirmation count over
+the answering chain views (`tx_confirmations_min`); on mainnet, when no node
+of your own answers, two public servers must agree before a record is
+settled. A terminal record therefore costs nothing per tick, however long a
+merchant's history grows. Records written before the field existed load as
+unsettled and latch on their first tick.
 
 ## v2 fee-bumping: a split design
 
@@ -182,7 +205,7 @@ v2 is asymmetric, and the asymmetry is load-bearing (spec v2 §8):
 
 ### The refund is RBF-bumpable
 
-The v2 single-key refund (`adaptor_bump_refund`, `engine.rs:2339`) bumps exactly
+The v2 single-key refund (`adaptor_bump_refund`) bumps exactly
 like v1: the same **unified market-tracking strategy** (block-driven cadence,
 value-capped `target_feerate`, BIP125 Rule-4 gate, evicted-only rebroadcast),
 with a deterministic single-key Schnorr re-sign and an RBF sequence. No
@@ -197,7 +220,7 @@ re-running the interactive ceremony. The engine cannot raise it after the fact.
 Two mitigations make this safe in practice.
 
 **(a) Commit the fee at init.** The adaptor redeem feerate is fixed *before*
-signing (`engine.rs`, `adaptor_redeem_feerate`):
+signing (`adaptor_redeem_feerate`):
 
 ```text
 adaptor_redeem_feerate = live market estimate at the funding conf-target
@@ -207,26 +230,29 @@ adaptor_redeem_feerate = live market estimate at the funding conf-target
 ```
 
 The redeem commits at the **funding-class market rate, with no over-provision** — the
-CPFP child below is what lifts it if the market climbs while it's pending, so
-padding the committed fee up front is no longer needed (there was an
-over-provision multiplier before this — 2× at one point, and 3× before CPFP
-existed — but it has been removed). There is no
-longer a regtest special-case: regtest has no fee history, so the estimate lands
+CPFP child below is what lifts it if the market climbs while it's pending.
+Regtest is not special-cased: it has no fee history, so the estimate lands
 on its ≈1 sat/vB floor (`MIN_REDEEM_FEERATE`) like any other quiet chain. Note
 the clamp here is the **protocol** bound `MAX_REDEEM_FEERATE` (the value is
 negotiated into the init message and validated by the counterparty), *not* the
 local `max_feerate_sat_vb` bump ceiling.
 
+The participant checks the committed rate from his side too. An `init` whose
+`redeem_feerate_a` (the fee of the leg-A redeem *he* will have to get
+confirmed) lies outside `1..=500` sat/vB, or below about three quarters of
+his own current estimate for that chain, is refused before anything is
+signed ("initiator redeem fee is below our local claim policy"). A current
+estimate cannot guarantee relay hours later, which is what the child is for.
+
 **(b) The CPFP redeem-bump child (v2+).** Because the committed redeem is priced
 at market (not padded), the CPFP child is the **primary** accelerator, not just a
 fallback: if the market rises while the redeem is pending, the claimer drags it
-through with a child-pays-for-parent transaction (`adaptor_cpfp_bump`,
-`engine.rs:1942-1985`):
+through with a child-pays-for-parent transaction (`adaptor_cpfp_bump`):
 
 - The child spends the redeem's **own vout 0** — the claimer's wallet-owned
   sweep output — so it is self-funded and needs no extra inputs.
 - The child signals RBF, so the *child* itself can be bumped further.
-- Child vsize is `CPFP_CHILD_VSIZE = 150` (`engine.rs`).
+- Child vsize is `CPFP_CHILD_VSIZE = 150`.
 - It emits `adaptor-cpfp` / `adaptor-rebroadcast` events.
 - The child's package target is **deadline-aware** (see "Deadline-aware redeem
   escalation" above): as `T2` (initiator) or `T1 − margin` (participant) nears it
@@ -235,10 +261,16 @@ through with a child-pays-for-parent transaction (`adaptor_cpfp_bump`,
   output is too small to fund the child to the target, the shortfall is logged
   rather than silently under-bumped.
 
-This is a **plain CPFP** (no `submitpackage` / package relay): the parent
-redeem stays relayable on its own, so a normal CPFP child suffices to drag it
-through. Proven by `test_adaptor_redeem_cpfp` (and `..._ltc`, the first v2 swap
-on litecoind).
+**Package submission where the node supports it.** On a Core-RPC backend the
+parent and its signed child are handed to the node together
+(`submitpackage`), so a parent the mempool would reject on its own — its
+committed fee has fallen below the node's admission floor — can still be
+relayed with its child. A node without that RPC gets the two transactions
+one after the other, and so does the nodeless (Electrum) wallet: there the
+parent must be relayable by itself, and a child can only speed it up. When
+the parent was rejected, the child is priced above the parent's own rate and
+the node's current mempool minimum even if the estimator is stale. Exercised
+by `test_adaptor_redeem_cpfp` (and `..._ltc`, on litecoind).
 
 > **Note** — The cooperative redeem is not RBF-bumpable, so it commits at the
 > market rate up front and relies on a CPFP child to drag the parent through if
@@ -250,9 +282,8 @@ on litecoind).
 
 The redeem and refund spend an existing HTLC output, so their fees come *out of
 that output*. The **funding/lock** is different: it is the only wallet-funded
-action in a swap, and it had no bump at all — if the market rose above the rate
-the lock went out at, it could sit unconfirmed. The funding nurse closes that
-gap. It runs each scheduler tick while our own funding is **unconfirmed** and we
+action in a swap — if the market rises above the rate the lock went out at,
+it can sit unconfirmed. The funding nurse handles that. It runs each scheduler tick while our own funding is **unconfirmed** and we
 are still before that leg's fund-margin deadline, and chases the current market:
 
 ```text
@@ -266,7 +297,7 @@ balance the pre-flight funds gate (`ensure_can_fund`) set aside as headroom.
 **The `market` estimate is a per-coin ~30-min target, not a blind 6 blocks.**
 Everywhere funding picks a feerate — the initial broadcast, this nurse, and the
 funds-gate headroom — it uses `estimatesmartfee(conf_target)` where `conf_target`
-is derived from the coin's block spacing (`funding_conf_target`, `chain.rs`):
+is derived from the coin's block spacing (`funding_conf_target_for`, `chain.rs`):
 
 ```text
 funding conf_target = clamp(1800 / target_spacing_secs, 1, 6)
@@ -277,10 +308,20 @@ than a fixed 6-block target, which is a full **hour** on Bitcoin's 10-min blocks
 Bitcoin (600 s) → **3**; Litecoin (150 s) → 12 clamped back to the standard
 **6** (6 blocks ≈ 15 min is already inside the budget); BTCX (120 s) → **6**. The
 30-min cap only ever pulls the target *faster* on slow chains — it never prices a
-fast chain below the historical `estimatesmartfee(6)` baseline, and it needs no
+fast chain below the `estimatesmartfee(6)` baseline, and it needs no
 per-coin config (block spacing is already in the coin pack). The redeem's relaxed
 baseline reuses this same funding class (see "Deadline-aware redeem escalation"
 above); refunds keep their flat 6.
+
+The rate a funding goes out at is also bounded (`funding_fee`): by the
+per-chain fee ceiling, and — once a swap is agreed — by a budget relative to
+the leg (the feerate in sat/kvB never exceeds half the leg amount in sat,
+nor falls below the chain's minimum), so a fee spike after the handshake lowers the chosen rate instead
+of producing a new refusal that would strand the counterparty. The economics
+are checked earlier, where saying no is free: posting or taking an offer is
+refused off regtest when a leg is smaller than its dust base plus a redeem
+at three times the current rate ("leg too small for current settlement fee
+reserve"), or when the current funding rate already exceeds that budget.
 
 This is **liveness, not safety**: a funding that can't keep up simply stalls and
 the timelock refund returns the coin — never a loss. The two protocols bump
@@ -295,8 +336,7 @@ differently, and the asymmetry mirrors the redeem/refund split:
 - **v1 (`maybe_bump_funding_v1`).** RBF via the wallet, then re-locate the HTLC
   output **on the wallet's own copy of the replacement** (`wallet_tx`, a purely
   local read — the RBF keeps the lock byte-identical but its *index* can move,
-  and fetching the seconds-old tx back from a chain server raced the Electrum
-  index in the field: "missing transaction"), rebuild + re-sign the single-key
+  and a chain server may not have indexed a seconds-old tx yet), rebuild + re-sign the single-key
   CLTV refund against the new outpoint, and persist pointer + refund in one
   atomic put. Safe for the counterparty: they detect the lock by
   **scriptPubKey, not txid** (`find_funding` → `scantxoutset`), so an RBF that
@@ -307,10 +347,8 @@ differently, and the asymmetry mirrors the redeem/refund split:
   self-heals on the next tick: the drive arms re-adopt a stale pointer from
   chain truth (`maybe_resync_funding_v1` → `funding-pointer-resync`: the record
   names a dead outpoint while the derivable HTLC script has a live one; the
-  refund is re-signed in the same put). Before this arm existed the heal was
-  T1-gated (the refund path), so a stranded pointer froze the progress dock —
-  and, on a participant's own leg B, the reveal watch — for the whole pre-T1
-  window.
+  refund is re-signed in the same put). The refund path repeats the same
+  check at `T1`/`T2`, so a refund is never aimed at a dead outpoint.
 - **v2 (`maybe_bump_funding_v2`).** A CPFP child spends the funding's
   wallet-owned **change** output, leaving the funding outpoint — and therefore
   the exchanged adaptor sigs and the refund — untouched. The v2 funding is
@@ -323,22 +361,22 @@ A recoverable `bumpfee`/sign failure (e.g. insufficient funds — the funds gate
 is a soft pre-flight, not a lock — or a not-replaceable tx) is a graceful
 skip event for that tick, never a crash: the funding stalls and refunds.
 
-**Fundings spend confirmed coins only (hard P2, post-mortem 2026-08-09).**
-Wallet coin selection is confirmation-blind by default, so a second swap's
-funding could chain on the first funding's *unconfirmed change* — and the
-nurse's RBF of that parent then orphaned the child funding permanently (gone
-from every mempool, nothing on chain to re-adopt, every engine exit closed).
-Three rules make that shape unrepresentable instead of curable:
+**Fundings spend confirmed coins only.** Wallet coin selection is
+confirmation-blind by default, so a second swap's funding could chain on the
+first funding's *unconfirmed change* — and the nurse's RBF of that parent
+would then orphan the child funding permanently (gone from every mempool,
+nothing on chain to re-adopt). Three rules make that shape unrepresentable:
 
-- **Confirmed-only selection.** Swap fundings go out via
+- **Confirmed-only selection.** A v1 funding goes out via
   `wallet_send_confirmed` — Core's `send` with `options.minconf = 1`, the
   nodeless wallet with every unconfirmed UTXO marked unspendable. v2 follows
-  the same rule on BOTH legs (since 2026-09-10; the security review of
-  2026-09-09 found leg A still on the confirmation-blind send and Core leg B
-  without `minconf`): leg A goes out via `wallet_send_confirmed`, the
-  build-and-hold leg B (`wallet_build_funding`) selects confirmed coins only
-  (Core `fundrawtransaction` with `minconf = 1`, bdk confirmed-only). The v2
-  funding txid is committed into the pre-signed MuSig2 redeems, so an
+  the same rule on **both** legs through `wallet_build_funding`, which builds
+  a non-replaceable transaction from confirmed coins only (Core
+  `fundrawtransaction` with `minconf = 1`, the nodeless wallet's
+  confirmed-only selection): leg A is built, **persisted, then broadcast** —
+  a retry re-sends the same bytes instead of building a second funding — and
+  leg B is built and held until the swap is `signed` and leg A is deep. The
+  v2 funding txid is committed into the pre-signed MuSig2 redeems, so an
   orphaned v2 funding would invalidate the whole signed bundle. A v2 funding
   short on confirmed coins queues like v1 (`funding-queued`) and the
   scheduler's `adaptor_retry_funding` arm retries it each tick, relaying
@@ -348,7 +386,7 @@ Three rules make that shape unrepresentable instead of curable:
   (`listunspent 1`, largest first, with a fee allowance) and hand them to
   `send` / `fundrawtransaction` with `add_inputs: false` — same rule, same
   queue on a shortfall. Ordinary sends and sweeps
-  deliberately keep the old selection — spending one's own unconfirmed change
+  deliberately keep the wallet's normal selection — spending one's own unconfirmed change
   is normal wallet behavior; only *fundings* must never sit on a replaceable
   parent.
 - **Queued, not failed** (`funding-queued`). When confirmed coins are short
@@ -361,10 +399,22 @@ Three rules make that shape unrepresentable instead of curable:
   past the window the handshake aborts cleanly, nothing locked.
 - **Descendant belt** (`funding-bump-skipped-descendants`). Both wallet
   backends refuse to RBF-replace a tx whose outputs are spent by other wallet
-  txs (Core's own `bumpfee` rule; the nodeless wallet now enforces it too),
+  txs (Core's own `bumpfee` rule; the nodeless wallet enforces it too),
   and the nurse reports that refusal distinctly. With confirmed-only funding
   no *swap* funding can be such a child — this protects the one chained shape
   still allowed: an ordinary send the user chained on a funding's change.
+
+**Never pay twice.** A v1 funding is a wallet send whose result can be lost
+(a crash, a timed-out RPC). The engine therefore writes a durable attempt
+marker before the send and the txid immediately after it. A retry first
+looks for the earlier payment — the recorded txid, the wallet's own history,
+the chain — and adopts it. If the first attempt's outcome cannot be
+established, the engine **refuses to send again**: an unknown outcome never
+authorises a second payment, and the pre-funding timeout and a manual
+`abort` both respect a pending marker. Only a definite pre-send rejection
+(bad argument, locked wallet) clears it. A funding blocked this way needs
+the operator to look at the wallet; it is the deliberate price of never
+double-funding.
 
 > **Note** — The nurse is the **only** legitimate bumper of a live swap's
 > funding. The wallet-level `bumpfee` RPC (chapter "API: Node, Seed,
@@ -383,21 +433,25 @@ scheduler-driven and clock-based — the operator does nothing.
 
 ### v1 auto-refund
 
-The v1 refund is **signed and persisted at funding time** (`engine.rs:2250-2266`).
-The fully-signed refund transaction exists on disk the instant a leg is funded,
+The v1 refund is **signed and persisted at funding time** (`refund_tx_hex` on
+the record). The fully-signed refund transaction exists on disk the instant a leg is funded,
 ready to broadcast even across a daemon restart.
 
-It fires from `try_refund_due` (`engine.rs:2877-2908`), which broadcasts only
-when **both** conditions hold:
+It fires from `try_refund_due`, which broadcasts only when **both**
+conditions hold:
 
 ```text
-tip_median_time_min() ≥ locktime      (the least-advanced backend's MTP has reached T)
+tip_median_time_min() ≥ locktime      (the least-advanced answering view's MTP has reached T)
 AND the HTLC output is still unspent
 ```
 
-Using the **least-advanced** backend's MTP (`tip_median_time_min`) is
-conservative: the engine waits until *every* watched chain agrees the timelock
-has matured before refunding.
+`tip_median_time_min` is the lowest MTP among the views of *that leg's chain*
+that answer (your node, Electrum servers). It is conservative — the refund
+is only sent once even the laggiest answering view would accept its locktime
+— but it does not wait for views that are down: one answering view is
+enough, since a refund sent too early is simply rejected by consensus and
+retried. The other chain plays no part: an outage of chain B never holds
+back a due leg-A refund.
 
 Several safety details:
 
@@ -415,7 +469,7 @@ Several safety details:
 ### v2 auto-refund
 
 The v2 refund is **not** pre-signed at funding. It is re-derived from the seed
-on each call (`adaptor_refund`, `engine.rs:1599-1660`): a single-key,
+on each call (`adaptor_refund`): a single-key,
 deterministic, unattended-safe Schnorr spend over the CLTV tapleaf. Readiness
 is the same MTP test:
 
@@ -425,32 +479,35 @@ tip_median_time_min() ≥ leg.locktime
 
 Re-deriving from the seed (rather than persisting a signed tx) is possible
 because the refund key is a deterministic seed branch and the refund path needs
-no MuSig2 nonce — so even a daemon with an empty state DB can refund. This is
+no MuSig2 nonce — so a daemon that has lost its session state can still
+refund. If the recorded funding outpoint is gone but the leg's output exists
+at another outpoint with the exact value (the funding was replaced), the
+refund is built against that one; the cooperative redeem never is. This is
 the design asymmetry to remember: **v1 pre-signs the refund; v2 re-derives it.**
 
 > **Note** — Both versions refund off the chain clock (MTP), never off local
-> wall-clock alone. A timelock is "mature" only when the watched chains' median
-> time past actually reaches it.
+> wall-clock alone. A timelock is "mature" only when the chain's median time
+> past actually reaches it.
 
 ## Confirmation depth as the reorg-finality knob
 
 How many confirmations the engine waits for before treating a leg as final is
-the per-coin reorg-finality knob (`default_confirmations`,
-`engine.rs:388-394`):
+the per-coin reorg-finality knob (`default_confirmations`):
 
 | Chain class | Default confirmations |
 |---|---|
 | Regtest | 1 |
 | Fast chain (< 5-min block spacing; BTCX ≈ 120s) | 10 |
 | Slow chain (≥ 5-min spacing; BTC ≈ 600s) | 6 |
+| Pack sets `default_confirmations` (mainnet/testnet; DOGE, PEP: 20) | the pack's value |
 
 Override per coin via `Engine.coin_confirmations` (`satchel.json` →
 `--coin-confs`). On mainnet and testnet the value is clamped into the
-`[2, default]` band — the heuristic default is also the maximum (spec §7.3 as
-amended for the rc12 recut); regtest floors at 1, uncapped. Within the band,
+`[2, default]` band — the default is also the maximum (spec §7.3);
+regtest floors at 1, uncapped. Within the band,
 deeper confirmations mean stronger reorg
 protection at the cost of a slower swap; this is the dial an operator turns to
-trade finality against speed. See the chapter "Network Gating, Reorgs &
+trade finality against speed. See the chapter "Network Support, Reorgs &
 Safety".
 
 ## Configurable fee policy
@@ -465,36 +522,30 @@ owned per-merchant by pactd's store and surfaced as typed RPC:
 - **Satchel → Settings → Fees** edits the **active merchant's** policy over the
   same RPC (applied live, no relaunch). It exposes two knobs
   (`max_feerate_sat_vb`, `reservation_mult`); every fee is
-  market-derived, so there is no minimum-fee floor to show. The retired
-  `step_pct` knob was removed from this page when the bump strategy was unified.
+  market-derived, so there is no minimum-fee floor to show.
 
 Changes take effect on the **next** bump; swaps already funded keep the
 gate reservation they were funded under (fixed at funding time).
 
 | Field | Default | Meaning |
 |---|---|---|
-| `max_feerate_sat_vb` | 500 sat/vB | ceiling for **funding** bumps only (redeem/refund are bounded by the value-at-risk cap instead, so they can exceed it near a deadline); settable `1..=500`. The estimator's own sanity clamp is a separate 10 000 sat/vB overflow guard. |
+| `max_feerate_sat_vb` | 500 sat/vB | ceiling for **funding** bumps only (redeem/refund are bounded by the value-at-risk cap instead, so they can exceed it near a deadline); settable `1..=500`. Per chain the effective ceiling is never below ten times the coin's minimum feerate (`chain_ceiling_sat_kvb`), so a coin whose floor is already 1000 per vB (`doge`, `pep`) is not clamped to a Bitcoin-scaled number. The estimator's own sanity clamp is a separate 10 000 sat/vB overflow guard. |
 | `funding.reservation_mult` | 3× | funds-gate headroom + funding-nurse bound (`× old_feerate`) |
 
-> **Note** — `min_fee_sat` (the old 1000-sat floor), `redeem.committed_mult` (the
-> former v2 redeem over-provision multiplier, removed in #116), and
-> `redeem.step_pct` / `refund.step_pct` (default 50) are **retired**. The floor
-> and the per-tick
-> percentage step both drove the old market-blind escalator that the unified
-> market-tracking strategy replaced. They survive in the `FeeBumpPolicy` struct
-> only for serde back-compat (an old stored policy that still sets them
-> deserializes cleanly) and are **not** exposed by `getfeepolicy` /
-> `setfeepolicy` or the Satchel Fees page. Setting them has no effect on bump
-> behaviour.
+> **Note** — The `FeeBumpPolicy` struct still carries four fields no fee path
+> reads: `min_fee_sat`, `redeem.committed_mult`, `redeem.step_pct` and
+> `refund.step_pct`. They exist only so that a stored policy which sets them
+> still deserializes; they are **not** exposed by `getfeepolicy` /
+> `setfeepolicy` or the Satchel Fees page, and setting them has no effect.
 
 Other fee-related constants remain fixed (not policy):
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `FEE_CAP_PCT` | 100% | value-at-risk cap in `target_feerate`: a bump's fee never exceeds the amount being claimed (Eclair's rule). Hardcoded (`fee_policy.rs:28`), not a knob |
+| `FEE_CAP_PCT` | 100% | value-at-risk cap in `target_feerate`: a bump's fee never exceeds the amount being claimed (Eclair's rule). Hardcoded (`fee_policy.rs`), not a knob |
 | `dust_threshold(script)` | 294 / 330 / 546 sat | per-output-type dust floor for a swept output (Core's `minimal_non_dust`: P2WPKH / P2TR+P2WSH / legacy P2PKH) |
 | `DUST_LIMIT_SAT` | 546 sat | conservative fallback when the destination script is unknown; the spend/bump gates use `dust_threshold` instead, so this survives only as the v2 CPFP child-value floor |
-| `MIN_LEG_VALUE_SAT` | 3430 sat | minimum for either leg, enforced at offer post and take (330-sat segwit dust + 155 vB × 20 sat/vB planning feerate); already-created swaps are exempt so they can still refund |
+| `MIN_LEG_VALUE_SAT` | 3430 sat | minimum for either leg, enforced at offer post and take (330-sat segwit dust + 155 vB × 20 sat/vB planning feerate); already-created swaps are exempt so they can still refund. Generalised per chain by `min_leg_value_sat`: `max(330, dust_floor_sat) + redeem vsize × max(20, 2 × the chain's minimum feerate)` — 1,654,000 base units for a `doge` or `pep` leg |
 | `REDEEM_FINAL_BAND_SECS` | 5400 s | the final redeem escalation band (90 min): `conf_target = 1` plus per-tick bump cadence |
 | `MAX_REDEEM_FEERATE` | 500 sat/vB | **protocol** bound on the negotiated redeem feerate (distinct from `max_feerate_sat_vb`) |
 | `CPFP_CHILD_VSIZE` | 150 vB | the CPFP redeem/funding-bump child |

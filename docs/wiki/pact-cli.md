@@ -22,7 +22,7 @@ Each argument is parsed as JSON when possible, else passed as a plain string (bi
 Explicit `--rpcuser`/`--rpcpassword` win; an explicit `--data-dir` is read strictly. With neither, these dirs are searched for a `.cookie` (or `rpcuser`/`rpcpassword` in `pact.conf`), in order:
 
 1. the `pactd` platform default — `%APPDATA%\Pact` (Windows), `~/Library/Application Support/Pact` (macOS), `~/.pact` (elsewhere); mainnet at the root, `testnet`/`regtest` nested per `--network`;
-2. Satchel's managed pactd dir (`<app-local-data>/org.pocx.satchel/[net]/pactd`).
+2. Satchel's managed pactd dir (`<app-local-data>/org.pocx.satchel/[net]/pactd`). The identifier and the per-network ports are those of the brand the binary was built for (`SATCHEL_BRAND`), so another face's `pact-cli` finds that face's engine.
 
 With `--rpc` omitted, the default URL follows **where the auth was found**: the platform-default dir means a hand-run pactd, which always listens on `9737` whatever the network; Satchel's managed dir means the per-network port — `9737` (mainnet) / `9738` (testnet) / `9739` (regtest). So `pact-cli --network regtest getbalance btcx` reaches Satchel's regtest daemon with no `--rpc` at all.
 
@@ -52,7 +52,7 @@ Beyond direct method dispatch, a handful of subcommands wrap an RPC **plus file 
 | `restore` | — | `restorefromrelay` |
 | `rescue-status` | — | `rescuestatus` |
 | `walletstatus` | — | `walletstatus` |
-| `coins` | — | `listcoins` |
+| `coins` | — | `listcoins` (per coin: capabilities, status, `official`, `fingerprint`, `nodeless`, …) |
 | `pairs` | — | `listpairs` |
 | `transactions` | `<coin>` | `listtransactions` |
 | `validatecoin` | `--coin --backend` | `validatecoin` |

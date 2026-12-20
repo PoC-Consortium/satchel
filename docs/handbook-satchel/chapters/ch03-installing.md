@@ -1,30 +1,32 @@
 # Installing Satchel
 
-Installing Satchel is a two-part job. The app itself is a single download. But
-because Satchel trades using **your own coin nodes**, you also need those nodes
-running before you can trade. This chapter walks through both, gently.
+Installing Satchel is a single download. Before you can trade, each coin also
+needs a connection to its network — but for that you can use public Electrum
+servers, so there is nothing else you *must* install. This chapter covers the
+download, and what to prepare if you would rather use your own coin nodes.
 
-## What you need first: your own coin nodes
+## What you need first: a way to reach each coin
 
-Satchel is a *node-backed* app. A *node* is your own personal copy of a
-cryptocurrency's network — the software that holds a wallet, knows the current
-state of the blockchain, and can send and receive coins. When you swap, Satchel
-uses the wallets on your nodes to fund your side of the trade and to receive the
-proceeds.
+Satchel reaches each coin's network in one of two ways, and you choose per coin:
 
-To trade the first pair, you need **two** nodes running on your machine (or on a
-machine Satchel can reach):
+- **Electrum servers** *(the quick way)* — no node at all. Satchel reads
+  blockchain data from Electrum servers and keeps the coin's wallet on your own
+  recovery phrase. The servers never see your keys. Satchel comes with a list
+  of servers for each of its coins, so there is nothing to install.
+- **Your own node** — your own personal copy of a coin's network (for example
+  Bitcoin Core for Bitcoin, or a `bitcoin-pocx` node for BTCX). The node's
+  wallet then funds your trades. This is the most independent option, but the
+  node has to be installed, synchronised and running.
 
-- **Bitcoin-PoCX** (BTCX) — a `bitcoin-pocx` node.
-- **Bitcoin** (BTC) — a standard Bitcoin Core node, or anything compatible with
-  it.
+Both ways are available for all three of Satchel's coins — **BTCX, BTC and
+LTC** — and you can mix them, one coin on your own node and another on
+Electrum servers.
 
-Each node must have its **RPC interface reachable**. *RPC* (Remote Procedure
-Call) is simply the doorway through which other programs — like Satchel's engine
-— talk to your node. In practice this means the node is running and configured to
-accept local connections. You will point Satchel at each node's address and port
-later, in the chapter *"Setting Up Your Coins"*; for now, the goal is just to have
-both nodes installed and running.
+If you plan to use your own node for a coin, have it installed and running
+before you go on. Its **RPC interface** must be reachable. *RPC* (Remote
+Procedure Call) is simply the doorway through which other programs — like
+Satchel's engine — talk to your node. You will point Satchel at the node's
+address and port later, in the chapter *"Setting Up Your Coins"*.
 
 > **Note** — Don't worry about the exact RPC settings yet. The chapter *"Setting
 > Up Your Coins"* covers the connection form field by field, including how
@@ -32,9 +34,8 @@ both nodes installed and running.
 > usually don't have to type a password.
 
 > **Tip** — You need at least **two** live coins before Satchel will let you
-> trade, because a swap involves two chains. If you only have one node up, that's
-> fine for installing — you'll just finish connecting the second before your
-> first trade.
+> trade, because a swap involves two chains. The fastest start is to connect
+> every coin through Electrum with one button — see *"Setting Up Your Coins"*.
 
 ## Getting the app
 
@@ -45,34 +46,29 @@ everything the app needs.
 2. Download the bundle for your operating system:
    - **Windows** — the Windows installer,
      `Satchel-<version>-Windows-x64-Setup.exe`. Run it, and it installs Satchel
-     for you.
+     for you. (An `.msi` package, `Satchel-<version>-Windows-x64.msi`, is
+     published as well for those who prefer that format.)
    - **Linux** — pick the format your distribution likes: the AppImage
      (`Satchel-<version>-Linux-x64.AppImage`, a single self-contained file you
      can run directly), or the `.deb` / `.rpm` package
      (`Satchel-<version>-Linux-x64.deb` / `.rpm`).
-3. Run the installer (or the AppImage), then launch the **Satchel** application.
+   - **macOS** — the disk image for your Mac:
+     `Satchel-<version>-macOS-AppleSilicon.dmg` for Apple-silicon Macs, or
+     `Satchel-<version>-macOS-Intel.dmg` for Intel Macs.
+3. Run the installer (or the AppImage, or open the disk image), then launch the
+   **Satchel** application.
 
 That's the whole installation. There is nothing to register and no account to
 create.
 
-On **Windows**, the installer also tucks the engine's command-line tools —
+On **Windows**, the Setup installer also tucks the engine's command-line tools —
 `pact-cli` and `pactd` — onto your **user PATH**, so you can run them from any
 terminal. You won't need them for ordinary trading, but if you do want them,
 **open a new terminal** afterwards: an already-open window won't see the change
 until it's reopened.
 
-> **Note** — **macOS is not supported yet.** A macOS build is planned. For now,
-> use Windows or Linux.
-
-> **Warning** — If you installed an **earlier release-candidate build** of
-> Satchel, a now-fixed installer bug could have truncated your Windows user PATH,
-> dropping unrelated entries past a certain length (so a tool like `cargo` might
-> suddenly seem to have vanished from the command line). Current builds fix this.
-> If something went missing, just **re-add it once** — for example, add
-> `%USERPROFILE%\.cargo\bin` back to your PATH — and it'll stick.
-
-> **Note** — On **Windows**, installing or uninstalling a new version now stops
-> any `pactd`/`pact-cli` still running **from this install's own folder** first.
+> **Note** — On **Windows**, installing or uninstalling a version first stops
+> any `pactd`/`pact-cli` still running **from this install's own folder**.
 > This matters if you chose **Keep running** on a previous quit (see the
 > chapter "Tracking Your Swaps") and the engine was still alive in the
 > background when you upgraded: without this, the running engine would hold a
@@ -84,12 +80,10 @@ until it's reopened.
 > from *this* install's folder are ever touched; a developer build or a
 > playground instance running elsewhere on the same machine is untouched.
 
-> **Warning** — **Upgrading from rc9 to rc10? Settle or abort any live Private
-> (Taproot) swap first.** rc10 changes how Private swaps are co-signed, at the
-> protocol level, so an rc9 peer and an rc10 peer **cannot open a Private swap
-> with each other** — the handshake simply fails cleanly, before any funds
-> move, with nothing at risk. Standard (HTLC) swaps are unaffected. Once you
-> and your counterparties are on rc10, Private swaps work as before.
+> **Note** — **Upgrading from 1.0.x** needs no preparation. Version 1.1.0
+> speaks the same protocol as 1.0.1 and keeps its data in the same folder, so
+> your merchants, settings and swaps carry straight over, and you can keep
+> trading BTCX, BTC and LTC with people who haven't upgraded yet.
 
 ### What's inside the bundle
 
@@ -101,14 +95,27 @@ The bundle contains two things working together:
   separately; Satchel launches it, supervises it, and shuts it down when you're
   done.
 
-So a single download gives you both the face and the engine. The only thing you
-provide is your coin nodes.
+So a single download gives you both the face and the engine. Your own coin
+nodes are optional.
 
 > **Note** — On **Windows**, Satchel keeps its merchants, your recovery seed, and
-> your settings under **`%LOCALAPPDATA%`** (your machine-local app-data folder),
-> not the roaming `%APPDATA%`. This is deliberate: a spending seed should stay
-> tied to this one machine and never roam to others. You don't have to do anything
-> with this — it's just where Satchel stores things.
+> your settings in **`%LOCALAPPDATA%\org.pocx.satchel`** (your machine-local
+> app-data folder), not the roaming `%APPDATA%`. This is deliberate: a spending
+> seed should stay tied to this one machine and never roam to others. You don't
+> have to do anything with this — it's just where Satchel stores things. The
+> chapter *"Settings"* lists the folder for the other operating systems.
+
+> **Note** — Satchel runs **one copy at a time**. If it is already running and
+> you start it again, the existing window simply comes to the front; no second
+> copy starts.
+
+## macOS: the Gatekeeper prompt
+
+The macOS builds are **not yet signed or notarised**, so macOS will
+decline to open Satchel the first time and say it cannot verify the developer.
+To allow it, open **System Settings → Privacy & Security**, find the message
+about Satchel near the bottom, and choose **Open Anyway**. As on Windows, do
+this only for a copy from the official releases page.
 
 ## Windows: the SmartScreen prompt
 
@@ -137,11 +144,11 @@ Satchel uses a component called **WebView2** to draw its window, and WebView2
 already ships with modern Windows. If for some reason it is missing, Windows will
 offer to install it.
 
-On **Linux**, the bundle is self-contained; follow any notes on the releases page
-for your distribution.
+On **Linux** and **macOS**, the bundle is self-contained; follow any notes on
+the releases page for your system.
 
-Beyond that, the only real prerequisite is the one from the top of this chapter:
-**your two coin nodes, up and reachable.**
+Beyond that, there is nothing else to install — unless you chose to use your
+own node for a coin, in which case that node must be up and reachable.
 
 ## For developers: building from source
 

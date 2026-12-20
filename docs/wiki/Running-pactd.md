@@ -8,17 +8,21 @@ This page is a quick reference. For the full flag table, RPC-auth details, and d
 
 ```text
 pactd [--data-dir <DIR>] [--coins-dir <DIR>] [--coin <id>=<url[,url]> ...]
+      [--coin-config-file <FILE> [--delete-coin-config-file]]
       [--coin-confs <id>=<N> ...] [--listen <addr:port>] [--network <net>]
       [--board-url <url[,url]>] [--nostr-relay <wss://…[,…]>] [--auto-fund]
       [--tick-secs <s>] [--once] [--auto-init] [--merchants]
 ```
 
-## Most-used flags
+## Flags
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `--data-dir <DIR>` | platform default | Data directory: seed, SQLite, `.cookie`, `.lock`, `machine.json`, optional `pact.conf`. In `--merchants` mode this is the *parent* of `merchants/<id>/`. Default (bitcoind-style): `%APPDATA%\Pact` on Windows, `~/Library/Application Support/Pact` on macOS, `~/.pact` elsewhere — mainnet at the root, `testnet`/`regtest` nested beneath. `pact-cli` autodiscovers the same location. |
-| `--coin <id>=<url[,url]>` | none | Per-coin chain backend, repeatable. An `http://` first URL = wallet-qualified Core-RPC primary (the node wallet funds swaps); extra URLs may be Electrum (`tcp://`/`ssl://`) chain views. An **Electrum-only list** (no `http://`) makes the coin **nodeless** — the wallet lives on the Pact seed; mainnet requires ≥ 2 servers. See [Configuring Coins](Configuring-Coins). The coin `id` must exist in the registry. |
+| `--coins-dir <DIR>` | none | Folder of user coin packs (`<DIR>/<coin_id>/coin.toml`) loaded at startup *in addition to* the shipped coins. Such coins are **unofficial** (`listcoins`: `official: false`); a pack can never replace a shipped coin, and one that does not parse is skipped alone. Satchel passes the `coins` folder of its config dir. Replaces the former `--coins-file`. |
+| `--coin <id>=<url[,url]>` | none | Per-coin chain backend, repeatable. An `http://` first URL = wallet-qualified Core-RPC primary (the node wallet funds swaps); extra URLs may be Electrum (`tcp://`/`ssl://`) chain views. An **Electrum-only list** (no `http://`) makes the coin **nodeless** — the wallet lives on the Pact seed; mainnet requires ≥ 2 servers. **doge** and **pep** are Electrum-only. See [Configuring Coins](Configuring-Coins). The coin `id` must exist in the registry (shipped, or loaded from `--coins-dir`). |
+| `--coin-config-file <FILE>` | none | A JSON array of `"<id>=<url[,url]>"` strings, read at startup and added to the `--coin` flags. It keeps RPC credentials out of the process command line. Satchel launches its engine this way. |
+| `--delete-coin-config-file` | off | Delete that file once it has been read. |
 | `--coin-confs <id>=<N>` | network default | Per-coin confirmation depth (reorg finality); gates auto-redeem and completion. Per-side, clamped to `2..=default` on mainnet/testnet (regtest floor 1). See the range and default heuristic in [Configuring Coins](Configuring-Coins). |
 | `--listen <addr:port>` | `127.0.0.1:9737` | JSON-RPC listen address. **Loopback only** — a non-loopback address aborts boot. |
 | `--network <net>` | `regtest` | `regtest` \| `testnet` \| `mainnet`. |
@@ -27,6 +31,7 @@ pactd [--data-dir <DIR>] [--coins-dir <DIR>] [--coin <id>=<url[,url]> ...]
 | `--tick-secs <s>` | `30` | Background scheduler interval in seconds; `0` disables the loop. |
 | `--merchants` | off | Nested `merchants/<id>/` layout (one seed = one trading identity). Without it: flat single-seed layout in the data-dir root. |
 | `--auto-init` | off | Create seed + state on first run (flat layout). No-op if a seed already exists. |
+| `--once` | off | Run a single scheduler pass, print its events as JSON, and exit. |
 | `--auto-fund` | off | Auto-fund our leg of swaps. The CLI flag is opt-in, but **Satchel always launches with it on** — auto-funding is the single always-on behaviour. (v2 adaptor swaps auto-fund regardless, via the autopilot.) |
 
 > **Note** — the default RPC port is `9737`. Coin P2P/RPC ports live in each coin's chain params and are unrelated to this.
@@ -69,7 +74,7 @@ pact-cli --data-dir ./alice getinfo
 
 ## Mainnet note
 
-Point `--coin` at your mainnet node RPCs and pass `--network mainnet`. Both swap types run on mainnet (v1 HTLC and v2 Taproot/MuSig2 adaptor); the protocol and implementation are **reviewed**. You alone hold your keys — run `pactd` on a trusted machine and keep `--listen` on loopback.
+Point `--coin` at your mainnet node RPCs (or Electrum server lists) and pass `--network mainnet`. Both swap types run on mainnet (v1 HTLC and v2 Taproot/MuSig2 adaptor; pairs that include Dogecoin or Pepecoin are v1 only); the protocol and implementation are **reviewed**. You alone hold your keys — run `pactd` on a trusted machine and keep `--listen` on loopback.
 
 ## See also
 

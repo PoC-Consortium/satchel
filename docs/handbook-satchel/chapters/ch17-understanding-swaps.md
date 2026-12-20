@@ -12,7 +12,7 @@ every byte.
 Imagine you want to swap some BTCX for someone else's BTC. You've never met them.
 Whoever sends first is taking a risk: what if the other person just keeps the
 coins and vanishes? On a traditional exchange, a company sits in the middle holds
-both sides' money and makes sure the trade is fair — but then you have to trust
+both sides' money, and makes sure the trade is fair — but then you have to trust
 *that company* not to lose, freeze, or steal your funds.
 
 An *atomic swap* removes the middleman without adding that risk. "Atomic" means
@@ -57,8 +57,9 @@ You get a full refund, automatically, with no cooperation needed from the other
 side.
 
 > **Tip** — This is why Satchel asks you to pick a **safety timelock** (Short,
-> Medium, or Long) when you post or take an offer. It's choosing how long to wait
-> before that refund deadline kicks in. **Medium** is a sensible default. Longer
+> Medium, or Long) when you post an offer; when you take one, you see the
+> maker's choice before you confirm. It's choosing how long to wait before that
+> refund deadline kicks in. **Medium** is a sensible default. Longer
 > gives a slow swap more breathing room; shorter gets your money back sooner if
 > something stalls.
 
@@ -68,9 +69,9 @@ react or refund. You don't have to think about this; Satchel sets it up correctl
 and watches the clock for you. (The one thing it needs from you is to **stay
 running** until the swap finishes — see the chapter *"Backup, Seeds & Safety"*.)
 
-So the worst realistic case isn't "I lose my coins." It's "the trade didn't
-happen, and after the timelock I got my coins back." That's the confidence atomic
-swaps are designed to give you.
+So as long as your engine is running, the worst case isn't "I lose my coins."
+It's "the trade didn't happen, and after the timelock I got my coins back."
+That's the confidence atomic swaps are designed to give you.
 
 ## Two flavours of swap
 
@@ -83,15 +84,16 @@ trading pair supports — but you'll see them labelled on offers.
 
 The classic, well-proven method, labelled **Standard (HTLC)** on offers. It uses a
 special kind of locked output that anyone inspecting the blockchain can recognise
-as a swap. It's robust, battle-tested, and the default for the first pair,
-BTCX ↔ BTC.
+as a swap. It's robust and battle-tested, and every pair supports it.
 
 ### Private (Taproot)
 
 A newer method, labelled **Private (Taproot)**. When everything goes smoothly, a
 swap built this way looks like an ordinary, everyday transaction on the
 blockchain — there's no obvious "this was a swap" fingerprint for outside observers
-to see. It uses a more modern Bitcoin feature called Taproot to achieve this.
+to see. It uses a more modern Bitcoin feature called Taproot to achieve this,
+so it is available only where both coins have Taproot. BTCX, BTC and LTC all
+do, so every pair among them supports it.
 
 > **Note** — Both methods are equally *atomic* — equally all-or-nothing, equally
 > protected by timelocks. The difference is privacy and on-chain footprint, not
