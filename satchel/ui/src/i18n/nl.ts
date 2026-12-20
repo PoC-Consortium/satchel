@@ -59,7 +59,7 @@ export const nl: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "Geen munten geconfigureerd",
-    legDown: "Een van de nodes van deze munten ligt eruit — start hem (of controleer Instellingen → Munten) voordat je plaatst.",
+    legDown: "Een van deze munten is niet verbonden — controleer hem in Instellingen → Munten voordat je plaatst.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Swap-type",
@@ -358,7 +358,7 @@ export const nl: Bundle = {
     feeSaved: "Opgeslagen",
     feeReset: "Terug naar standaardwaarden",
     coins: "Munten & nodes",
-    coinsHint: "Verbind elke munt met je eigen node. Genesis wordt gecontroleerd voordat er iets wordt opgeslagen.",
+    coinsHint: "Verbind elke munt via Electrum-servers of je eigen node. Genesis wordt gecontroleerd voordat er iets wordt opgeslagen.",
     about: "Over",
     version: "Versie {version}",
     updateUpToDate: "Up-to-date",
@@ -375,7 +375,7 @@ export const nl: Bundle = {
   },
   coins: {
     intro:
-      "Verbind elke munt met je eigen node. De eerste URL is de eigen wallet van je node — die fundt je swap-legs en ontvangt de opbrengsten. Voordat er iets wordt opgeslagen, controleert {app} het genesis-block van de node zodat fondsen nooit naar de verkeerde keten kunnen worden gestuurd. Verbindingen worden gedeeld over al je merchants.",
+      "Verbind elke munt via openbare Electrum-servers (geen node nodig; de wallet leeft op je Pact-seed) of, als de munt het ondersteunt, via je eigen node en de wallet daarvan. Die wallet fundt je swap-legs en ontvangt de opbrengsten. Voordat er iets wordt opgeslagen, controleert {app} het genesis-block zodat fondsen nooit naar de verkeerde keten kunnen worden gestuurd. Verbindingen worden gedeeld over al je merchants.",
     networkBadge: "Configureren voor het {network}-netwerk",
     needMerchant:
       "Verbind eerst een merchant — muntinstelling vereist een draaiende engine. Gebruik de merchant-selector rechtsboven.",
@@ -403,7 +403,7 @@ export const nl: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Verbind {coin}",
     setupIntro:
-      "Wijs {app} naar je eigen {sym}-node. Er wordt niets opgeslagen tot de node een genesis-block-controle doorstaat — je fondsen raken alleen ooit de echte {sym}-keten.",
+      "Kies hoe {app} verbinding maakt met {sym}. Er wordt niets opgeslagen tot de verbinding een genesis-block-controle doorstaat — je fondsen raken alleen de echte {sym}-keten.",
     confirmationsLabel: "Bevestigingen voor definitief",
     confirmationsHint:
       "Hoe diep een funding of redeem op deze keten moet zijn voordat een swap erop reageert — de reorg-veiligheidsmarge. Toegestaan bereik {min}–{max}; laat leeg voor de aanbevolen standaard ({default}), die tevens het maximum is.",
@@ -480,18 +480,18 @@ export const nl: Bundle = {
     connectAllFailed: "Verbinden mislukt: {coins}",
     title: "Verbind je munten",
     intro:
-      "Kies minstens twee munten en wijs elk naar je eigen node. Een swap heeft twee ketens nodig, dus handelen ontgrendelt zodra twee nodes verbonden en live zijn. Je kunt later munten toevoegen of wijzigen in Instellingen.",
+      "Kies minstens twee munten en verbind elk via Electrum-servers (geen node nodig) of je eigen node. Een swap heeft twee ketens nodig, dus handelen ontgrendelt zodra twee munten verbonden en live zijn. Je kunt later munten toevoegen of wijzigen in Instellingen.",
     progress: "{count} van {min} munten verbonden",
     continue: "Doorgaan",
     live: "Live",
-    nodeDown: "Node ligt eruit",
+    nodeDown: "Niet verbonden",
   },
   wallets: {
     degraded: "verminderd",
     degradedWalletTip: "De wallet-server is onbereikbaar — het saldo kan verouderd zijn en verzendingen wijken uit naar reserveservers.",
     degradedViewsTip: "{down} van {total} Electrum-servers zijn offline — reserveservers vangen op.",
     intro:
-      "Dit zijn de wallets van je eigen nodes (degene die de engine gebruikt om swaps te funden en opbrengsten te ontvangen) — jouw sleutels, jouw machine. {app} houdt nooit je munten vast.",
+      "Dit zijn je eigen wallets, op je Pact-seed of in je eigen node (degene die de engine gebruikt om swaps te funden en opbrengsten te ontvangen) — jouw sleutels, jouw machine. {app} houdt nooit je munten vast.",
     hotSeedNudge:
       "Dit is een uitgeef-wallet op een hot seed, geen kluis — veeg aanzienlijke saldi naar je eigen cold/core-wallet.",
     notConnected: "Niet verbonden",
@@ -598,7 +598,7 @@ export const nl: Bundle = {
     offerStagedTip:
       "Geplaatst vanaf dit apparaat en wacht op bevestiging terug van een relay. Het adverteert; het wordt live zodra een relay het echoot.",
     take: "Aanbod aannemen",
-    legDown: "Een van de nodes van dit paar ligt eruit — start hem (of controleer Instellingen → Munten) voordat je aanneemt.",
+    legDown: "Een munt van dit paar is niet verbonden — controleer hem in Instellingen → Munten voordat je aanneemt.",
     withdraw: "Terugtrekken",
     withdrawTip: "Trek direct terug — een aanbod vergrendelt nooit fondsen",
     safetyRefund: "veiligheids-refund",

@@ -59,7 +59,7 @@ export const sk: Bundle = {
     balance: "Zostatok: {amt} {sym}",
     balanceLoading: "Zostatok: …",
     noCoins: "Žiadne nakonfigurované mince",
-    legDown: "Uzol jednej z týchto mincí je mimo prevádzky — spustite ho (alebo skontrolujte Nastavenia → Mince) pred zverejnením.",
+    legDown: "Jedna z týchto mincí nie je pripojená — skontrolujte ju v Nastavenia → Mince pred zverejnením.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Typ swapu",
@@ -358,7 +358,7 @@ export const sk: Bundle = {
     feeSaved: "Uložené",
     feeReset: "Obnoviť na predvolené",
     coins: "Mince a uzly",
-    coinsHint: "Pripojte každú mincu k svojmu vlastnému uzlu. Genesis sa skontroluje skôr, než sa čokoľvek uloží.",
+    coinsHint: "Pripojte každú mincu cez Electrum servery alebo svoj vlastný uzol. Genesis sa skontroluje skôr, než sa čokoľvek uloží.",
     about: "O aplikácii",
     version: "Verzia {version}",
     updateUpToDate: "Aktuálne",
@@ -375,7 +375,7 @@ export const sk: Bundle = {
   },
   coins: {
     intro:
-      "Pripojte každú mincu k svojmu vlastnému uzlu. Prvá URL je vlastná peňaženka vášho uzla — financuje vaše swapové strany a prijíma výnos. Skôr než sa čokoľvek uloží, {app} skontroluje genesis blok uzla, aby sa prostriedky nikdy nemohli poslať do nesprávneho reťazca. Pripojenia sa zdieľajú medzi všetkými vašimi obchodníkmi.",
+      "Pripojte každú mincu cez verejné Electrum servery (žiadny uzol nie je potrebný; peňaženka žije na vašom Pact seede) alebo, ak to minca podporuje, cez svoj vlastný uzol a jeho peňaženku. Táto peňaženka financuje vaše swapové strany a prijíma výnos. Skôr než sa čokoľvek uloží, {app} skontroluje genesis blok, aby sa prostriedky nikdy nemohli poslať do nesprávneho reťazca. Pripojenia sa zdieľajú medzi všetkými vašimi obchodníkmi.",
     networkBadge: "Konfigurácia pre sieť {network}",
     needMerchant:
       "Najprv pripojte obchodníka — nastavenie mincí vyžaduje bežiaci engine. Použite výberník obchodníka vpravo hore.",
@@ -403,7 +403,7 @@ export const sk: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Pripojiť {coin}",
     setupIntro:
-      "Nasmerujte {app} na svoj vlastný {sym} uzol. Nič sa neuloží, kým uzol neprejde kontrolou genesis bloku — vaše prostriedky sa kedykoľvek dotknú len skutočného reťazca {sym}.",
+      "Vyberte, ako sa {app} pripojí k {sym}. Nič sa neuloží, kým pripojenie neprejde kontrolou genesis bloku — vaše prostriedky sa dotknú len skutočného reťazca {sym}.",
     confirmationsLabel: "Potvrdení pred finalizáciou",
     confirmationsHint:
       "Ako hlboko musí byť financovanie alebo redeem na tomto reťazci, než na ňom swap zareaguje — bezpečnostná rezerva proti reorgu. Povolený rozsah {min}–{max}; nechajte prázdne pre odporúčanú predvolenú hodnotu ({default}), ktorá je zároveň maximom.",
@@ -480,18 +480,18 @@ export const sk: Bundle = {
     connectAllFailed: "Nepodarilo sa pripojiť: {coins}",
     title: "Pripojte svoje mince",
     intro:
-      "Vyberte aspoň dve mince a každú nasmerujte na svoj vlastný uzol. Swap potrebuje dva reťazce, takže obchodovanie sa odomkne, keď sú pripojené a aktívne dva uzly. Mince môžete pridať alebo zmeniť neskôr v Nastaveniach.",
+      "Vyberte aspoň dve mince a každú pripojte cez Electrum servery (žiadny uzol nie je potrebný) alebo svoj vlastný uzol. Swap potrebuje dva reťazce, takže obchodovanie sa odomkne, keď sú pripojené a aktívne dve mince. Mince môžete pridať alebo zmeniť neskôr v Nastaveniach.",
     progress: "Pripojených {count} z {min} mincí",
     continue: "Pokračovať",
     live: "Aktívne",
-    nodeDown: "Uzol mimo prevádzky",
+    nodeDown: "Nepripojené",
   },
   wallets: {
     degraded: "obmedzené",
     degradedWalletTip: "Server peňaženky je nedostupný — zostatok môže byť zastaraný a odosielanie prechádza na záložné servery.",
     degradedViewsTip: "{down} z {total} Electrum serverov je nedostupných — kryjú ich záložné servery.",
     intro:
-      "Toto sú peňaženky vašich vlastných uzlov (tých, ktoré engine používa na financovanie swapov a prijímanie výnosu) — vaše kľúče, váš stroj. {app} nikdy nedrží vaše mince.",
+      "Toto sú vaše vlastné peňaženky, na vašom Pact seede alebo vo vašom vlastnom uzle (tie, ktoré engine používa na financovanie swapov a prijímanie výnosu) — vaše kľúče, váš stroj. {app} nikdy nedrží vaše mince.",
     hotSeedNudge:
       "Toto je míňacia peňaženka na horúcom seede, nie trezor — väčšie zostatky preposielajte do vlastnej studenej/jadrovej peňaženky.",
     notConnected: "Nepripojené",
@@ -598,7 +598,7 @@ export const sk: Bundle = {
     offerStagedTip:
       "Zverejnené z tohto zariadenia a čaká na potvrdenie späť z relay. Je inzerované; aktívnym sa stane, keď ho relay zopakuje.",
     take: "Prijať ponuku",
-    legDown: "Uzol jednej mince z tohto páru je mimo prevádzky — spustite ho (alebo skontrolujte Nastavenia → Mince) pred prijatím.",
+    legDown: "Jedna minca z tohto páru nie je pripojená — skontrolujte ju v Nastavenia → Mince pred prijatím.",
     withdraw: "Stiahnuť",
     withdrawTip: "Stiahnite okamžite — ponuka nikdy nezamyká prostriedky",
     safetyRefund: "bezpečnostné vrátenie",

@@ -59,7 +59,7 @@ export const gl: Bundle = {
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
     noCoins: "Non hai moedas configuradas",
-    legDown: "Un dos nodos destas moedas está caído — inícialo (ou revisa Axustes → Moedas) antes de publicar.",
+    legDown: "Unha destas moedas non está conectada — revísaa en Axustes → Moedas antes de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
     // one). v2 label reuses coins.protoPrivate ("Private (Taproot)").
     protocol: "Tipo de intercambio",
@@ -358,7 +358,7 @@ export const gl: Bundle = {
     feeSaved: "Gardado",
     feeReset: "Restablecer aos valores predeterminados",
     coins: "Moedas e nodos",
-    coinsHint: "Conecta cada moeda ao teu propio nodo. Compróbase o xénese antes de gardar nada.",
+    coinsHint: "Conecta cada moeda mediante servidores Electrum ou o teu propio nodo. Compróbase o xénese antes de gardar nada.",
     about: "Acerca de",
     version: "Versión {version}",
     updateUpToDate: "Ao día",
@@ -375,7 +375,7 @@ export const gl: Bundle = {
   },
   coins: {
     intro:
-      "Conecta cada moeda ao teu propio nodo. O primeiro URL é a carteira do teu propio nodo — financia as patas dos teus intercambios e recibe os beneficios. Antes de gardar nada, {app} comproba o bloque xénese do nodo para que os fondos nunca poidan enviarse á cadea equivocada. As conexións compártense entre todos os teus comerciantes.",
+      "Conecta cada moeda mediante servidores Electrum públicos (non fai falla nodo; a carteira vive na túa semente Pact) ou, se a moeda o admite, mediante o teu propio nodo e a súa carteira. Esa carteira financia as patas dos teus intercambios e recibe os beneficios. Antes de gardar nada, {app} comproba o bloque xénese para que os fondos nunca poidan enviarse á cadea equivocada. As conexións compártense entre todos os teus comerciantes.",
     networkBadge: "Configurando para a rede {network}",
     needMerchant:
       "Conecta primeiro un comerciante — a configuración de moedas precisa o motor en execución. Usa o selector de comerciante na parte superior dereita.",
@@ -403,7 +403,7 @@ export const gl: Bundle = {
     // CoinSetup dialog.
     setupTitle: "Conectar {coin}",
     setupIntro:
-      "Apunta {app} ao teu propio nodo {sym}. Non se garda nada ata que o nodo pase a comprobación do bloque xénese — os teus fondos só tocan sempre a cadea real de {sym}.",
+      "Escolle como se conecta {app} a {sym}. Non se garda nada ata que a conexión pase a comprobación do bloque xénese — os teus fondos só tocan a cadea real de {sym}.",
     confirmationsLabel: "Confirmacións antes de finalizar",
     confirmationsHint:
       "Cantas confirmacións debe ter un financiamento ou unha redención nesta cadea antes de que un intercambio actúe sobre el — a marxe de seguranza fronte a reorganizacións. Intervalo permitido {min}–{max}; déixao en branco para o predeterminado recomendado ({default}), que tamén é o máximo.",
@@ -479,18 +479,18 @@ export const gl: Bundle = {
     connectAllFailed: "Non se puido conectar: {coins}",
     title: "Conecta as túas moedas",
     intro:
-      "Escolle polo menos dúas moedas e apunta cada unha ao teu propio nodo. Un intercambio precisa dúas cadeas, así que a negociación desbloquéase unha vez que dous nodos estean conectados e activos. Podes engadir ou cambiar moedas máis tarde en Axustes.",
+      "Escolle polo menos dúas moedas e conecta cada unha mediante servidores Electrum (non fai falla nodo) ou o teu propio nodo. Un intercambio precisa dúas cadeas, así que a negociación desbloquéase unha vez que dúas moedas estean conectadas e activas. Podes engadir ou cambiar moedas máis tarde en Axustes.",
     progress: "{count} de {min} moedas conectadas",
     continue: "Continuar",
     live: "Activa",
-    nodeDown: "Nodo caído",
+    nodeDown: "Sen conexión",
   },
   wallets: {
     degraded: "degradado",
     degradedWalletTip: "O servidor da carteira está inaccesible — o saldo pode estar desactualizado e os envíos pasan aos servidores de reserva.",
     degradedViewsTip: "{down} de {total} servidores Electrum caídos — os servidores de reserva cobren.",
     intro:
-      "Estas son as carteiras dos teus propios nodos (as que o motor usa para financiar intercambios e recibir beneficios) — as túas claves, a túa máquina. {app} nunca garda as túas moedas.",
+      "Estas son as túas propias carteiras, na túa semente Pact ou no teu propio nodo (as que o motor usa para financiar intercambios e recibir beneficios) — as túas claves, a túa máquina. {app} nunca garda as túas moedas.",
     hotSeedNudge:
       "Esta é unha carteira de gasto sobre unha semente en quente, non unha caixa forte — barre os saldos cuantiosos á túa propia carteira fría/core.",
     notConnected: "Sen conexión",
@@ -596,7 +596,7 @@ export const gl: Bundle = {
     offerStagedTip:
       "Publicada desde este dispositivo e agardando a confirmación de volta dun relé. Está anunciándose; ponse activa unha vez que un relé a refacte.",
     take: "Tomar oferta",
-    legDown: "Un dos nodos deste par está caído — inícialo (ou revisa Axustes → Moedas) antes de tomar.",
+    legDown: "Unha moeda deste par non está conectada — revísaa en Axustes → Moedas antes de tomar.",
     withdraw: "Retirar",
     withdrawTip: "Retira ao instante — unha oferta nunca bloquea fondos",
     safetyRefund: "reembolso de seguranza",
