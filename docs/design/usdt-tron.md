@@ -693,6 +693,58 @@ client — the project's standing bar for the wire protocol.
 
 ---
 
+## Extensibility model (decided 2026-12-20)
+
+The seam is built **family-generic**, not TRON-specific, with adapters
+**compiled-in** and designed to accommodate **TRON + the EVM family** from the
+start. The reusable unit is the chain *family*, not the individual coin.
+
+### The layering
+
+```
+engine (state machine)  ↔  SwapLeg  ↔  AccountSwapLeg<A>  ↔  AccountLeg (A)  ↔  chain
+         (UTXO leg also implements SwapLeg directly)         EVM | TVM/TRON | …
+```
+
+- `SwapLeg` is what the state machine drives (UTXO and account legs both satisfy
+  it). The UTXO leg implements it directly over the existing `ChainBackend`.
+- `AccountLeg` is the **interop layer**: one small compiled-in adapter per chain
+  *family* (its RPC, tx format, signing, address encoding, gas model).
+  `AccountSwapLeg<A>` adapts any `AccountLeg` to `SwapLeg`, so the engine is
+  family-agnostic.
+- EVM and TVM/TRON families **share** the audited HTLC contract *source* and its
+  ABI (calldata, `swapId`, event decode); they differ only in the per-family
+  transport/signing/address/gas, which is exactly what each adapter provides.
+
+### What it takes to add a coin (the tiers)
+
+| Adding… | Needs | On the fly? |
+|---|---|---|
+| a **token on a supported chain** (USDC on TRON) | a pack (config) | ✅ yes |
+| a **chain in a supported family** (Base, Polygon, BSC, Arbitrum — EVM) | a pack **+** deploy the already-audited HTLC contract there once and pin its address | ⚠️ one-time per-chain deploy, then config |
+| a **new family** (Solana, NEAR, Cosmos…) | one new `AccountLeg` adapter in code; then its tokens/chains become the rows above | ❌ reviewed code PR |
+
+So "add a coin on the fly" is **true for tokens and for new EVM chains** (the
+~90% case) via packs; a brand-new family is a small, rare, reviewable code PR.
+
+### Why adapters are compiled-in, not dynamically loaded
+
+Packs are safe to load untrusted because they are **data** verified by a
+fingerprint. An `AccountLeg` adapter is **code that signs and moves funds**; a
+maliciously loaded adapter is direct theft, and no fingerprint can neuter it.
+So adapters stay compiled-in (small, reviewed Rust modules). A sandboxed WASM
+plugin model with **no key access** could be a later enhancement if third-party
+families ever need to ship without a PR, but it is out of scope now.
+
+### Pack schema implication
+
+The account pack carries a `family` discriminator plus per-family params (chain
+id, token contract, HTLC contract address, decimals, finality rule, gas params),
+so tier-1/2 additions are config. The token fingerprint (§5.3) binds exactly the
+consensus-relevant subset.
+
+---
+
 ## Strategic recommendation (2026-12-20)
 
 > This section is a recommendation with its reasoning and its honest costs, so

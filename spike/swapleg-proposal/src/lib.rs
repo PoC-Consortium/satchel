@@ -1,230 +1,320 @@
-//! # `SwapLeg` — the P2 engine seam (PROPOSAL, not wired)
+//! # `SwapLeg` / `AccountLeg` — the engine seam (PROPOSAL, not wired)
 //!
-//! Throwaway artifact for `docs/design/usdt-tron.md` §3.2 / §3.2.1. It is **not**
-//! part of the pact workspace and is **not** used by the engine; it exists so
-//! the owner/team can react to the seam as *compiling code* rather than prose,
-//! and so the account-chain (TRON) leg can be shown to fit beside the UTXO leg.
+//! Throwaway artifact for `docs/design/usdt-tron.md` (§3.2 and the Extensibility
+//! model). NOT part of the pact workspace, NOT used by the engine. It makes the
+//! seam reviewable as *compiling, partly-tested code*, built **family-generic**
+//! per the owner's decision (TRON + EVM from the start, adapters compiled-in).
 //!
-//! ## Why a new seam (not another `ChainBackend`)
+//! ## Layering
 //!
-//! `ChainBackend` (`pact/libswap/src/chain.rs:202`) is a **UTXO** interface:
-//! every method speaks `OutPoint` / `ScriptBuf` / `Txid` / `bitcoin::Transaction`
-//! (e.g. `get_txout` `:226`, `find_funding(spk)` `:234`, `find_spend_witness`
-//! `:243`, `wallet_bumpfee` `:627`). An account/contract leg has none of those.
-//! Rather than smuggle fake outpoints through it, this seam sits **above**
-//! `ChainBackend`: the state machine drives a leg through the lifecycle verbs it
-//! actually needs, and the UTXO path becomes *one* implementor delegating to the
-//! existing `ChainBackend` + HTLC code, unchanged.
+//! ```text
+//! engine  ↔  SwapLeg  ↔  AccountSwapLeg<A>  ↔  AccountLeg (A)  ↔  chain
+//!    (UTXO leg implements SwapLeg directly)     evm | tvm/tron | …
+//! ```
 //!
-//! The dispatch point to generalize in the real engine is `Engine::backend`
-//! (`engine.rs:1116`) plus the per-arm bodies of `tick_one_inner`
-//! (`engine.rs:9219+`); the `State`/`Role` enums (`swap.rs:174`) stay as-is.
+//! - [`SwapLeg`] is what the state machine drives; the UTXO path implements it
+//!   directly over the existing `ChainBackend` (`pact/libswap/src/chain.rs`).
+//! - [`AccountLeg`] is the **interop layer**: one compiled-in adapter per chain
+//!   *family* (its RPC, tx format, signing, address encoding, gas model).
+//! - [`AccountSwapLeg`] adapts ANY `AccountLeg` to `SwapLeg`, so the engine is
+//!   family-agnostic. New tokens / new EVM chains are config (packs); a new
+//!   family is one new `AccountLeg` impl.
+//!
+//! The EVM and TVM/TRON families share the audited HTLC contract source and its
+//! ABI — see [`contract`] (real, tested) — and differ only in the per-family
+//! transport the adapter supplies.
 
 use anyhow::Result;
 
-/// 32-byte hashlock `H = SHA256(s)` — identical on both legs of a swap.
 pub type Hashlock = [u8; 32];
-/// 32-byte preimage `s`.
 pub type Preimage = [u8; 32];
 
-/// The party allowed to claim or refund a leg, in that leg's own encoding.
-/// UTXO: a compressed secp256k1 pubkey (goes into the HTLC script). TRON: a
-/// 20-byte account address (stored in the contract). Opaque to the engine.
+/// Who may claim/refund a leg, in that leg's own encoding (opaque to the engine).
 #[derive(Clone, Debug)]
 pub enum Party {
-    /// Compressed secp256k1 pubkey, 33 bytes (UTXO redeem/refund key).
+    /// Compressed secp256k1 pubkey (UTXO HTLC key).
     Pubkey(Vec<u8>),
-    /// 20-byte account identity (TRON `address`; base58check is display only).
+    /// 20-byte account identity (EVM/TVM `address`; base58check is display only).
     Account20([u8; 20]),
 }
 
-/// The agreed terms of one leg — everything both sides must reconstruct
-/// identically to locate and verify the lock. This is the chain-neutral core
-/// the state machine holds; a UTXO leg additionally derives the HTLC script
-/// from it, a TRON leg additionally derives the contract commitment id.
+/// Chain-neutral agreed terms of one leg.
 #[derive(Clone, Debug)]
 pub struct LegTerms {
     pub coin_id: String,
     pub hashlock: Hashlock,
     /// Base units in THIS leg coin's own `decimals` (USDT: 6, BTC: 8).
-    pub amount: u64,
-    /// Absolute Unix-seconds timelock `T` (`T1` on the initiator's leg, `T2` on
-    /// the participant's; `T2 < T1`). Same unit on both legs.
+    pub amount: u128,
+    /// Absolute Unix-seconds timelock `T` (`T2 < T1`); same unit on both legs.
     pub locktime: u64,
-    /// Who may claim by revealing `s`.
     pub claimant: Party,
-    /// Who may refund after `locktime`.
     pub refunder: Party,
 }
 
-/// An opaque handle to a funded lock, as found on-chain.
-/// UTXO: an outpoint (`txid:vout`). TRON: `(contract, swap-id)`.
-#[derive(Clone, Debug)]
+/// Opaque funded-lock handle. UTXO: an outpoint. Account: `(contract, swap-id)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FundingRef {
     Utxo { txid: [u8; 32], vout: u32 },
     Contract { contract: [u8; 20], id: [u8; 32] },
 }
 
-/// Confirmation state of a lock, abstracting UTXO depth vs TRON solidity.
+/// Confirmation state, abstracting UTXO depth vs account-chain finality.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Finality {
-    /// Not yet visible on-chain.
     Absent,
-    /// Visible but not yet final (UTXO: < N confs; TRON: not solidified).
     Pending,
-    /// Final by the leg's rule (UTXO: ≥ N confs; TRON: in a solidified block).
     Final,
 }
 
-/// A handle to an in-flight settlement (claim or refund) the engine must nurse
-/// to confirmation. UTXO: a txid it may RBF/CPFP. TRON: a txid it may re-send /
-/// re-price in energy.
+/// In-flight settlement (claim or refund) the engine nurses to confirmation.
 #[derive(Clone, Debug)]
 pub struct Settlement {
     pub txid: Vec<u8>,
 }
 
-/// One chain leg of a swap, as the v1 state machine drives it. Both a UTXO HTLC
-/// leg and a TRON TRC-20 contract leg implement this; the machine is agnostic.
-///
-/// Safety contract (inherited from `protocol.md` §10): every read a leg returns
-/// is a hint the engine re-verifies against locally reconstructed data; a leg
-/// backend can withhold or delay, never steal.
+/// One chain leg of a swap, as the v1 state machine drives it. UTXO and account
+/// legs both satisfy it; the machine is agnostic. (Safety contract inherited
+/// from `protocol.md` §10: every read is a hint the engine re-verifies.)
 pub trait SwapLeg {
     fn coin_id(&self) -> &str;
-
-    /// Admission check BEFORE funding. UTXO: funds + fee reserve (fee comes out
-    /// of the HTLC value). **TRON: the TRX gas gate** — enough TRX to pay for
-    /// BOTH the eventual `claim` and the `refund`, or the leg is a trap
-    /// (`protocol-tron.md` §6). MUST fail closed.
     fn preflight(&self, terms: &LegTerms) -> Result<()>;
-
-    /// Lock `terms.amount` so it is claimable with the preimage and refundable
-    /// after `terms.locktime`. UTXO: send to the P2WSH/P2SH HTLC address. TRON:
-    /// `approve` + `newSwap`. Returns the on-chain lock handle.
     fn fund(&self, terms: &LegTerms) -> Result<FundingRef>;
-
-    /// Verify the counterparty's lock exists with the agreed terms and report
-    /// its finality. UTXO: `get_txout` + script/amount check + depth. TRON: read
-    /// `locks[id]` + contract-bytecode pin + solid-block check.
     fn verify_funding(&self, terms: &LegTerms) -> Result<(Option<FundingRef>, Finality)>;
-
-    /// Claim the counterparty's lock, revealing `s`. UTXO: redeem via the hash
-    /// branch (publishes `s` in the witness). TRON: `claim(.., s)` (publishes
-    /// `s` in calldata + the `Claimed` event).
     fn claim(&self, terms: &LegTerms, s: &Preimage) -> Result<Settlement>;
-
-    /// Read `s` from the counterparty's claim of `terms`, if visible yet. UTXO:
-    /// extract from the spend witness. TRON: from the claim transaction/event.
-    /// Validated by `SHA256(s) == terms.hashlock` before returning `Some`.
     fn watch_for_reveal(&self, terms: &LegTerms) -> Result<Option<Preimage>>;
-
-    /// Refund our own lock after `terms.locktime`. UTXO: spend the CLTV branch.
-    /// TRON: `refund(..)` once `block.timestamp >= locktime`.
     fn refund(&self, terms: &LegTerms) -> Result<Settlement>;
-
-    /// Push an in-flight settlement toward confirmation. UTXO: RBF/CPFP bump.
-    /// TRON: re-broadcast / raise the energy budget. Idempotent per tick.
     fn nurse(&self, settlement: &Settlement) -> Result<Finality>;
 }
 
 // =============================================================================
-// UTXO implementor — a thin wrapper over the EXISTING engine (no behaviour
-// change). Fields and bodies are sketched to show the 1:1 mapping; the real
-// adapter holds the live `MultiBackend` + `SwapParams`-derived `Htlc`.
+// contract — the HTLC ABI, shared by EVERY account family whose chain runs the
+// contract (EVM + TVM/TRON). REAL and unit-tested: `swap_id`, function
+// selectors, and the leg-identity helpers. This is the part that is identical
+// across families; only transport/signing/gas differ (the AccountLeg impls).
 // =============================================================================
+pub mod contract {
+    use tiny_keccak::{Hasher, Keccak};
 
-/// Stand-in for the live chain backend (`dyn ChainBackend`) + the leg's
-/// `SwapParams`/`Htlc` the real adapter would own.
-pub struct UtxoLeg {
-    pub coin_id: String,
-    // backend: Arc<dyn ChainBackend>,   // pact/libswap/src/chain.rs
-    // params:  SwapParams,              // pact/libswap/src/swap.rs:188
+    pub fn keccak256(data: &[u8]) -> [u8; 32] {
+        let mut k = Keccak::v256();
+        k.update(data);
+        let mut out = [0u8; 32];
+        k.finalize(&mut out);
+        out
+    }
+
+    /// The 4-byte Solidity function selector of a signature like
+    /// `"newSwap(bytes32,address,uint256,uint64)"`.
+    pub fn selector(signature: &str) -> [u8; 4] {
+        let h = keccak256(signature.as_bytes());
+        [h[0], h[1], h[2], h[3]]
+    }
+
+    fn word_addr(a: [u8; 20]) -> [u8; 32] {
+        let mut w = [0u8; 32];
+        w[12..].copy_from_slice(&a);
+        w
+    }
+    fn word_u128(x: u128) -> [u8; 32] {
+        let mut w = [0u8; 32];
+        w[16..].copy_from_slice(&x.to_be_bytes());
+        w
+    }
+    fn word_u64(x: u64) -> [u8; 32] {
+        let mut w = [0u8; 32];
+        w[24..].copy_from_slice(&x.to_be_bytes());
+        w
+    }
+
+    /// `keccak256(abi.encode(hashlock, funder, receiver, amount, timelock))` —
+    /// the per-swap commitment id. MUST equal the contract's `swapId(...)` and
+    /// the off-chain helper proven in `spike/usdt-tron/src/tron.mjs`.
+    pub fn swap_id(
+        hashlock: [u8; 32],
+        funder: [u8; 20],
+        receiver: [u8; 20],
+        amount: u128,
+        timelock: u64,
+    ) -> [u8; 32] {
+        let mut buf = Vec::with_capacity(160);
+        buf.extend_from_slice(&hashlock);
+        buf.extend_from_slice(&word_addr(funder));
+        buf.extend_from_slice(&word_addr(receiver));
+        buf.extend_from_slice(&word_u128(amount));
+        buf.extend_from_slice(&word_u64(timelock));
+        keccak256(&buf)
+    }
+
+    pub const SIG_NEW_SWAP: &str = "newSwap(bytes32,address,uint256,uint64)";
+    pub const SIG_CLAIM: &str = "claim(bytes32,address,address,uint256,uint64,bytes32)";
+    pub const SIG_REFUND: &str = "refund(bytes32,address,address,uint256,uint64)";
 }
 
+/// TRON family encodings (the per-family bit layered on the shared `contract`).
+pub mod tron {
+    use super::contract::keccak256;
+
+    /// 20-byte account identity from an uncompressed secp256k1 pubkey (65 bytes,
+    /// `0x04 ‖ X ‖ Y`): last 20 bytes of `keccak256(X ‖ Y)`.
+    pub fn addr20_from_pubkey(uncompressed: &[u8]) -> [u8; 20] {
+        let h = keccak256(&uncompressed[1..]);
+        let mut a = [0u8; 20];
+        a.copy_from_slice(&h[12..]);
+        a
+    }
+
+    /// TRON base58check address (`T…`) over `0x41 ‖ addr20` (standard
+    /// double-SHA-256 checksum). Matches TronWeb (proven in `tron.mjs`).
+    pub fn address_base58(addr20: [u8; 20]) -> String {
+        let mut payload = [0u8; 21];
+        payload[0] = 0x41;
+        payload[1..].copy_from_slice(&addr20);
+        bs58::encode(payload).with_check().into_string()
+    }
+}
+
+// =============================================================================
+// AccountLeg — the interop layer (one compiled-in adapter per FAMILY).
+// =============================================================================
+
+/// The interop contract a chain *family* implements once. `AccountSwapLeg`
+/// adapts it to `SwapLeg`, so the state machine never sees a family.
+pub trait AccountLeg {
+    fn family(&self) -> &'static str;
+    fn coin_id(&self) -> &str;
+    /// Gas admission (the TRX / native-coin gate): enough to pay BOTH claim and
+    /// refund, else the leg is a trap (`protocol-tron.md` §6). Fails closed.
+    fn preflight_gas(&self, terms: &LegTerms) -> Result<()>;
+    fn fund(&self, terms: &LegTerms) -> Result<FundingRef>;
+    fn read_lock(&self, terms: &LegTerms) -> Result<(Option<FundingRef>, Finality)>;
+    fn claim(&self, terms: &LegTerms, s: &Preimage) -> Result<Settlement>;
+    fn read_revealed_preimage(&self, terms: &LegTerms) -> Result<Option<Preimage>>;
+    fn refund(&self, terms: &LegTerms) -> Result<Settlement>;
+    fn settlement_final(&self, settlement: &Settlement) -> Result<Finality>;
+}
+
+/// Adapts any [`AccountLeg`] to [`SwapLeg`] — the one place the engine's leg
+/// verbs map onto the family interop interface. Written once, reused by every
+/// family.
+pub struct AccountSwapLeg<A: AccountLeg>(pub A);
+
+impl<A: AccountLeg> SwapLeg for AccountSwapLeg<A> {
+    fn coin_id(&self) -> &str {
+        self.0.coin_id()
+    }
+    fn preflight(&self, t: &LegTerms) -> Result<()> {
+        self.0.preflight_gas(t)
+    }
+    fn fund(&self, t: &LegTerms) -> Result<FundingRef> {
+        self.0.fund(t)
+    }
+    fn verify_funding(&self, t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
+        self.0.read_lock(t)
+    }
+    fn claim(&self, t: &LegTerms, s: &Preimage) -> Result<Settlement> {
+        self.0.claim(t, s)
+    }
+    fn watch_for_reveal(&self, t: &LegTerms) -> Result<Option<Preimage>> {
+        self.0.read_revealed_preimage(t)
+    }
+    fn refund(&self, t: &LegTerms) -> Result<Settlement> {
+        self.0.refund(t)
+    }
+    fn nurse(&self, s: &Settlement) -> Result<Finality> {
+        self.0.settlement_final(s)
+    }
+}
+
+/// TRON / TVM family adapter (the first concrete `AccountLeg`). Reads via
+/// TronGrid / java-tron, signs secp256k1 protobuf txs, drives the contract.
+/// The construction logic (swap-id, calldata, address) is already proven on
+/// Nile and in `tron.mjs`; these bodies are the P3 transport work.
+pub struct TvmLeg {
+    pub coin_id: String,
+    pub endpoints: Vec<String>,
+    pub token: [u8; 20],
+    pub htlc: [u8; 20],
+}
+
+/// EVM family adapter — the SAME contract/ABI (`super::contract`), a different
+/// transport (eth_* JSON-RPC, RLP/EIP-1559 txs, hex addresses, gas in the
+/// native coin). Present to prove the seam is family-generic: once this exists,
+/// any EVM chain/stablecoin is config (chain id, RPC, token+HTLC address).
+pub struct EvmLeg {
+    pub coin_id: String,
+    pub chain_id: u64,
+    pub endpoints: Vec<String>,
+    pub token: [u8; 20],
+    pub htlc: [u8; 20],
+}
+
+macro_rules! account_leg_stub {
+    ($t:ty, $fam:literal) => {
+        impl AccountLeg for $t {
+            fn family(&self) -> &'static str {
+                $fam
+            }
+            fn coin_id(&self) -> &str {
+                &self.coin_id
+            }
+            fn preflight_gas(&self, _t: &LegTerms) -> Result<()> {
+                todo!("native-coin gas gate: require enough for claim + refund")
+            }
+            fn fund(&self, _t: &LegTerms) -> Result<FundingRef> {
+                // approve + newSwap; id = contract::swap_id(..) (shared ABI).
+                todo!("sign+broadcast approve + newSwap via this family's transport")
+            }
+            fn read_lock(&self, _t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
+                todo!("read locks[id] + verify terms + bytecode pin + finality")
+            }
+            fn claim(&self, _t: &LegTerms, _s: &Preimage) -> Result<Settlement> {
+                todo!("sign+broadcast claim(.., s) — publishes s")
+            }
+            fn read_revealed_preimage(&self, _t: &LegTerms) -> Result<Option<Preimage>> {
+                todo!("read s from the claim tx/event; verify SHA256(s)==hashlock")
+            }
+            fn refund(&self, _t: &LegTerms) -> Result<Settlement> {
+                todo!("sign+broadcast refund(..) once block.timestamp >= timelock")
+            }
+            fn settlement_final(&self, _s: &Settlement) -> Result<Finality> {
+                todo!("family finality rule (TRON solid-block; EVM confs/finalized)")
+            }
+        }
+    };
+}
+account_leg_stub!(TvmLeg, "tvm");
+account_leg_stub!(EvmLeg, "evm");
+
+/// UTXO leg — implements `SwapLeg` directly over the existing engine (no
+/// behaviour change); bodies map to real functions (see the P2 inventory in
+/// `docs/design/usdt-tron.md` §3.2.1).
+pub struct UtxoLeg {
+    pub coin_id: String,
+}
 impl SwapLeg for UtxoLeg {
     fn coin_id(&self) -> &str {
         &self.coin_id
     }
     fn preflight(&self, _t: &LegTerms) -> Result<()> {
-        // -> existing funds-gate + fee reserve admission (engine.rs funding path).
-        todo!("delegate to the existing UTXO funds/fee gate")
+        todo!("existing UTXO funds/fee gate")
     }
     fn fund(&self, _t: &LegTerms) -> Result<FundingRef> {
-        // -> Htlc::address() + backend.wallet_send_confirmed(); build+persist the
-        //    T-locktime refund now (protocol.md §9.1). Return the funding outpoint.
-        todo!("existing fund path (engine.rs:9484), returned as FundingRef::Utxo")
+        todo!("existing fund path (engine.rs:9484) -> FundingRef::Utxo")
     }
     fn verify_funding(&self, _t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
-        // -> backend.get_txout(outpoint, htlc_spk) + confs vs N (engine.rs:9243).
-        todo!("existing get_txout + depth check")
+        todo!("existing get_txout + depth (engine.rs:9243)")
     }
     fn claim(&self, _t: &LegTerms, _s: &Preimage) -> Result<Settlement> {
-        // -> swap::build_redeem_tx (swap.rs:314) + broadcast_swap_tx (engine.rs:1013).
-        todo!("existing redeem path")
+        todo!("existing redeem (swap.rs:314 / engine.rs:1013)")
     }
     fn watch_for_reveal(&self, _t: &LegTerms) -> Result<Option<Preimage>> {
-        // -> backend.find_spend_witness(..) + extract_preimage(..) (engine.rs:9446).
-        todo!("existing witness preimage extraction")
+        todo!("existing witness extraction (engine.rs:9446)")
     }
     fn refund(&self, _t: &LegTerms) -> Result<Settlement> {
-        // -> swap::build_refund_tx (swap.rs:346) + scheduled broadcast (engine.rs:9685).
-        todo!("existing refund path")
+        todo!("existing refund (swap.rs:346 / engine.rs:9685)")
     }
     fn nurse(&self, _s: &Settlement) -> Result<Finality> {
-        // -> existing fee-bump nurse (engine.rs:9789) + tx_confirmations_min (:9359).
-        todo!("existing RBF/CPFP nurse + finality")
-    }
-}
-
-// =============================================================================
-// TRON implementor — the genuinely NEW backend (P3). Reads via TronGrid/node,
-// signs secp256k1 TRON transactions, drives the PactHtlcTrc20 contract. Bodies
-// are the P3 work; the construction logic (swap-id, calldata, address) is
-// already proven offline in spike/usdt-tron/src/tron.mjs.
-// =============================================================================
-
-pub struct TronLeg {
-    pub coin_id: String,          // e.g. "usdt-tron"
-    pub endpoints: Vec<String>,   // TronGrid / java-tron; ≥2 where available
-    pub token_contract: [u8; 20], // pinned USDT (TR7NHq…)
-    pub htlc_contract: [u8; 20],  // pinned, audited PactHtlcTrc20
-    // signer: TronSigner,        // secp256k1, seed-derived (coin 195')
-}
-
-impl SwapLeg for TronLeg {
-    fn coin_id(&self) -> &str {
-        &self.coin_id
-    }
-    fn preflight(&self, _t: &LegTerms) -> Result<()> {
-        // THE TRX gas gate (protocol-tron.md §6): require TRX for claim + refund.
-        todo!("estimate energy for claim+refund; require TRX reserve; else fail closed")
-    }
-    fn fund(&self, _t: &LegTerms) -> Result<FundingRef> {
-        // approve(token, htlc, amount) then newSwap(hashlock, receiver, amount, T);
-        // commitment id = keccak256(abi.encode(..)) (proven in tron.mjs::swapId).
-        todo!("approve + newSwap; return a FundingRef::Contract handle")
-    }
-    fn verify_funding(&self, _t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
-        // read locks[id]; check token/amount/receiver/timelock + bytecode pin;
-        // Finality::Final iff the tx is in a solidified block.
-        todo!("read contract state + solid-block finality")
-    }
-    fn claim(&self, _t: &LegTerms, _s: &Preimage) -> Result<Settlement> {
-        // claim(hashlock, funder, receiver, amount, timelock, s) — publishes s.
-        todo!("build+sign+broadcast claim calldata (tron.mjs::encodeClaim)")
-    }
-    fn watch_for_reveal(&self, _t: &LegTerms) -> Result<Option<Preimage>> {
-        // scan the lock's claim tx / Claimed event for s; verify SHA256(s)==H.
-        todo!("read s from the claim transaction")
-    }
-    fn refund(&self, _t: &LegTerms) -> Result<Settlement> {
-        // refund(..) once block.timestamp >= timelock (+ skew margin).
-        todo!("build+sign+broadcast refund calldata")
-    }
-    fn nurse(&self, _s: &Settlement) -> Result<Finality> {
-        // re-broadcast / raise energy budget until solidified.
-        todo!("resend/re-price; report solid-block finality")
+        todo!("existing RBF/CPFP nurse + tx_confirmations_min")
     }
 }
 
@@ -232,20 +322,71 @@ impl SwapLeg for TronLeg {
 mod tests {
     use super::*;
 
-    // The seam compiles and both legs satisfy it behind one trait object —
-    // which is the whole point of this proposal.
+    // The shared HTLC ABI matches the deployed contract and the proven JS/
+    // TronWeb helpers (canonical vectors).
     #[test]
-    fn both_legs_are_swap_legs() {
+    fn swap_id_matches_canonical_vector() {
+        let h = hexlit("78445fd4582c78526f83ecaeee3631ad4cb6dd429b3d0b29b0fa56289ebf5991");
+        let mut f = [0u8; 20];
+        f[19] = 1;
+        let mut r = [0u8; 20];
+        r[19] = 2;
+        let id = contract::swap_id(h, f, r, 100_000_000u128, 1_900_000_000u64);
+        assert_eq!(
+            to_hex(&id),
+            "013e2980f53193ba7d401128f22f3782e1e2f5130a1b0d839199051db110c9f6"
+        );
+    }
+
+    #[test]
+    fn selectors_match_the_contract() {
+        assert_eq!(to_hex(&contract::selector(contract::SIG_NEW_SWAP)), "a46c7311");
+        assert_eq!(to_hex(&contract::selector(contract::SIG_CLAIM)), "9daba885");
+        assert_eq!(to_hex(&contract::selector(contract::SIG_REFUND)), "3257ef4a");
+    }
+
+    #[test]
+    fn tron_addresses_match_tronweb() {
+        let mut a = [0u8; 20];
+        a[19] = 1;
+        assert_eq!(tron::address_base58(a), "T9yD14Nj9j7xAB4dbGeiX9h8unkKLxmGkn");
+        let mut b = [0u8; 20];
+        b[19] = 2;
+        assert_eq!(tron::address_base58(b), "T9yD14Nj9j7xAB4dbGeiX9h8unkKT76qbH");
+    }
+
+    // Both families wrap into one engine-facing leg type.
+    #[test]
+    fn families_are_one_swap_leg() {
         let legs: Vec<Box<dyn SwapLeg>> = vec![
             Box::new(UtxoLeg { coin_id: "btc".into() }),
-            Box::new(TronLeg {
+            Box::new(AccountSwapLeg(TvmLeg {
                 coin_id: "usdt-tron".into(),
                 endpoints: vec!["https://api.trongrid.io".into()],
-                token_contract: [0u8; 20],
-                htlc_contract: [0u8; 20],
-            }),
+                token: [0u8; 20],
+                htlc: [0u8; 20],
+            })),
+            Box::new(AccountSwapLeg(EvmLeg {
+                coin_id: "usdt-eth".into(),
+                chain_id: 1,
+                endpoints: vec!["https://rpc".into()],
+                token: [0u8; 20],
+                htlc: [0u8; 20],
+            })),
         ];
+        assert_eq!(legs.len(), 3);
         assert_eq!(legs[0].coin_id(), "btc");
-        assert_eq!(legs[1].coin_id(), "usdt-tron");
+        assert_eq!(legs[2].coin_id(), "usdt-eth");
+    }
+
+    fn to_hex(b: &[u8]) -> String {
+        b.iter().map(|x| format!("{x:02x}")).collect()
+    }
+    fn hexlit(s: &str) -> [u8; 32] {
+        let mut o = [0u8; 32];
+        for i in 0..32 {
+            o[i] = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap();
+        }
+        o
     }
 }

@@ -1,6 +1,6 @@
 # THROWAWAY P2 SEAM PROPOSAL — not a workspace member, not wired into the
-# engine. A standalone crate so `cargo check` validates the SwapLeg seam in
-# isolation without touching (or destabilizing) the real pact workspace.
+# engine. A standalone crate so `cargo check` validates the SwapLeg / AccountLeg
+# seam in isolation without touching (or destabilizing) the real pact workspace.
 [package]
 name = "pact-swapleg-proposal"
 version = "0.0.0"
@@ -9,6 +9,8 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+tiny-keccak = { version = "2", features = ["keccak"] }
+bs58 = { version = "0.5", features = ["check"] }
 
 [lib]
 path = "src/lib.rs"
