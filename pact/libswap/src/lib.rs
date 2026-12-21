@@ -23,6 +23,8 @@
 //! - [`swap`] — per-swap state machine and transaction building (spec §6,
 //!   §7, §9). Stubbed in the scaffold.
 
+#[cfg(feature = "account-coins")]
+pub mod account;
 pub mod adaptor_engine;
 pub mod adaptor_swap;
 pub mod board;

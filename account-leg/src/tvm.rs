@@ -44,6 +44,18 @@ impl TvmLeg {
         TvmLeg { coin_id, http: TronHttp::new(endpoints), token20, htlc20, signing_key: None }
     }
 
+    /// Build from base58check (`T...`) contract addresses — the form the coin
+    /// catalog / packs carry. Read-capable immediately; call [`Self::with_key`]
+    /// to enable the write verbs.
+    pub fn from_base58(
+        coin_id: String,
+        endpoints: Vec<String>,
+        token_b58: &str,
+        htlc_b58: &str,
+    ) -> Result<Self> {
+        Ok(Self::new(coin_id, endpoints, addr20_from_base58(token_b58)?, addr20_from_base58(htlc_b58)?))
+    }
+
     /// Attach the signing key (the engine wires this from the wallet/seed; the
     /// live test passes the throwaway Nile key).
     pub fn with_key(mut self, key32: [u8; 32]) -> Self {
@@ -279,6 +291,15 @@ impl AccountLeg for TvmLeg {
 }
 
 // --- small utils -------------------------------------------------------------
+
+/// Decode a base58check TRON address (`T...`) to its 20-byte account identity.
+pub fn addr20_from_base58(s: &str) -> Result<[u8; 20]> {
+    use std::str::FromStr;
+    let a = TronAddress::from_str(s).map_err(|e| LegError::Bad(format!("bad TRON address {s:?}: {e}")))?;
+    let mut o = [0u8; 20];
+    o.copy_from_slice(&a.as_bytes()[1..]);
+    Ok(o)
+}
 
 fn sha256(data: &[u8]) -> [u8; 32] {
     let mut h = Sha256::new();

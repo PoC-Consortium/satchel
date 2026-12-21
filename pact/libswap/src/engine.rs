@@ -1114,6 +1114,20 @@ impl Engine {
     }
 
     fn backend(&self, chain: &ChainRef) -> Result<MultiBackend> {
+        // Account-chain (contract-settled) coins have no UTXO ChainBackend: they
+        // settle through the account `SwapLeg` path, not a MultiBackend. Guard
+        // the choke point so the ~60 callers of `backend()` fail clearly rather
+        // than with a confusing "unsupported chain" from `chain_params`. The
+        // account leg is built via `crate::account::build_tvm_leg`, driven from
+        // `tick_one_inner` (P2 increment 4), not from here.
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(&chain.coin_id) {
+            anyhow::bail!(
+                "coin {:?} is account-chain settled and has no UTXO chain backend; \
+                 it is driven through the account swap leg",
+                chain.coin_id
+            );
+        }
         let urls = self.coins.get(&chain.coin_id).with_context(|| {
             format!(
                 "coin {:?} has no chain-data backend configured — set it up in Satchel \

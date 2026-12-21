@@ -28,6 +28,16 @@ anyhow = { workspace = true }
 thiserror = { workspace = true }
 hex = { workspace = true }
 
+# Account-chain (contract-settled) coins, e.g. USDT-on-TRON. OPTIONAL and behind
+# the `account-coins` feature, so the default shipping build does not compile the
+# adapter or its SDK tree (anychain-tron, …) and is byte-identical to before.
+# See docs/design/usdt-tron-p2-wiring.md.
+account-leg = { path = "../../account-leg", optional = true }
+
+[features]
+default = []
+account-coins = ["dep:account-leg"]
+
 [dev-dependencies]
 # examples/electrum_probe.rs parses the coin packs' connection tables.
 toml = { workspace = true }
