@@ -148,6 +148,69 @@ impl AccountCoin {
     }
 }
 
+// =============================================================================
+// Built-in account-coin catalog.
+//
+// The parallel of the UTXO `ChainDef` registry for account coins: the small set
+// of account coins this build knows, so the engine can answer `is_account_coin`
+// and resolve `AccountParams` without a pack file. Additive and isolated — the
+// UTXO registry is untouched, and the engine only *acts* on these when the
+// `account-coins` feature wires the dispatch (see
+// `docs/design/usdt-tron-p2-wiring.md`).
+//
+// Only the **testnet (Nile)** entry is populated, pointing at the real throwaway
+// contracts proven live (`spike/tron-rs-sign`). Mainnet is deliberately OMITTED
+// until the `PactHtlc` contract is deployed AND audited (design §6 / P1).
+// =============================================================================
+
+/// The TRON Nile deployment proven live in the spikes. The token is the
+/// throwaway Mock-USDT (6 dp); the HTLC is the unaudited throwaway `PactHtlc`.
+/// Correct for a TESTNET entry — these are the deployed test contracts.
+const BUILTIN_USDT_TRON: &str = r#"
+pack_version = 1
+kind = "tron-trc20"
+coin_id = "usdt-tron"
+display_name = "Tether USD (TRON)"
+symbol = "USDT"
+decimals = 6
+bip32_coin_type = 195
+
+[testnet]
+chain_id = "0xcd8690dc"
+token_contract = "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR"
+htlc_contract = "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea"
+finality_rule = "solid-block"
+locktime_skew_secs = 120
+"#;
+
+/// The account coins this build knows (parsed once). See the note above:
+/// testnet-only until mainnet is deployed + audited.
+pub fn builtin_account_coins() -> &'static [AccountCoin] {
+    use std::sync::OnceLock;
+    static CELL: OnceLock<Vec<AccountCoin>> = OnceLock::new();
+    CELL.get_or_init(|| vec![parse_account_pack(BUILTIN_USDT_TRON).expect("builtin usdt-tron pack")])
+}
+
+/// Is `coin_id` an account (contract-settled) coin rather than a UTXO coin?
+/// The engine's dispatch choke points (`Engine::backend` / `chain_params`) ask
+/// this to route a leg to the `AccountLeg` path instead of a UTXO `MultiBackend`.
+pub fn is_account_coin(coin_id: &str) -> bool {
+    builtin_account_coins().iter().any(|c| c.id == coin_id)
+}
+
+/// The account coin by id, if known.
+pub fn account_coin(coin_id: &str) -> Option<&'static AccountCoin> {
+    builtin_account_coins().iter().find(|c| c.id == coin_id)
+}
+
+/// The account params for `(coin_id, network)`, if the coin is known on it.
+pub fn account_lookup(
+    coin_id: &str,
+    network: crate::params::Network,
+) -> Option<&'static AccountParams> {
+    account_coin(coin_id).and_then(|c| c.params(network))
+}
+
 /// Parse + validate one account `coin.toml` into an [`AccountCoin`].
 pub fn parse_account_pack(toml_str: &str) -> Result<AccountCoin> {
     let c: AccountEntry = toml::from_str(toml_str).context("parsing account coin.toml")?;
@@ -308,6 +371,24 @@ locktime_skew_secs = 120
             let c = parse_account_pack(&USDT_TRON.replace(from, to)).unwrap();
             assert_ne!(c.fingerprint(Network::Mainnet).unwrap(), fp, "NOT changed by {from}");
         }
+    }
+
+    #[test]
+    fn builtin_catalog_knows_usdt_tron_on_nile_only() {
+        assert!(is_account_coin("usdt-tron"));
+        assert!(!is_account_coin("btc"));
+        assert!(!is_account_coin("btcx"));
+        let c = account_coin("usdt-tron").unwrap();
+        assert_eq!(c.family, AccountFamily::Tvm);
+        assert_eq!(c.decimals, 6);
+        assert_eq!(c.bip32_coin_type, 195);
+        // Testnet (Nile) is populated with the real deployed throwaway contracts.
+        let t = account_lookup("usdt-tron", Network::Testnet).unwrap();
+        assert_eq!(t.token_contract, "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR");
+        assert_eq!(t.htlc_contract, "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea");
+        assert_eq!(t.finality_rule, "solid-block");
+        // Mainnet is intentionally absent until deployed + audited.
+        assert!(account_lookup("usdt-tron", Network::Mainnet).is_none());
     }
 
     #[test]
