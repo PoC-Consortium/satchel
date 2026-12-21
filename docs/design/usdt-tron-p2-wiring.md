@@ -219,7 +219,16 @@ largest and most delicate; staged into sub-increments.
 > the account driver call (the driver supplies the per-leg `Htlc` via
 > `utxo_leg_htlc`, skipping `swap_params`). This keeps the F3 / adopt /
 > `FundingQueued` / history-classification / confirmed-only belts in ONE place.
-> Each extraction is behavior-preserving, re-proven by the all-UTXO suite.
+> Each extraction is behavior-preserving **by construction** — a verbatim move
+> of the body, no logic change. NOTE on verification: libswap's unit suite
+> exercises these money-path methods only on their error/guard paths and the
+> state machine, NOT the broadcast happy path (it calls `fund` twice, both
+> `unwrap_err`; never `redeem`/`refund`). So "default 201/201" confirms the
+> extraction compiles and the guard/state tests still pass — it is NOT an
+> end-to-end proof of the moved body. The authoritative behavioral check is the
+> **e2e regtest harness** (CI on PR to master; also runnable locally). As of
+> 4b-3e-2b it has NOT been run this session (no node), so the fund extractions
+> rest on construction + review until that harness runs.
 
 - **4b-3e-1 done (committed `c0b8dc7`):** `utxo_leg_htlc(rec, leg)` — the
   leg-local HTLC builder (byte-faithful to `SwapParams::htlc_a`/`htlc_b`), the
@@ -227,8 +236,9 @@ largest and most delicate; staged into sub-increments.
 - **4b-3e-2a done (committed `f0a2d6b`):** extracted `fund`'s leg-local body
   into `fund_utxo_leg_body(rec, leg, chain, htlc, amount, swap)`; `fund` keeps
   `swap_params` + the role/state gate + the participant §7.4/reorg pre-check,
-  then delegates. Pure refactor — default 201/201 unchanged proves it; feature
-  221/221. No account caller yet.
+  then delegates. Verbatim move (behavior-preserving by construction); default
+  201/201 and feature 221/221 green (guard/state coverage, not the broadcast
+  body — see the verification note above). No account caller yet.
 - **4b-3e-2b done (committed `ef6f6c0`):** `fund_utxo_leg_of_mixed` wires the
   driver's fund arm (`(Initiator,Accepted)|(Participant,FundedA)`, non-account
   leg) to `fund_utxo_leg_body` via `utxo_leg_htlc`. Also extracted
