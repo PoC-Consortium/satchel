@@ -211,19 +211,37 @@ pub fn account_leg_terms(rec: &crate::store::SwapRecord, leg: char) -> Result<Le
     )
 }
 
-/// A minimal v1 [`crate::store::SwapRecord`] for a BTC(UTXO, leg A) ↔
-/// USDT-TRON(account, leg B) swap on Nile, for the engine's account-driver
-/// tests. `swap_index = Some(i)` makes it an initiator record (counter keys),
-/// `None` a participant record (anchored keys). Lives at module scope (not in
-/// the inner `tests` mod) so `engine`'s tests can reuse it.
+/// A minimal v1 [`crate::store::SwapRecord`] for a mixed BTC(UTXO) ↔
+/// USDT-TRON(account) swap on Nile, for the engine's account-driver tests, with
+/// the account leg on side `'b'` (BTC = leg A). `swap_index = Some(i)` makes it
+/// an initiator record (counter keys), `None` a participant record (anchored
+/// keys). Lives at module scope (not in the inner `tests` mod) so `engine`'s
+/// tests can reuse it.
 #[cfg(test)]
 pub(crate) fn sample_account_record(swap_index: Option<u32>) -> crate::store::SwapRecord {
+    sample_account_record_side(swap_index, 'b')
+}
+
+/// As [`sample_account_record`], but with the account leg (USDT-TRON) on the
+/// chosen side (`'a'` or `'b'`); the other leg is BTC (UTXO). Lets the driver
+/// tests cover both mixed layouts (our fund leg account vs. our claim leg
+/// account).
+#[cfg(test)]
+pub(crate) fn sample_account_record_side(
+    swap_index: Option<u32>,
+    account_side: char,
+) -> crate::store::SwapRecord {
     use crate::messages::ChainRef;
     use crate::swap::{Role, State};
     // Compressed secp256k1 pubkeys for sk=1 and sk=2, and H = SHA256(sk=1·G ser).
     const PK1: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
     const PK2: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
     const H: &str = "78445fd4582c78526f83ecaeee3631ad4cb6dd429b3d0b29b0fa56289ebf5991";
+    let (coin_a, coin_b) = if account_side == 'a' {
+        ("usdt-tron", "btc")
+    } else {
+        ("btc", "usdt-tron")
+    };
     crate::store::SwapRecord {
         swap_id: "s1".into(),
         role: if swap_index.is_some() {
@@ -235,11 +253,11 @@ pub(crate) fn sample_account_record(swap_index: Option<u32>) -> crate::store::Sw
         created_at: 1_700_000_000,
         swap_index,
         chain_a: ChainRef {
-            coin_id: "btc".into(),
+            coin_id: coin_a.into(),
             network: Network::Testnet,
         },
         chain_b: ChainRef {
-            coin_id: "usdt-tron".into(),
+            coin_id: coin_b.into(),
             network: Network::Testnet,
         },
         amount_a: 1,

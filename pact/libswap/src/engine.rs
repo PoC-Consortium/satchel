@@ -1205,11 +1205,15 @@ impl Engine {
     /// `SwapLeg` verbs ([`Self::account_swap_leg`]) and the UTXO leg through
     /// leg-local primitives, keeping the hardened whole-swap helpers untouched.
     ///
-    /// The arm-by-arm v1 state machine lands incrementally (4b-3b+). Until then
-    /// this is a typed, non-erroring hold that proves the dispatch seam end to
-    /// end: it builds the account leg (real `TvmLeg`, or a test mock) so the
-    /// engine→adapter path is exercised, and reports progress without touching
-    /// funds. Feature-gated: absent in the default build.
+    /// v1 role/leg convention (spec §6): Alice (initiator) funds leg A and
+    /// redeems leg B; Bob (participant) funds leg B and redeems leg A. The
+    /// preimage `s` is revealed on leg B (Alice's redeem) and extracted from
+    /// there by Bob to redeem leg A.
+    ///
+    /// The arms land incrementally. 4b-3b implements **funding our leg when it
+    /// is the account leg**; the remaining arms (UTXO-leg funding, verify, claim,
+    /// reveal-watch, refund, nurse) are typed, non-erroring holds until 4b-3c+.
+    /// Feature-gated: absent in the default build.
     #[cfg(feature = "account-coins")]
     fn tick_account_swap(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
         // Settled retirement, mirroring the UTXO path's first guard: a buried
@@ -1219,21 +1223,95 @@ impl Engine {
                 .meta_del(&format!("claim_pending:{}", rec.swap_id))?;
             return Ok(None);
         }
-        let leg = Self::account_leg_side(rec);
-        let detail = match self.account_swap_leg(rec, leg) {
-            Ok(adapter) => format!(
-                "account leg '{leg}' ready on {} in state {:?} (driver arms land in 4b-3b)",
-                adapter.coin_id(),
-                rec.state
-            ),
-            // An incomplete handshake (no counterparty key yet) is a normal early
-            // state, not a tick failure — hold rather than error.
-            Err(e) => format!("account leg '{leg}' not yet buildable: {e:#}"),
+
+        // The leg this party funds: Alice funds leg A, Bob funds leg B (§6).
+        let fund_leg = match rec.role {
+            Role::Initiator => 'a',
+            Role::Participant => 'b',
         };
+        let hold = |detail: String| -> Result<Option<TickEvent>> {
+            Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "account-leg".into(),
+                detail,
+            }))
+        };
+
+        match (rec.role, rec.state) {
+            // Fund our leg as soon as the handshake lets us: Alice once the
+            // offer is Accepted, Bob once he has verified Alice's leg-A funding
+            // (FundedA). When our fund leg is the account leg, drive it through
+            // `SwapLeg`; when it is the UTXO leg, leg-local funding lands in
+            // 4b-3c.
+            (Role::Initiator, State::Accepted) | (Role::Participant, State::FundedA) => {
+                if crate::account::is_account_leg(rec, fund_leg) {
+                    self.fund_account_leg(rec, fund_leg)
+                } else {
+                    hold(format!("UTXO funding of leg '{fund_leg}' pending (4b-3c)"))
+                }
+            }
+            _ => hold(format!(
+                "account swap in state {:?} (role {:?}): driver arm pending (4b-3c+)",
+                rec.state, rec.role
+            )),
+        }
+    }
+
+    /// Fund the account leg `'a'`/`'b'` of `rec` through `SwapLeg`, idempotently,
+    /// and advance the record's state (leg A → `FundedA`, leg B → `FundedB`) —
+    /// the account-leg counterpart of the UTXO `fund()`'s per-leg body.
+    ///
+    /// Safety mirrors `fund()`:
+    /// - the §5 drive belt: a followed record never commits funds;
+    /// - idempotency: `verify_funding` (self-verifying — it re-checks the terms)
+    ///   is consulted first; if the HTLC is already on-chain (a crash before we
+    ///   persisted, a same-seed machine) we ADOPT it rather than fund a second
+    ///   time. The TRON HTLC also rejects a duplicate `newSwap` for the same
+    ///   `swap_id` at the contract, so a residual retry cannot double-lock;
+    /// - the gas preflight fails closed unless there is enough TRX/energy for the
+    ///   claim AND the refund (funds-trap guard).
+    #[cfg(feature = "account-coins")]
+    fn fund_account_leg(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "refusing to fund the account leg of swap {}: it belongs to another \
+             machine (followed, not driven) — take it over first",
+            rec.swap_id
+        );
+        let terms = crate::account::account_leg_terms(rec, leg)?;
+        let adapter = self.account_swap_leg(rec, leg)?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        let (existing, _finality) = adapter.verify_funding(&terms).map_err(to_anyhow)?;
+        let adopted = existing.is_some();
+        if !adopted {
+            adapter.preflight(&terms).map_err(to_anyhow)?;
+            adapter.fund(&terms).map_err(to_anyhow)?;
+        }
+
+        let mut updated = rec.clone();
+        updated.state = match leg {
+            'a' => State::FundedA,
+            _ => State::FundedB,
+        };
+        self.store.put(&updated)?;
         Ok(Some(TickEvent {
             swap_id: rec.swap_id.clone(),
-            action: "account-leg".into(),
-            detail,
+            action: if adopted {
+                "account-fund-adopt"
+            } else {
+                "account-fund"
+            }
+            .into(),
+            detail: format!(
+                "{} account leg '{leg}' on {}",
+                if adopted {
+                    "adopted existing"
+                } else {
+                    "funded"
+                },
+                adapter.coin_id()
+            ),
         }))
     }
 
@@ -13313,23 +13391,19 @@ mod tests {
         let (engine, dir) = engine_with("account-route", None);
         super::set_account_leg_hook(Box::new(|_rec, _leg| Box::new(RoutingMock)));
 
+        // A Created record does not act yet (handshake incomplete) → it lands on
+        // the typed hold arm, never the UTXO arms (which would panic on the
+        // account coin's missing ChainParams), and never touches the mock's
+        // fund/claim verbs.
         let rec = crate::account::sample_account_record(Some(0));
-
-        // The inner tick routes away and reports the account hold (it never
-        // enters the UTXO arms, which would panic on the missing ChainParams).
         let ev = engine
             .tick_one_inner(&rec)
             .unwrap()
             .expect("account tick event");
         assert_eq!(ev.action, "account-leg");
         assert!(
-            ev.detail.contains("usdt-tron"),
+            ev.detail.contains("state Created"),
             "detail was {:?}",
-            ev.detail
-        );
-        assert!(
-            ev.detail.contains("'b'"),
-            "account leg should be side b, detail {:?}",
             ev.detail
         );
 
@@ -13337,6 +13411,247 @@ mod tests {
         let mut settled = rec.clone();
         settled.settled = true;
         assert!(engine.tick_one_inner(&settled).unwrap().is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // A stateful in-memory `SwapLeg` shared across `account_swap_leg` rebuilds
+    // (the engine rebuilds the leg each tick), so funding done in one tick is
+    // visible to the next. The test holds an `Rc` to the same state to drive the
+    // clock and assert the verb order. Models the TRON HTLC closely enough for
+    // the driver: fund locks it, claim publishes a SHA256-checked preimage,
+    // refund is clock-gated. The real `TvmLeg` is proven live on Nile.
+    #[cfg(feature = "account-coins")]
+    #[derive(Default)]
+    struct MockState {
+        now: u64,
+        funded: Option<account_leg::FundingRef>,
+        funding_final: bool,
+        revealed: Option<account_leg::Preimage>,
+        refunded: bool,
+        calls: Vec<&'static str>,
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[derive(Clone)]
+    struct SharedMock {
+        st: std::rc::Rc<std::cell::RefCell<MockState>>,
+    }
+
+    #[cfg(feature = "account-coins")]
+    impl SharedMock {
+        fn new(now: u64) -> Self {
+            SharedMock {
+                st: std::rc::Rc::new(std::cell::RefCell::new(MockState {
+                    now,
+                    ..Default::default()
+                })),
+            }
+        }
+        /// Install this mock as the thread-local factory and return a handle to
+        /// its shared state for assertions.
+        fn install(now: u64) -> SharedMock {
+            let mock = SharedMock::new(now);
+            let handle = mock.clone();
+            super::set_account_leg_hook(Box::new(move |_rec, _leg| Box::new(mock.clone())));
+            handle
+        }
+        fn calls(&self) -> Vec<&'static str> {
+            self.st.borrow().calls.clone()
+        }
+        fn id(t: &account_leg::LegTerms) -> [u8; 32] {
+            let r = match &t.refunder {
+                account_leg::Party::Account20(a) => *a,
+                _ => [0u8; 20],
+            };
+            let c = match &t.claimant {
+                account_leg::Party::Account20(a) => *a,
+                _ => [0u8; 20],
+            };
+            account_leg::abi::swap_id(t.hashlock, r, c, t.amount, t.locktime)
+        }
+    }
+
+    #[cfg(feature = "account-coins")]
+    impl account_leg::SwapLeg for SharedMock {
+        fn coin_id(&self) -> &str {
+            "usdt-tron"
+        }
+        fn preflight(&self, _t: &account_leg::LegTerms) -> account_leg::Result<()> {
+            self.st.borrow_mut().calls.push("preflight");
+            Ok(())
+        }
+        fn fund(&self, t: &account_leg::LegTerms) -> account_leg::Result<account_leg::FundingRef> {
+            let mut st = self.st.borrow_mut();
+            st.calls.push("fund");
+            let fr = account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: Self::id(t),
+            };
+            st.funded = Some(fr.clone());
+            Ok(fr)
+        }
+        fn verify_funding(
+            &self,
+            _t: &account_leg::LegTerms,
+        ) -> account_leg::Result<(Option<account_leg::FundingRef>, account_leg::Finality)> {
+            self.st.borrow_mut().calls.push("verify_funding");
+            let st = self.st.borrow();
+            let fin = match (&st.funded, st.funding_final) {
+                (None, _) => account_leg::Finality::Absent,
+                (Some(_), true) => account_leg::Finality::Final,
+                (Some(_), false) => account_leg::Finality::Pending,
+            };
+            Ok((st.funded.clone(), fin))
+        }
+        fn claim(
+            &self,
+            t: &account_leg::LegTerms,
+            s: &account_leg::Preimage,
+        ) -> account_leg::Result<account_leg::Settlement> {
+            let mut st = self.st.borrow_mut();
+            st.calls.push("claim");
+            use bitcoin::hashes::{sha256, Hash};
+            if sha256::Hash::hash(s).to_byte_array() != t.hashlock {
+                return Err(account_leg::LegError::BadPreimage);
+            }
+            st.revealed = Some(*s);
+            Ok(account_leg::Settlement {
+                txid: vec![0xc1; 32],
+            })
+        }
+        fn watch_for_reveal(
+            &self,
+            _t: &account_leg::LegTerms,
+        ) -> account_leg::Result<Option<account_leg::Preimage>> {
+            self.st.borrow_mut().calls.push("watch_for_reveal");
+            Ok(self.st.borrow().revealed)
+        }
+        fn refund(
+            &self,
+            t: &account_leg::LegTerms,
+        ) -> account_leg::Result<account_leg::Settlement> {
+            let mut st = self.st.borrow_mut();
+            st.calls.push("refund");
+            if st.now < t.locktime {
+                return Err(account_leg::LegError::Bad("timelock not reached".into()));
+            }
+            st.refunded = true;
+            Ok(account_leg::Settlement {
+                txid: vec![0xf1; 32],
+            })
+        }
+        fn nurse(
+            &self,
+            _s: &account_leg::Settlement,
+        ) -> account_leg::Result<account_leg::Finality> {
+            self.st.borrow_mut().calls.push("nurse");
+            Ok(account_leg::Finality::Final)
+        }
+    }
+
+    // ---- 4b-3b: funding our leg when it is the account leg -------------------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_funds_the_account_leg_b() {
+        // Bob (participant) in FundedA, leg B = USDT-TRON (account): he funds the
+        // account leg and advances to FundedB, with the gas preflight first.
+        let (engine, dir) = engine_with("acct-fund-b", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-fund");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        // Idempotency probe, then the gas gate, then the lock.
+        assert_eq!(mock.calls(), vec!["verify_funding", "preflight", "fund"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_funds_the_account_leg_a() {
+        // Alice (initiator) in Accepted, leg A = USDT-TRON (account): she funds
+        // the account leg and advances to FundedA.
+        let (engine, dir) = engine_with("acct-fund-a", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a');
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-fund");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding", "preflight", "fund"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn account_funding_is_idempotent_adopt_not_double_fund() {
+        // If the account HTLC is already on-chain (crash before we persisted, or
+        // a same-seed machine), the driver ADOPTS it: it advances state WITHOUT
+        // a second fund. Pre-seed the mock as funded, then tick.
+        let (engine, dir) = engine_with("acct-fund-adopt", None);
+        let mock = SharedMock::install(1_000);
+        mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
+            contract: [9u8; 20],
+            id: [7u8; 32],
+        });
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-fund-adopt");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        // Only the idempotency probe ran — no preflight, no second fund.
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn followed_account_record_never_funds() {
+        // The §5 drive belt: a record this machine only FOLLOWS (foreign scope,
+        // not adopted) must never commit funds.
+        let (mut engine, dir) = engine_with("acct-fund-follow", None);
+        engine.machine_scope = crate::keys::DeriveScope(0xABCD);
+        let _mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        rec.derive_scope = 0x9999; // foreign → followed
+        rec.adopted = false;
+        engine.store.put(&rec).unwrap();
+
+        assert!(engine.tick_one_inner(&rec).is_err());
+        // Unchanged: still FundedA, nothing funded.
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();
