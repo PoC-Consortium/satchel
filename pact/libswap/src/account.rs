@@ -137,6 +137,15 @@ pub fn build_tvm_leg_v1(
 // claims). So on a leg, `refunder` = its funder, `claimant` = its receiver.
 // =============================================================================
 
+/// `SHA256(preimage) == hashlock` — the v1 hashlock invariant (spec §10;
+/// `htlc.rs:243`). A belt the account driver re-checks before revealing `s`
+/// and after reading a revealed `s` back, in addition to the adapter's own
+/// check inside `claim`.
+pub fn sha256_eq(preimage: &[u8; 32], hashlock: &[u8; 32]) -> bool {
+    use bitcoin::hashes::{sha256, Hash};
+    &sha256::Hash::hash(preimage).to_byte_array() == hashlock
+}
+
 fn parse_hash32(hex_h: &str) -> Result<[u8; 32]> {
     let v = hex::decode(hex_h).context("hash_h not hex")?;
     ensure!(v.len() == 32, "hash_h must be 32 bytes, got {}", v.len());

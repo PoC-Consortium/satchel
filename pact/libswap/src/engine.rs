@@ -1247,11 +1247,31 @@ impl Engine {
                 if crate::account::is_account_leg(rec, fund_leg) {
                     self.fund_account_leg(rec, fund_leg)
                 } else {
-                    hold(format!("UTXO funding of leg '{fund_leg}' pending (4b-3c)"))
+                    hold(format!("UTXO funding of leg '{fund_leg}' pending (4b-3e)"))
+                }
+            }
+            // Alice, both legs funded: redeem leg B with the seed preimage `s`,
+            // revealing it. When leg B is the account leg, claim it; the UTXO
+            // redeem of leg B lands in 4b-3e. (The §7.4 reveal-deadline fallback
+            // to the T1 refund is wired with the mixed clock in 4b-3f.)
+            (Role::Initiator, State::FundedB) => {
+                if crate::account::is_account_leg(rec, 'b') {
+                    self.claim_account_leg_b_initiator(rec)
+                } else {
+                    hold("UTXO redeem of leg B pending (4b-3e)".into())
+                }
+            }
+            // Alice's reveal is out: complete once it reaches solid-block
+            // finality on the account leg.
+            (Role::Initiator, State::RedeemedB) => {
+                if crate::account::is_account_leg(rec, 'b') {
+                    self.complete_account_redeem_initiator(rec)
+                } else {
+                    hold("UTXO leg-B redeem finality pending (4b-3e)".into())
                 }
             }
             _ => hold(format!(
-                "account swap in state {:?} (role {:?}): driver arm pending (4b-3c+)",
+                "account swap in state {:?} (role {:?}): driver arm pending (4b-3d+)",
                 rec.state, rec.role
             )),
         }
@@ -1312,6 +1332,99 @@ impl Engine {
                 },
                 adapter.coin_id()
             ),
+        }))
+    }
+
+    /// Alice redeems the account leg B with the seed preimage `s`, revealing it
+    /// (spec §9.3). The account-leg counterpart of `redeem()`'s initiator body.
+    /// Advances `FundedB → RedeemedB`, stashing `s` and the claim txid in the
+    /// coin-agnostic `preimage` / `final_txid` fields.
+    ///
+    /// Idempotency: `watch_for_reveal` (which re-checks `sha256(s)==H`) is
+    /// consulted first — only the claimant (us) can reveal on leg B, so an
+    /// existing reveal means a prior attempt already claimed; we ADOPT it rather
+    /// than claim twice (the contract would reject the second claim anyway). The
+    /// §5 drive belt still applies: a followed record never spends.
+    #[cfg(feature = "account-coins")]
+    fn claim_account_leg_b_initiator(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot redeem a followed swap {}",
+            rec.swap_id
+        );
+        let terms = crate::account::account_leg_terms(rec, 'b')?;
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        let seed = self.store.seed()?;
+        let s = seed.preimage(
+            DeriveScope(rec.derive_scope),
+            rec.swap_index
+                .context("initiator record missing its swap index")?,
+        )?;
+        // Belt: our own preimage must hash to the lock we are about to open.
+        anyhow::ensure!(
+            crate::account::sha256_eq(&s, &terms.hashlock),
+            "refusing to reveal: sha256(s) != H for swap {}",
+            rec.swap_id
+        );
+
+        let (action, claim_txid) = match adapter.watch_for_reveal(&terms).map_err(to_anyhow)? {
+            Some(_) => ("account-redeem-adopt", None),
+            None => {
+                let settlement = adapter.claim(&terms, &s).map_err(to_anyhow)?;
+                ("account-auto-redeem", Some(hex::encode(&settlement.txid)))
+            }
+        };
+
+        let mut updated = rec.clone();
+        updated.preimage = Some(hex::encode(s));
+        if let Some(txid) = &claim_txid {
+            updated.final_txid = Some(txid.clone());
+        }
+        updated.state = State::RedeemedB;
+        self.store.put(&updated)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: action.into(),
+            detail: format!(
+                "revealed s on account leg B of {}{}",
+                adapter.coin_id(),
+                claim_txid
+                    .map(|t| format!(" (claim {t})"))
+                    .unwrap_or_default()
+            ),
+        }))
+    }
+
+    /// Alice's reveal is out on the account leg B; complete the swap once the
+    /// claim reaches solid-block finality (spec §9.5 completion gate — the T1
+    /// refund of leg A stays armed until this point). Mirrors the UTXO
+    /// `(Initiator, RedeemedB)` arm's n_b-deep → `Completed` + `settled`.
+    #[cfg(feature = "account-coins")]
+    fn complete_account_redeem_initiator(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let txid_hex = rec.final_txid.clone().unwrap_or_default();
+        let settlement = account_leg::Settlement {
+            txid: hex::decode(&txid_hex).unwrap_or_default(),
+        };
+        if adapter.nurse(&settlement).map_err(to_anyhow)? == account_leg::Finality::Final {
+            let mut updated = rec.clone();
+            updated.state = State::Completed;
+            updated.settled = true; // solid-block-final on leg B: watch retired
+            self.store.put(&updated)?;
+            let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "completed".into(),
+                detail: txid_hex,
+            }));
+        }
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "account-leg".into(),
+            detail: "awaiting solid-block finality of the account claim".into(),
         }))
     }
 
@@ -13652,6 +13765,76 @@ mod tests {
             engine.store.get(&rec.swap_id).unwrap().state,
             State::FundedA
         );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3c: initiator redeems the account leg B + completes --------------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_claims_account_leg_b_and_completes() {
+        let (engine, dir) = engine_with("acct-claim-b", None);
+        let mock = SharedMock::install(1_000);
+
+        // The initiator's hashlock H = SHA256(seed preimage), so the real derived
+        // `s` opens the lock (the belt and the mock's SHA256 check both pass).
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        let h = sha256::Hash::hash(&s).to_byte_array();
+
+        let mut rec = crate::account::sample_account_record(Some(0)); // initiator, leg B account
+        rec.hash_h = hex::encode(h);
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        // Redeem: reveal s, advance to RedeemedB, store preimage + claim txid.
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-auto-redeem");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::RedeemedB);
+        assert_eq!(after.preimage.as_deref(), Some(hex::encode(s).as_str()));
+        assert!(after.final_txid.is_some());
+        assert_eq!(mock.calls(), vec!["watch_for_reveal", "claim"]);
+
+        // Complete: solid-block finality on the account claim → Completed+settled.
+        let ev2 = engine.tick_one_inner(&after).unwrap().expect("event2");
+        assert_eq!(ev2.action, "completed");
+        let done = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(done.state, State::Completed);
+        assert!(done.settled);
+        assert_eq!(*mock.calls().last().unwrap(), "nurse");
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_adopts_an_existing_account_reveal_without_reclaiming() {
+        // If leg B already shows our reveal (a crash after the claim broadcast
+        // but before we persisted), the driver adopts it — no second claim.
+        let (engine, dir) = engine_with("acct-claim-adopt", None);
+        let mock = SharedMock::install(1_000);
+
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        mock.st.borrow_mut().revealed = Some(s); // reveal already on-chain
+
+        let mut rec = crate::account::sample_account_record(Some(0));
+        rec.hash_h = hex::encode(sha256::Hash::hash(&s).to_byte_array());
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-redeem-adopt");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::RedeemedB);
+        assert_eq!(after.preimage.as_deref(), Some(hex::encode(s).as_str()));
+        // Only the reveal probe ran — no claim.
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();
