@@ -8,8 +8,8 @@
 //! `tick_one_inner` dispatch (increment 4) come later; see
 //! `docs/design/usdt-tron-p2-wiring.md`.
 
-use account_leg::TvmLeg;
-use anyhow::{ensure, Context, Result};
+use account_leg::{LegTerms, Party, TvmLeg};
+use anyhow::{bail, ensure, Context, Result};
 use pact_coins::account::{self, AccountCoin, AccountFamily};
 use pact_coins::params::Network;
 
@@ -69,10 +69,108 @@ pub fn build_tvm_leg_v1(
     Ok(leg.with_key(sk.secret_bytes()))
 }
 
+// =============================================================================
+// Record -> LegTerms bridge (P2 increment 4, the heart of the integration).
+//
+// A SwapRecord is largely coin-agnostic (hash_h, amounts, t1/t2, and the four
+// secp256k1 participant pubkeys). An account leg's parties are TRON addresses
+// derived from those SAME pubkeys. These functions project one leg of a record
+// into the chain-neutral `LegTerms` the account `SwapLeg` consumes.
+//
+// v1 role/timelock convention (spec/protocol.md §6): Alice funds leg A (refund
+// timelock T1, Bob claims); Bob funds leg B (refund timelock T2 < T1, Alice
+// claims). So on a leg, `refunder` = its funder, `claimant` = its receiver.
+// =============================================================================
+
+fn parse_hash32(hex_h: &str) -> Result<[u8; 32]> {
+    let v = hex::decode(hex_h).context("hash_h not hex")?;
+    ensure!(v.len() == 32, "hash_h must be 32 bytes, got {}", v.len());
+    let mut o = [0u8; 32];
+    o.copy_from_slice(&v);
+    Ok(o)
+}
+
+fn party_from_pubkey_hex(pk_hex: &str) -> Result<Party> {
+    let bytes = hex::decode(pk_hex).context("participant pubkey not hex")?;
+    let a20 = account_leg::tvm::addr20_from_pubkey(&bytes).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    Ok(Party::Account20(a20))
+}
+
+/// Build `LegTerms` from explicit parts (keeps the mapping trivially testable).
+#[allow(clippy::too_many_arguments)]
+pub fn leg_terms_from_parts(
+    coin_id: &str,
+    hash_h_hex: &str,
+    amount: u64,
+    locktime: u32,
+    refunder_pubkey_hex: &str,
+    claimant_pubkey_hex: &str,
+) -> Result<LegTerms> {
+    Ok(LegTerms {
+        coin_id: coin_id.to_string(),
+        hashlock: parse_hash32(hash_h_hex)?,
+        amount: amount as u128,
+        locktime: locktime as u64,
+        refunder: party_from_pubkey_hex(refunder_pubkey_hex)?,
+        claimant: party_from_pubkey_hex(claimant_pubkey_hex)?,
+    })
+}
+
+/// Project leg `'a'` or `'b'` of a stored [`crate::store::SwapRecord`] into
+/// `LegTerms`. Errors if the leg's counterparty key is not yet known (pre-accept)
+/// or the leg is not an account coin.
+pub fn account_leg_terms(rec: &crate::store::SwapRecord, leg: char) -> Result<LegTerms> {
+    let (coin_id, amount, locktime, refunder_pk, claimant_pk) = match leg {
+        'a' => (
+            &rec.chain_a.coin_id,
+            rec.amount_a,
+            rec.t1,
+            rec.alice_refund_pubkey_a.clone(),
+            rec.bob_redeem_pubkey_a.clone().context("leg A claimant (bob_redeem_pubkey_a) not yet known")?,
+        ),
+        'b' => (
+            &rec.chain_b.coin_id,
+            rec.amount_b,
+            rec.t2,
+            rec.bob_refund_pubkey_b.clone().context("leg B refunder (bob_refund_pubkey_b) not yet known")?,
+            rec.alice_redeem_pubkey_b.clone(),
+        ),
+        _ => bail!("leg must be 'a' or 'b', got {leg:?}"),
+    };
+    ensure!(
+        account::is_account_coin(coin_id),
+        "leg {leg} coin {coin_id:?} is not an account coin"
+    );
+    leg_terms_from_parts(coin_id, &rec.hash_h, amount, locktime, &refunder_pk, &claimant_pk)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use account_leg::AccountLeg;
+
+    // Compressed secp256k1 pubkeys for sk=1 and sk=2 (well-known test vectors).
+    const PK1: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    const PK2: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+    const H: &str = "78445fd4582c78526f83ecaeee3631ad4cb6dd429b3d0b29b0fa56289ebf5991";
+
+    #[test]
+    fn leg_terms_wire_parties_and_locktime() {
+        let t = leg_terms_from_parts("usdt-tron", H, 100_000_000, 0x6b28f519, PK1, PK2).unwrap();
+        assert_eq!(t.amount, 100_000_000u128);
+        assert_eq!(t.locktime, 0x6b28f519u64);
+        assert_eq!(hex::encode(t.hashlock), H);
+        // refunder derives from PK1, claimant from PK2 — and they differ.
+        let (r, c) = (
+            match &t.refunder { Party::Account20(a) => *a, _ => panic!() },
+            match &t.claimant { Party::Account20(a) => *a, _ => panic!() },
+        );
+        assert_ne!(r, c);
+        // Pin PK1's account (sk=1): the well-known address for private key 1
+        // (0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf) — the same 20 bytes TRON
+        // uses, confirming the pubkey→account derivation.
+        assert_eq!(hex::encode(r), "7e5f4552091a69125d5dfcb7b8c2659029395bdf");
+    }
 
     #[test]
     fn builds_the_nile_tvm_leg_from_catalog() {

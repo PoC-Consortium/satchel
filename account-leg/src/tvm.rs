@@ -292,6 +292,21 @@ impl AccountLeg for TvmLeg {
 
 // --- small utils -------------------------------------------------------------
 
+/// The 20-byte TRON/TVM account identity from a secp256k1 public key (the swap
+/// participant key the record carries): `keccak256(uncompressed[1..])[12..]`.
+/// Accepts compressed (33) or uncompressed (65) SEC1 bytes. This is how a v1
+/// swap's participant pubkey maps to its address on an account leg — the same
+/// key material as the UTXO HTLC, re-encoded for the account family.
+pub fn addr20_from_pubkey(pubkey: &[u8]) -> Result<[u8; 20]> {
+    let pk = libsecp256k1::PublicKey::parse_slice(pubkey, None)
+        .map_err(|e| LegError::Bad(format!("bad secp256k1 pubkey: {e}")))?;
+    let uncompressed = pk.serialize(); // 65 bytes, 0x04 ‖ X ‖ Y
+    let h = crate::abi::keccak256(&uncompressed[1..]);
+    let mut o = [0u8; 20];
+    o.copy_from_slice(&h[12..]);
+    Ok(o)
+}
+
 /// Decode a base58check TRON address (`T...`) to its 20-byte account identity.
 pub fn addr20_from_base58(s: &str) -> Result<[u8; 20]> {
     use std::str::FromStr;
@@ -322,6 +337,26 @@ mod tests {
         let mut b = [0u8; 20];
         b[19] = 2;
         assert_eq!(TvmLeg::b58(b), "T9yD14Nj9j7xAB4dbGeiX9h8unkKT76qbH");
+    }
+
+    #[test]
+    fn pubkey_to_address_agrees_with_secret_key_derivation() {
+        // addr20_from_pubkey(pubkey(sk)) must equal the address TvmLeg derives
+        // straight from sk — the two derivations are the same account.
+        for byte in [1u8, 2, 7, 200] {
+            let mut raw = [0u8; 32];
+            raw[31] = byte;
+            let sk = SecretKey::parse(&raw).unwrap();
+            let pk = libsecp256k1::PublicKey::from_secret_key(&sk);
+            let from_pub = addr20_from_pubkey(&pk.serialize_compressed()).unwrap();
+            let via_secret = {
+                let a = TronAddress::from_secret_key(&sk, &TronFormat::Standard).unwrap();
+                let mut o = [0u8; 20];
+                o.copy_from_slice(&a.as_bytes()[1..]);
+                o
+            };
+            assert_eq!(from_pub, via_secret, "mismatch for sk={byte}");
+        }
     }
 
     #[test]
