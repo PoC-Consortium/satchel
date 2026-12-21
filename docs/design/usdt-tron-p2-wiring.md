@@ -253,9 +253,18 @@ largest and most delicate; staged into sub-increments.
   re-verify (cross-leg; the sibling is the account leg); an adopted mixed swap
   fails closed in the F3 belt (`classify_v1_legs` is `None`) until that belt is
   made leg-aware — safe, and a fresh swap funds normally.
-- **4b-3e-3 redeem / 4b-3e-4 refund:** the same extraction for `redeem` and
-  `refund` (leg-local `build_redeem_tx` / `build_refund_tx`, `find_spend_witness`
-  + `extract_preimage` for Bob's leg-A `s` extraction when leg A is UTXO).
+- **4b-3e-3a done (committed `4c616b3`):** initiator reveals `s` on a UTXO leg B.
+  Extracted `redeem_utxo_leg_b_initiator_body(rec, htlc)` (verbatim; the §7.4
+  reveal-deadline guard now lives in the shared body, so neither caller can skip
+  it); `redeem_utxo_leg_b_of_mixed_initiator` wires `(Initiator, FundedB)` for a
+  non-account leg B. Advances `FundedB → RedeemedB`. Default 201/201; feature
+  223/223 with a routing test. (Verification caveat as above — e2e pending.)
+- **4b-3e-3b next:** the leg-B-UTXO burial to `Completed` (the
+  `(Initiator, RedeemedB)` hold), and the participant leg-A UTXO redeem — Bob,
+  having extracted `s` from the account leg B (`watch_account_leg_b_participant`
+  stored it), spends UTXO leg A via the shared redeem body.
+- **4b-3e-4 refund:** extract `refund`'s leg-local body the same way
+  (`build_refund_tx`, nLockTime = T); wire the UTXO-leg refund arms.
 - **4b-3f — cross-leg glue + finality clocks.** The mixed deadline clock (UTXO
   MTP on one leg, TRON block time on the account leg); the §7.4 reveal/fund
   deadlines across the two time sources; the optional `funded` courtesy message
