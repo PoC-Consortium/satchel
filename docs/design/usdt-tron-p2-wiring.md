@@ -104,6 +104,55 @@ the identical existing path. Arm-by-arm mapping (from the dispatch map):
 ### Increment 6 — harness + e2e (needs a TRON node: java-tron private net / Docker)
 - Deterministic cross-chain e2e (BTC-regtest ↔ TRON-private-net) in CI.
 
+## Increment 4 — progress + the architecture decision (2026-12-21)
+
+**Done (4a, 4b-1, 4b-2), all feature-gated, default build byte-identical:**
+- 4a: record→`LegTerms` bridge (`account_leg_terms`) + `addr20_from_pubkey`
+  (pinned to the private-key-1 address).
+- 4b-1: `MockLeg` (in-memory contract HTLC) + a choreography test driving the
+  account verb order (claim path + refund path) with no TRON node.
+- 4b-2: `Engine::account_swap_leg(rec, leg) -> Box<dyn SwapLeg>` (role-aware key
+  from the seed, via `account::build_tvm_leg_for_record`), + `is_account_leg` /
+  `record_has_account_leg`. Additive; not yet called from the tick.
+
+**Decision for 4b-3 — route-away, do NOT branch the existing arms.**
+Reading `fund` (engine.rs:5161) and the arms confirmed the v1 tick is pervasively
+UTXO-shaped: `swap_params`/`htlc_a/b`, `OutPoint`, `get_txout`,
+`find_spend_witness`, and it reads `htlc_b_txid` **as a `bitcoin::Txid`**. An
+account funding ref is `(contract, swap_id)`, not a txid/vout. Threading account
+branches through the ~6 arms that touch an account leg would edit the hardened
+path in many places and overload its fields.
+
+Instead: at the top of `tick_one_inner`, after loading `rec`:
+```rust
+#[cfg(feature = "account-coins")]
+if crate::account::record_has_account_leg(&rec) {
+    return self.tick_account_swap(&rec); // dedicated v1 driver
+}
+// existing all-UTXO arms, UNTOUCHED
+```
+`tick_account_swap` drives a BTC(UTXO)↔USDT(account) v1 swap: the account leg via
+`account_swap_leg` + `SwapLeg` verbs, the UTXO leg via the existing helpers
+(`self.fund`/`redeem`/`refund`/`backend`). The existing arms are never edited, so
+the battle-tested UTXO↔UTXO path cannot regress. Cost: a bounded, explicit
+account-case choreography (one function, fully mock-testable).
+
+**4b-3 steps (next focused push):**
+1. Store: add `#[serde(default)] account_funding: Option<AccountFundingRef>` (or
+   reuse `htlc_?_txid` carrying the swap-id hex + a sentinel vout) so the account
+   leg's `(contract, id)` is stored WITHOUT overloading the UTXO Txid reader.
+   An explicit field is cleaner.
+2. Mock-injection seam: a `#[cfg(test)]` hook so `account_swap_leg` can yield a
+   `MockLeg`, letting a constructed test `Engine` drive `tick_account_swap`
+   deterministically (no TRON node). Keep `Engine: Send+Sync` (thread-local hook
+   or an injected builder on the test Engine).
+3. Implement `tick_account_swap` arm by arm against the v1 state machine
+   (Created/Accepted→fund; FundedA/B→verify_funding/claim; reveal watch via
+   `watch_for_reveal`; refund after `block.timestamp>=T`+skew; nurse via
+   solid-block finality), each covered by a mock-driven test.
+4. Keep the UTXO leg of the mixed swap on the existing helpers; only the account
+   leg goes through `SwapLeg`.
+
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all
   terms; `watch_for_reveal` re-checks `sha256(s)==H`).
