@@ -44,6 +44,56 @@ pub fn build_tvm_leg(coin_id: &str, network: Network, endpoints: Vec<String>) ->
         .map_err(|e| anyhow::anyhow!(e.to_string()))
 }
 
+/// Is leg `'a'`/`'b'` of this record an account (contract-settled) coin?
+pub fn is_account_leg(rec: &crate::store::SwapRecord, leg: char) -> bool {
+    let coin = match leg {
+        'a' => &rec.chain_a.coin_id,
+        'b' => &rec.chain_b.coin_id,
+        _ => return false,
+    };
+    account::is_account_coin(coin)
+}
+
+/// Does this record have an account leg on either side? (The tick fast-path
+/// check: a pure UTXO↔UTXO swap takes the existing path untouched.)
+pub fn record_has_account_leg(rec: &crate::store::SwapRecord) -> bool {
+    is_account_leg(rec, 'a') || is_account_leg(rec, 'b')
+}
+
+/// Build the account leg for leg `'a'`/`'b'` of a record WITH its signing key,
+/// derived **role-aware** exactly like [`crate::engine`]'s `v1_swap_key`: the
+/// initiator's key rides its BIP32 counter (`swap_index`), the participant's is
+/// anchored to `hash_h`. So the account identity matches the party the swap
+/// already assigned. This is the production builder the engine dispatch uses.
+pub fn build_tvm_leg_for_record(
+    seed: &crate::keys::PactSeed,
+    rec: &crate::store::SwapRecord,
+    leg: char,
+    endpoints: Vec<String>,
+) -> Result<TvmLeg> {
+    let chain = match leg {
+        'a' => &rec.chain_a,
+        'b' => &rec.chain_b,
+        _ => bail!("leg must be 'a' or 'b', got {leg:?}"),
+    };
+    let coin = account::account_coin(&chain.coin_id)
+        .with_context(|| format!("{:?} is not a known account coin", chain.coin_id))?;
+    ensure!(
+        coin.family == AccountFamily::Tvm,
+        "only the TVM/TRON account family is wired today"
+    );
+    let ct = tvm_coin_type(coin, chain.network);
+    // Mirror engine::v1_swap_key: counter-based for the initiator, anchored for
+    // the participant.
+    let sk = match rec.swap_index {
+        Some(i) => seed.swap_secret_key(ct, crate::keys::DeriveScope(rec.derive_scope), i),
+        None => seed.swap_secret_key_anchored(ct, &parse_hash32(&rec.hash_h)?),
+    }
+    .context("deriving the TRON account key from the seed")?;
+    let leg_obj = build_tvm_leg(&chain.coin_id, chain.network, endpoints)?;
+    Ok(leg_obj.with_key(sk.secret_bytes()))
+}
+
 /// Build the account leg WITH its signing key for a v1 swap (P2 increment 3).
 ///
 /// The key is derived from the Pact seed at the v1 **anchored** path (anchor =
@@ -327,6 +377,74 @@ mod tests {
     #[test]
     fn mainnet_is_absent_until_deployed_and_audited() {
         assert!(build_tvm_leg("usdt-tron", Network::Mainnet, vec!["x".into()]).is_err());
+    }
+
+    // A minimal record whose leg B is usdt-tron on Nile.
+    fn usdt_tron_record(swap_index: Option<u32>) -> crate::store::SwapRecord {
+        use crate::messages::ChainRef;
+        use crate::swap::{Role, State};
+        crate::store::SwapRecord {
+            swap_id: "s1".into(),
+            role: if swap_index.is_some() { Role::Initiator } else { Role::Participant },
+            state: State::Created,
+            created_at: 1_700_000_000,
+            swap_index,
+            chain_a: ChainRef { coin_id: "btc".into(), network: Network::Testnet },
+            chain_b: ChainRef { coin_id: "usdt-tron".into(), network: Network::Testnet },
+            amount_a: 1,
+            amount_b: 100_000_000,
+            hash_h: H.into(),
+            t1: 1_900_000_001,
+            t2: 1_900_000_000,
+            n_a: 1,
+            n_b: 1,
+            their_n_a: None,
+            their_n_b: None,
+            alice_refund_pubkey_a: PK1.into(),
+            alice_redeem_pubkey_b: PK2.into(),
+            bob_redeem_pubkey_a: Some(PK2.into()),
+            bob_refund_pubkey_b: Some(PK1.into()),
+            counterparty_identity: None,
+            htlc_a_txid: None,
+            htlc_a_vout: None,
+            htlc_b_txid: None,
+            htlc_b_vout: None,
+            htlc_a_height: None,
+            htlc_b_height: None,
+            preimage: None,
+            refund_tx_hex: None,
+            final_txid: None,
+            final_tx_hex: None,
+            last_action_height: 0,
+            derive_scope: 0,
+            adopted: false,
+            settled: false,
+            settlement_loss: false,
+        }
+    }
+
+    #[test]
+    fn record_keyed_builder_is_role_aware() {
+        let seed = crate::keys::PactSeed::from_seed(&[0x7u8; 32]).unwrap();
+        let eps = vec!["https://nile.trongrid.io".into()];
+
+        // Initiator (counter-based) and participant (anchored) derive DIFFERENT
+        // TRON accounts from the same seed+record — the v1 key split.
+        let init = build_tvm_leg_for_record(&seed, &usdt_tron_record(Some(0)), 'b', eps.clone()).unwrap();
+        let part = build_tvm_leg_for_record(&seed, &usdt_tron_record(None), 'b', eps.clone()).unwrap();
+        let a_init = init.funder_addr20().unwrap();
+        let a_part = part.funder_addr20().unwrap();
+        assert_ne!(a_init, a_part, "initiator counter key must differ from participant anchored key");
+
+        // Participant derivation matches the anchored convenience builder
+        // (same anchor = hash_h), proving the two agree.
+        let anchored = build_tvm_leg_v1(&seed, "usdt-tron", Network::Testnet, eps, &parse_hash32(H).unwrap()).unwrap();
+        assert_eq!(a_part, anchored.funder_addr20().unwrap());
+
+        // Leg A here is BTC (UTXO) — not an account leg.
+        assert!(is_account_leg(&usdt_tron_record(Some(0)), 'b'));
+        assert!(!is_account_leg(&usdt_tron_record(Some(0)), 'a'));
+        assert!(record_has_account_leg(&usdt_tron_record(Some(0))));
     }
 
     #[test]

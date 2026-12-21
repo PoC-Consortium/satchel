@@ -1148,6 +1148,33 @@ impl Engine {
         Ok(backend)
     }
 
+    /// Build the account-chain `SwapLeg` for leg `'a'`/`'b'` of a record, keyed
+    /// from the seed (role-aware, via `crate::account`). This is the dispatch the
+    /// account tick arms use in place of `backend()`; the UTXO path never reaches
+    /// it. Feature-gated, so it does not exist in the default build. (P2
+    /// increment 4b — `docs/design/usdt-tron-p2-wiring.md`.)
+    #[cfg(feature = "account-coins")]
+    #[allow(dead_code)] // wired into tick_one_inner's arms in P2 increment 4b-3
+    fn account_swap_leg(
+        &self,
+        rec: &SwapRecord,
+        leg: char,
+    ) -> Result<Box<dyn account_leg::SwapLeg>> {
+        let coin_id = match leg {
+            'a' => &rec.chain_a.coin_id,
+            'b' => &rec.chain_b.coin_id,
+            _ => anyhow::bail!("leg must be 'a' or 'b', got {leg:?}"),
+        };
+        let endpoints: Vec<String> = self
+            .coins
+            .get(coin_id)
+            .map(|s| s.split(',').map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect())
+            .unwrap_or_default();
+        let seed = self.store.seed()?;
+        let tvm = crate::account::build_tvm_leg_for_record(&seed, rec, leg, endpoints)?;
+        Ok(Box::new(account_leg::AccountSwapLeg(tvm)))
+    }
+
     /// Core-RPC-primary backend list (the node-backed shape): the primary —
     /// and any further Core URLs — are stateless per-call HTTP clients;
     /// Electrum secondaries come from the shared pool so their TCP+TLS
