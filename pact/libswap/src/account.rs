@@ -40,8 +40,13 @@ pub fn build_tvm_leg(coin_id: &str, network: Network, endpoints: Vec<String>) ->
         "only the TVM/TRON account family is wired today (coin {coin_id:?} is {:?})",
         coin.family
     );
-    TvmLeg::from_base58(coin_id.to_string(), endpoints, &p.token_contract, &p.htlc_contract)
-        .map_err(|e| anyhow::anyhow!(e.to_string()))
+    TvmLeg::from_base58(
+        coin_id.to_string(),
+        endpoints,
+        &p.token_contract,
+        &p.htlc_contract,
+    )
+    .map_err(|e| anyhow::anyhow!(e.to_string()))
 }
 
 /// Is leg `'a'`/`'b'` of this record an account (contract-settled) coin?
@@ -142,7 +147,8 @@ fn parse_hash32(hex_h: &str) -> Result<[u8; 32]> {
 
 fn party_from_pubkey_hex(pk_hex: &str) -> Result<Party> {
     let bytes = hex::decode(pk_hex).context("participant pubkey not hex")?;
-    let a20 = account_leg::tvm::addr20_from_pubkey(&bytes).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let a20 =
+        account_leg::tvm::addr20_from_pubkey(&bytes).map_err(|e| anyhow::anyhow!(e.to_string()))?;
     Ok(Party::Account20(a20))
 }
 
@@ -176,13 +182,17 @@ pub fn account_leg_terms(rec: &crate::store::SwapRecord, leg: char) -> Result<Le
             rec.amount_a,
             rec.t1,
             rec.alice_refund_pubkey_a.clone(),
-            rec.bob_redeem_pubkey_a.clone().context("leg A claimant (bob_redeem_pubkey_a) not yet known")?,
+            rec.bob_redeem_pubkey_a
+                .clone()
+                .context("leg A claimant (bob_redeem_pubkey_a) not yet known")?,
         ),
         'b' => (
             &rec.chain_b.coin_id,
             rec.amount_b,
             rec.t2,
-            rec.bob_refund_pubkey_b.clone().context("leg B refunder (bob_refund_pubkey_b) not yet known")?,
+            rec.bob_refund_pubkey_b
+                .clone()
+                .context("leg B refunder (bob_refund_pubkey_b) not yet known")?,
             rec.alice_redeem_pubkey_b.clone(),
         ),
         _ => bail!("leg must be 'a' or 'b', got {leg:?}"),
@@ -191,7 +201,77 @@ pub fn account_leg_terms(rec: &crate::store::SwapRecord, leg: char) -> Result<Le
         account::is_account_coin(coin_id),
         "leg {leg} coin {coin_id:?} is not an account coin"
     );
-    leg_terms_from_parts(coin_id, &rec.hash_h, amount, locktime, &refunder_pk, &claimant_pk)
+    leg_terms_from_parts(
+        coin_id,
+        &rec.hash_h,
+        amount,
+        locktime,
+        &refunder_pk,
+        &claimant_pk,
+    )
+}
+
+/// A minimal v1 [`crate::store::SwapRecord`] for a BTC(UTXO, leg A) ↔
+/// USDT-TRON(account, leg B) swap on Nile, for the engine's account-driver
+/// tests. `swap_index = Some(i)` makes it an initiator record (counter keys),
+/// `None` a participant record (anchored keys). Lives at module scope (not in
+/// the inner `tests` mod) so `engine`'s tests can reuse it.
+#[cfg(test)]
+pub(crate) fn sample_account_record(swap_index: Option<u32>) -> crate::store::SwapRecord {
+    use crate::messages::ChainRef;
+    use crate::swap::{Role, State};
+    // Compressed secp256k1 pubkeys for sk=1 and sk=2, and H = SHA256(sk=1·G ser).
+    const PK1: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    const PK2: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+    const H: &str = "78445fd4582c78526f83ecaeee3631ad4cb6dd429b3d0b29b0fa56289ebf5991";
+    crate::store::SwapRecord {
+        swap_id: "s1".into(),
+        role: if swap_index.is_some() {
+            Role::Initiator
+        } else {
+            Role::Participant
+        },
+        state: State::Created,
+        created_at: 1_700_000_000,
+        swap_index,
+        chain_a: ChainRef {
+            coin_id: "btc".into(),
+            network: Network::Testnet,
+        },
+        chain_b: ChainRef {
+            coin_id: "usdt-tron".into(),
+            network: Network::Testnet,
+        },
+        amount_a: 1,
+        amount_b: 100_000_000,
+        hash_h: H.into(),
+        t1: 1_900_000_001,
+        t2: 1_900_000_000,
+        n_a: 1,
+        n_b: 1,
+        their_n_a: None,
+        their_n_b: None,
+        alice_refund_pubkey_a: PK1.into(),
+        alice_redeem_pubkey_b: PK2.into(),
+        bob_redeem_pubkey_a: Some(PK2.into()),
+        bob_refund_pubkey_b: Some(PK1.into()),
+        counterparty_identity: None,
+        htlc_a_txid: None,
+        htlc_a_vout: None,
+        htlc_b_txid: None,
+        htlc_b_vout: None,
+        htlc_a_height: None,
+        htlc_b_height: None,
+        preimage: None,
+        refund_tx_hex: None,
+        final_txid: None,
+        final_tx_hex: None,
+        last_action_height: 0,
+        derive_scope: 0,
+        adopted: false,
+        settled: false,
+        settlement_loss: false,
+    }
 }
 
 #[cfg(test)]
@@ -212,8 +292,14 @@ mod tests {
         assert_eq!(hex::encode(t.hashlock), H);
         // refunder derives from PK1, claimant from PK2 — and they differ.
         let (r, c) = (
-            match &t.refunder { Party::Account20(a) => *a, _ => panic!() },
-            match &t.claimant { Party::Account20(a) => *a, _ => panic!() },
+            match &t.refunder {
+                Party::Account20(a) => *a,
+                _ => panic!(),
+            },
+            match &t.claimant {
+                Party::Account20(a) => *a,
+                _ => panic!(),
+            },
         );
         assert_ne!(r, c);
         // Pin PK1's account (sk=1): the well-known address for private key 1
@@ -259,8 +345,14 @@ mod tests {
         }
         fn id(t: &LegTerms) -> [u8; 32] {
             // any stable id over the terms; the engine uses abi::swap_id.
-            let r = match &t.refunder { Party::Account20(a) => *a, _ => [0u8; 20] };
-            let c = match &t.claimant { Party::Account20(a) => *a, _ => [0u8; 20] };
+            let r = match &t.refunder {
+                Party::Account20(a) => *a,
+                _ => [0u8; 20],
+            };
+            let c = match &t.claimant {
+                Party::Account20(a) => *a,
+                _ => [0u8; 20],
+            };
             account_leg::abi::swap_id(t.hashlock, r, c, t.amount, t.locktime)
         }
     }
@@ -274,11 +366,17 @@ mod tests {
         }
         fn fund(&self, t: &LegTerms) -> account_leg::Result<FundingRef> {
             self.calls.borrow_mut().push("fund");
-            let fr = FundingRef::Contract { contract: [9u8; 20], id: Self::id(t) };
+            let fr = FundingRef::Contract {
+                contract: [9u8; 20],
+                id: Self::id(t),
+            };
             *self.funded.borrow_mut() = Some(fr.clone());
             Ok(fr)
         }
-        fn verify_funding(&self, _t: &LegTerms) -> account_leg::Result<(Option<FundingRef>, Finality)> {
+        fn verify_funding(
+            &self,
+            _t: &LegTerms,
+        ) -> account_leg::Result<(Option<FundingRef>, Finality)> {
             self.calls.borrow_mut().push("verify_funding");
             let f = self.funded.borrow().clone();
             let fin = match (&f, self.final_.get()) {
@@ -294,7 +392,9 @@ mod tests {
                 return Err(account_leg::LegError::BadPreimage);
             }
             *self.revealed.borrow_mut() = Some(*s);
-            Ok(Settlement { txid: vec![0xc1; 32] })
+            Ok(Settlement {
+                txid: vec![0xc1; 32],
+            })
         }
         fn watch_for_reveal(&self, _t: &LegTerms) -> account_leg::Result<Option<Preimage>> {
             self.calls.borrow_mut().push("watch_for_reveal");
@@ -306,7 +406,9 @@ mod tests {
                 return Err(account_leg::LegError::Bad("timelock not reached".into()));
             }
             self.refunded.set(true);
-            Ok(Settlement { txid: vec![0xf1; 32] })
+            Ok(Settlement {
+                txid: vec![0xf1; 32],
+            })
         }
         fn nurse(&self, _s: &Settlement) -> account_leg::Result<Finality> {
             self.calls.borrow_mut().push("nurse");
@@ -315,7 +417,15 @@ mod tests {
     }
 
     fn terms(now_plus: u64) -> LegTerms {
-        leg_terms_from_parts("usdt-tron", H, 100_000_000, (1_000 + now_plus) as u32, PK1, PK2).unwrap()
+        leg_terms_from_parts(
+            "usdt-tron",
+            H,
+            100_000_000,
+            (1_000 + now_plus) as u32,
+            PK1,
+            PK2,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -323,7 +433,8 @@ mod tests {
         // Bob funds leg B; Alice (claimant) reveals s by claiming; Bob reads the
         // reveal — the exact verb order the tick arms will drive.
         let t = terms(3600);
-        let s = hex::decode("38d731c33bc1fd35538f6dac765528d412dd0c9acccbe387cf977a0650160569").unwrap();
+        let s = hex::decode("38d731c33bc1fd35538f6dac765528d412dd0c9acccbe387cf977a0650160569")
+            .unwrap();
         let mut s32 = [0u8; 32];
         s32.copy_from_slice(&s);
 
@@ -344,7 +455,14 @@ mod tests {
 
         assert_eq!(
             *leg.calls.borrow(),
-            vec!["preflight", "fund", "verify_funding", "watch_for_reveal", "claim", "watch_for_reveal"]
+            vec![
+                "preflight",
+                "fund",
+                "verify_funding",
+                "watch_for_reveal",
+                "claim",
+                "watch_for_reveal"
+            ]
         );
     }
 
@@ -379,48 +497,10 @@ mod tests {
         assert!(build_tvm_leg("usdt-tron", Network::Mainnet, vec!["x".into()]).is_err());
     }
 
-    // A minimal record whose leg B is usdt-tron on Nile.
+    // A minimal record whose leg B is usdt-tron on Nile (shared with engine's
+    // account-driver tests; see [`super::sample_account_record`]).
     fn usdt_tron_record(swap_index: Option<u32>) -> crate::store::SwapRecord {
-        use crate::messages::ChainRef;
-        use crate::swap::{Role, State};
-        crate::store::SwapRecord {
-            swap_id: "s1".into(),
-            role: if swap_index.is_some() { Role::Initiator } else { Role::Participant },
-            state: State::Created,
-            created_at: 1_700_000_000,
-            swap_index,
-            chain_a: ChainRef { coin_id: "btc".into(), network: Network::Testnet },
-            chain_b: ChainRef { coin_id: "usdt-tron".into(), network: Network::Testnet },
-            amount_a: 1,
-            amount_b: 100_000_000,
-            hash_h: H.into(),
-            t1: 1_900_000_001,
-            t2: 1_900_000_000,
-            n_a: 1,
-            n_b: 1,
-            their_n_a: None,
-            their_n_b: None,
-            alice_refund_pubkey_a: PK1.into(),
-            alice_redeem_pubkey_b: PK2.into(),
-            bob_redeem_pubkey_a: Some(PK2.into()),
-            bob_refund_pubkey_b: Some(PK1.into()),
-            counterparty_identity: None,
-            htlc_a_txid: None,
-            htlc_a_vout: None,
-            htlc_b_txid: None,
-            htlc_b_vout: None,
-            htlc_a_height: None,
-            htlc_b_height: None,
-            preimage: None,
-            refund_tx_hex: None,
-            final_txid: None,
-            final_tx_hex: None,
-            last_action_height: 0,
-            derive_scope: 0,
-            adopted: false,
-            settled: false,
-            settlement_loss: false,
-        }
+        super::sample_account_record(swap_index)
     }
 
     #[test]
@@ -430,15 +510,27 @@ mod tests {
 
         // Initiator (counter-based) and participant (anchored) derive DIFFERENT
         // TRON accounts from the same seed+record — the v1 key split.
-        let init = build_tvm_leg_for_record(&seed, &usdt_tron_record(Some(0)), 'b', eps.clone()).unwrap();
-        let part = build_tvm_leg_for_record(&seed, &usdt_tron_record(None), 'b', eps.clone()).unwrap();
+        let init =
+            build_tvm_leg_for_record(&seed, &usdt_tron_record(Some(0)), 'b', eps.clone()).unwrap();
+        let part =
+            build_tvm_leg_for_record(&seed, &usdt_tron_record(None), 'b', eps.clone()).unwrap();
         let a_init = init.funder_addr20().unwrap();
         let a_part = part.funder_addr20().unwrap();
-        assert_ne!(a_init, a_part, "initiator counter key must differ from participant anchored key");
+        assert_ne!(
+            a_init, a_part,
+            "initiator counter key must differ from participant anchored key"
+        );
 
         // Participant derivation matches the anchored convenience builder
         // (same anchor = hash_h), proving the two agree.
-        let anchored = build_tvm_leg_v1(&seed, "usdt-tron", Network::Testnet, eps, &parse_hash32(H).unwrap()).unwrap();
+        let anchored = build_tvm_leg_v1(
+            &seed,
+            "usdt-tron",
+            Network::Testnet,
+            eps,
+            &parse_hash32(H).unwrap(),
+        )
+        .unwrap();
         assert_eq!(a_part, anchored.funder_addr20().unwrap());
 
         // Leg A here is BTC (UTXO) — not an account leg.

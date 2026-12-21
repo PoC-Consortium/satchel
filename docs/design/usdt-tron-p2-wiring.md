@@ -138,20 +138,38 @@ the battle-tested UTXO↔UTXO path cannot regress. Cost: a bounded, explicit
 account-case choreography (one function, fully mock-testable).
 
 **4b-3 steps (next focused push):**
-1. Store: add `#[serde(default)] account_funding: Option<AccountFundingRef>` (or
-   reuse `htlc_?_txid` carrying the swap-id hex + a sentinel vout) so the account
-   leg's `(contract, id)` is stored WITHOUT overloading the UTXO Txid reader.
-   An explicit field is cleaner.
-2. Mock-injection seam: a `#[cfg(test)]` hook so `account_swap_leg` can yield a
-   `MockLeg`, letting a constructed test `Engine` drive `tick_account_swap`
-   deterministically (no TRON node). Keep `Engine: Send+Sync` (thread-local hook
-   or an injected builder on the test Engine).
+1. ~~Store: add an `account_funding` field.~~ **Resolved — no schema change.**
+   The account leg's `FundingRef::Contract { contract, id }` is a **pure function
+   of the record + catalog**: `contract` = the catalog `htlc_contract` for the
+   coin, `id` = `abi::swap_id` over the `LegTerms` projected from the record
+   (`account_leg_terms`). So the funding ref is **recomputed**, never stored, and
+   `SwapRecord` is untouched (zero blast radius across its ~16 literal sites, no
+   migration). Transient account bookkeeping that does not fit the state machine
+   (e.g. a broadcast-but-unconfirmed account claim) uses the existing `meta` KV
+   store, exactly as `claim_pending:` / `funding_attempt:` already do.
+2. Mock-injection seam: a `#[cfg(test)]` **thread-local** hook so
+   `account_swap_leg` can yield a mock `SwapLeg`, letting a constructed test
+   `Engine` drive `tick_account_swap` deterministically (no TRON node).
+   Thread-local (not an `Engine` field) so the mock's interior mutability never
+   has to be `Send + Sync` and `Engine: Send + Sync` is preserved.
 3. Implement `tick_account_swap` arm by arm against the v1 state machine
    (Created/Accepted→fund; FundedA/B→verify_funding/claim; reveal watch via
    `watch_for_reveal`; refund after `block.timestamp>=T`+skew; nurse via
    solid-block finality), each covered by a mock-driven test.
-4. Keep the UTXO leg of the mixed swap on the existing helpers; only the account
-   leg goes through `SwapLeg`.
+4. The UTXO leg of the mixed swap **cannot** reuse the whole-swap helpers
+   (`swap_params`/`fund`/`redeem`/`refund`) — they build an HTLC for BOTH legs
+   and so require a `ChainParams` the account coin lacks. `tick_account_swap`
+   drives the UTXO leg with **leg-local** primitives (a single-leg HTLC from the
+   one chain's params, `backend`, `build_refund_tx`, `signed_htlc_spend`,
+   `wallet_send_confirmed`, `get_txout`); only the account leg goes through
+   `SwapLeg`. The hardened whole-swap helpers stay literally untouched.
+
+**4b-3a done (committed):** the route-away guard at the top of `tick_one_inner`
+(feature-gated) + `tick_account_swap` as a typed, non-erroring hold that builds
+the account leg (proving the engine→adapter dispatch seam) + the thread-local
+mock-injection hook + a routing test (`account_records_route_to_the_dedicated_driver`)
+driving it with an in-memory mock leg, no TRON node. Default build byte-identical
+(201/201); feature suite 210/210. The arm-by-arm driver (4b-3b+) is next.
 
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all

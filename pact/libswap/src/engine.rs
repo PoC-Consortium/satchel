@@ -1154,12 +1154,19 @@ impl Engine {
     /// it. Feature-gated, so it does not exist in the default build. (P2
     /// increment 4b — `docs/design/usdt-tron-p2-wiring.md`.)
     #[cfg(feature = "account-coins")]
-    #[allow(dead_code)] // wired into tick_one_inner's arms in P2 increment 4b-3
     fn account_swap_leg(
         &self,
         rec: &SwapRecord,
         leg: char,
     ) -> Result<Box<dyn account_leg::SwapLeg>> {
+        // Test seam (P2 increment 4b-3): a thread-local hook lets a constructed
+        // test `Engine` drive `tick_account_swap` against an in-memory mock leg
+        // with NO TRON node (the real `TvmLeg` is proven live on Nile). Absent
+        // outside `cfg(test)`, so production always builds the real adapter.
+        #[cfg(test)]
+        if let Some(mock) = account_leg_hook_build(rec, leg) {
+            return Ok(mock);
+        }
         let coin_id = match leg {
             'a' => &rec.chain_a.coin_id,
             'b' => &rec.chain_b.coin_id,
@@ -1168,11 +1175,66 @@ impl Engine {
         let endpoints: Vec<String> = self
             .coins
             .get(coin_id)
-            .map(|s| s.split(',').map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect())
+            .map(|s| {
+                s.split(',')
+                    .map(|u| u.trim().to_string())
+                    .filter(|u| !u.is_empty())
+                    .collect()
+            })
             .unwrap_or_default();
         let seed = self.store.seed()?;
         let tvm = crate::account::build_tvm_leg_for_record(&seed, rec, leg, endpoints)?;
         Ok(Box::new(account_leg::AccountSwapLeg(tvm)))
+    }
+
+    /// Which leg (`'a'`/`'b'`) of this record is the account (contract-settled)
+    /// one. A `tick_account_swap` record always has exactly one account leg and
+    /// one UTXO leg (no account↔account pair is in the catalog).
+    #[cfg(feature = "account-coins")]
+    fn account_leg_side(rec: &SwapRecord) -> char {
+        if crate::account::is_account_leg(rec, 'b') {
+            'b'
+        } else {
+            'a'
+        }
+    }
+
+    /// The dedicated driver for a swap with an account leg (P2 increment 4b-3).
+    /// Routed to from the top of [`Self::tick_one_inner`]; the all-UTXO arms are
+    /// never entered for such a record. It drives the account leg through the
+    /// `SwapLeg` verbs ([`Self::account_swap_leg`]) and the UTXO leg through
+    /// leg-local primitives, keeping the hardened whole-swap helpers untouched.
+    ///
+    /// The arm-by-arm v1 state machine lands incrementally (4b-3b+). Until then
+    /// this is a typed, non-erroring hold that proves the dispatch seam end to
+    /// end: it builds the account leg (real `TvmLeg`, or a test mock) so the
+    /// engine→adapter path is exercised, and reports progress without touching
+    /// funds. Feature-gated: absent in the default build.
+    #[cfg(feature = "account-coins")]
+    fn tick_account_swap(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        // Settled retirement, mirroring the UTXO path's first guard: a buried
+        // account settlement is no longer watched.
+        if rec.settled {
+            self.store
+                .meta_del(&format!("claim_pending:{}", rec.swap_id))?;
+            return Ok(None);
+        }
+        let leg = Self::account_leg_side(rec);
+        let detail = match self.account_swap_leg(rec, leg) {
+            Ok(adapter) => format!(
+                "account leg '{leg}' ready on {} in state {:?} (driver arms land in 4b-3b)",
+                adapter.coin_id(),
+                rec.state
+            ),
+            // An incomplete handshake (no counterparty key yet) is a normal early
+            // state, not a tick failure — hold rather than error.
+            Err(e) => format!("account leg '{leg}' not yet buildable: {e:#}"),
+        };
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "account-leg".into(),
+            detail,
+        }))
     }
 
     /// Core-RPC-primary backend list (the node-backed shape): the primary —
@@ -9198,6 +9260,17 @@ impl Engine {
     }
 
     fn tick_one_inner(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        // Route-away for account-chain swaps (P2 increment 4b-3,
+        // `docs/design/usdt-tron-p2-wiring.md`): a swap with an account leg is
+        // driven by a dedicated, account-aware state machine. The whole-swap
+        // UTXO helpers (`swap_params`/`fund`/`redeem`/`refund`) require a
+        // `ChainParams` for BOTH legs, which an account coin does not have, so
+        // the battle-tested all-UTXO arms below are left literally untouched and
+        // never see an account record. Feature-gated: absent in the default build.
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            return self.tick_account_swap(rec);
+        }
         if rec.settled {
             self.store
                 .meta_del(&format!("claim_pending:{}", rec.swap_id))?;
@@ -13131,6 +13204,39 @@ pub struct PendingTakeInfo {
     pub last_error: Option<String>,
 }
 
+// Test-only dispatch seam for the account driver (P2 increment 4b-3). A
+// thread-local factory lets a constructed test `Engine` yield an in-memory mock
+// `SwapLeg` from `account_swap_leg`, so `tick_account_swap` is driven
+// deterministically with NO TRON node. Thread-local (not an `Engine` field) so
+// the mock's interior mutability never has to be `Send + Sync`. Compiled only
+// under `--features account-coins` tests.
+#[cfg(all(test, feature = "account-coins"))]
+type AccountLegFactory = Box<dyn Fn(&SwapRecord, char) -> Box<dyn account_leg::SwapLeg>>;
+
+#[cfg(all(test, feature = "account-coins"))]
+thread_local! {
+    static ACCOUNT_LEG_HOOK: std::cell::RefCell<Option<AccountLegFactory>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Build a mock account leg from the installed test hook, if any.
+#[cfg(all(test, feature = "account-coins"))]
+fn account_leg_hook_build(rec: &SwapRecord, leg: char) -> Option<Box<dyn account_leg::SwapLeg>> {
+    ACCOUNT_LEG_HOOK.with(|h| h.borrow().as_ref().map(|f| f(rec, leg)))
+}
+
+/// Install the test account-leg factory for the current thread.
+#[cfg(all(test, feature = "account-coins"))]
+pub(crate) fn set_account_leg_hook(f: AccountLegFactory) {
+    ACCOUNT_LEG_HOOK.with(|h| *h.borrow_mut() = Some(f));
+}
+
+/// Remove the test account-leg factory for the current thread.
+#[cfg(all(test, feature = "account-coins"))]
+pub(crate) fn clear_account_leg_hook() {
+    ACCOUNT_LEG_HOOK.with(|h| *h.borrow_mut() = None);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -13146,6 +13252,94 @@ mod tests {
             Engine::open(&dir, passphrase, BTreeMap::new()).unwrap(),
             dir,
         )
+    }
+
+    // ---- P2 increment 4b-3a: the account route-away + dispatch seam ----------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn account_records_route_to_the_dedicated_driver() {
+        // A swap with an account leg must bypass the all-UTXO arms entirely and
+        // be driven by `tick_account_swap`. A thread-local mock leg stands in for
+        // the real `TvmLeg`, so no TRON node is touched and the engine→adapter
+        // dispatch seam is exercised end to end.
+        struct RoutingMock;
+        impl account_leg::SwapLeg for RoutingMock {
+            fn coin_id(&self) -> &str {
+                "usdt-tron"
+            }
+            fn preflight(&self, _t: &account_leg::LegTerms) -> account_leg::Result<()> {
+                Ok(())
+            }
+            fn fund(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<account_leg::FundingRef> {
+                unreachable!("4b-3a hold never moves funds")
+            }
+            fn verify_funding(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<(Option<account_leg::FundingRef>, account_leg::Finality)>
+            {
+                unreachable!()
+            }
+            fn claim(
+                &self,
+                _t: &account_leg::LegTerms,
+                _s: &account_leg::Preimage,
+            ) -> account_leg::Result<account_leg::Settlement> {
+                unreachable!()
+            }
+            fn watch_for_reveal(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<Option<account_leg::Preimage>> {
+                unreachable!()
+            }
+            fn refund(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<account_leg::Settlement> {
+                unreachable!()
+            }
+            fn nurse(
+                &self,
+                _s: &account_leg::Settlement,
+            ) -> account_leg::Result<account_leg::Finality> {
+                unreachable!()
+            }
+        }
+
+        let (engine, dir) = engine_with("account-route", None);
+        super::set_account_leg_hook(Box::new(|_rec, _leg| Box::new(RoutingMock)));
+
+        let rec = crate::account::sample_account_record(Some(0));
+
+        // The inner tick routes away and reports the account hold (it never
+        // enters the UTXO arms, which would panic on the missing ChainParams).
+        let ev = engine
+            .tick_one_inner(&rec)
+            .unwrap()
+            .expect("account tick event");
+        assert_eq!(ev.action, "account-leg");
+        assert!(
+            ev.detail.contains("usdt-tron"),
+            "detail was {:?}",
+            ev.detail
+        );
+        assert!(
+            ev.detail.contains("'b'"),
+            "account leg should be side b, detail {:?}",
+            ev.detail
+        );
+
+        // A settled account record retires (None), exactly like the UTXO path.
+        let mut settled = rec.clone();
+        settled.settled = true;
+        assert!(engine.tick_one_inner(&settled).unwrap().is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
