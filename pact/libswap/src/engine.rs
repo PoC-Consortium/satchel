@@ -1210,10 +1210,12 @@ impl Engine {
     /// preimage `s` is revealed on leg B (Alice's redeem) and extracted from
     /// there by Bob to redeem leg A.
     ///
-    /// The arms land incrementally. 4b-3b implements **funding our leg when it
-    /// is the account leg**; the remaining arms (UTXO-leg funding, verify, claim,
-    /// reveal-watch, refund, nurse) are typed, non-erroring holds until 4b-3c+.
-    /// Feature-gated: absent in the default build.
+    /// The arms land incrementally. Through 4b-3d the account leg is fully
+    /// driven: fund (4b-3b), initiator claim + completion (4b-3c), participant
+    /// reveal-watch and both parties' timeout refunds + refund finality (4b-3d).
+    /// The UTXO leg of a mixed swap (its funding, verify, redeem and refund) is
+    /// still a typed, non-erroring hold until 4b-3e. Feature-gated: absent in
+    /// the default build.
     #[cfg(feature = "account-coins")]
     fn tick_account_swap(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
         // Settled retirement, mirroring the UTXO path's first guard: a buried
@@ -1270,8 +1272,46 @@ impl Engine {
                     hold("UTXO leg-B redeem finality pending (4b-3e)".into())
                 }
             }
+            // Bob, both legs funded: watch leg B for Alice's reveal of `s`.
+            // When it appears he extracts `s` (→ RedeemedB) and goes on to
+            // redeem leg A; if instead leg B's timelock (T2) matures with no
+            // reveal he reclaims his own leg B. Account leg B only; a UTXO
+            // leg-B watch lands in 4b-3e.
+            (Role::Participant, State::FundedB) => {
+                if crate::account::is_account_leg(rec, 'b') {
+                    self.watch_account_leg_b_participant(rec)
+                } else {
+                    hold("UTXO leg-B reveal watch pending (4b-3e)".into())
+                }
+            }
+            // Alice funded leg A and is waiting on Bob (the FundedA → FundedB
+            // verify is 4b-3f). Her timeout fallback: once leg A's timelock
+            // (T1) matures she reclaims it. Account leg A only; the UTXO
+            // leg-A refund lands in 4b-3e. The adapter's `refund` holds (gas
+            // free) until T1, so attempting every tick is safe.
+            (Role::Initiator, State::FundedA) => {
+                if crate::account::is_account_leg(rec, 'a') {
+                    self.refund_account_leg(rec, 'a')
+                } else {
+                    hold("UTXO leg-A refund (timeout) pending (4b-3e)".into())
+                }
+            }
+            // A broadcast account refund nurses to solid-block finality, then
+            // the watch is retired. The meta flag records which leg we
+            // refunded so a mixed swap's UTXO-leg refund (4b-3e) is left alone.
+            (_, State::Refunded) => {
+                match self
+                    .store
+                    .meta_get(&format!("account_refund:{}", rec.swap_id))?
+                    .as_deref()
+                {
+                    Some("a") => self.nurse_account_refund(rec, 'a'),
+                    Some("b") => self.nurse_account_refund(rec, 'b'),
+                    _ => hold("UTXO-leg refund finality pending (4b-3e)".into()),
+                }
+            }
             _ => hold(format!(
-                "account swap in state {:?} (role {:?}): driver arm pending (4b-3d+)",
+                "account swap in state {:?} (role {:?}): driver arm pending (4b-3e+)",
                 rec.state, rec.role
             )),
         }
@@ -1425,6 +1465,119 @@ impl Engine {
             swap_id: rec.swap_id.clone(),
             action: "account-leg".into(),
             detail: "awaiting solid-block finality of the account claim".into(),
+        }))
+    }
+
+    /// Bob watches the account leg B for Alice's reveal of `s` (spec §9.4), the
+    /// account-leg counterpart of the participant reveal-watch. `watch_for_reveal`
+    /// re-checks `sha256(s)==H` inside the adapter; when a reveal is present we
+    /// stash `s` and advance to `RedeemedB` (his redeem of leg A follows — a UTXO
+    /// leg B here would mean leg A is the account leg, but in a mixed swap leg A
+    /// is then UTXO, so that redeem is 4b-3e). With no reveal yet he falls through
+    /// to [`Self::refund_account_leg`]: a gas-free hold until leg B's timelock
+    /// (T2) matures, then he reclaims his own funded leg. The §5 drive belt (in
+    /// `refund_account_leg`) still forbids a followed record from spending.
+    #[cfg(feature = "account-coins")]
+    fn watch_account_leg_b_participant(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let terms = crate::account::account_leg_terms(rec, 'b')?;
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        if let Some(s) = adapter.watch_for_reveal(&terms).map_err(to_anyhow)? {
+            let mut updated = rec.clone();
+            updated.preimage = Some(hex::encode(s));
+            updated.state = State::RedeemedB;
+            self.store.put(&updated)?;
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "account-reveal-seen".into(),
+                detail: format!("extracted s from account leg B of {}", adapter.coin_id()),
+            }));
+        }
+        // No reveal yet — reclaim our own leg B once its timelock matures.
+        self.refund_account_leg(rec, 'b')
+    }
+
+    /// Refund the account leg `leg` of `rec` once its on-chain timelock has
+    /// matured, idempotently (spec §9.6). The adapter's `refund` performs a
+    /// gas-free head-block-clock pre-check and returns [`LegError::TooEarly`]
+    /// before maturity, so the driver can attempt every tick and simply HOLD
+    /// until the lock opens — no energy is ever spent on a premature revert. On a
+    /// successful broadcast we record the refund txid, flag which leg we refunded
+    /// (so the finality nurse knows it was the account leg, not the UTXO leg of a
+    /// mixed swap — that refund is 4b-3e), and move to `Refunded`; the
+    /// `(_, Refunded)` arm nurses it to solid-block finality.
+    ///
+    /// Safety mirrors the UTXO refund: the §5 drive belt forbids a followed
+    /// record from spending, and the contract enforces the same timelock bound
+    /// on-chain (defence in depth behind the read-only pre-check).
+    #[cfg(feature = "account-coins")]
+    fn refund_account_leg(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot refund a followed swap {}",
+            rec.swap_id
+        );
+        let terms = crate::account::account_leg_terms(rec, leg)?;
+        let adapter = self.account_swap_leg(rec, leg)?;
+
+        match adapter.refund(&terms) {
+            // Not yet mature: hold cheaply (no gas spent). The contract would
+            // reject this refund, so the adapter never broadcast it.
+            Err(account_leg::LegError::TooEarly { now, locktime }) => Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "account-leg".into(),
+                detail: format!(
+                    "holding refund of account leg '{leg}': chain time {now} < timelock {locktime}"
+                ),
+            })),
+            Err(e) => Err(anyhow::anyhow!(e.to_string())),
+            Ok(settlement) => {
+                let mut updated = rec.clone();
+                updated.final_txid = Some(hex::encode(&settlement.txid));
+                updated.state = State::Refunded;
+                self.store.put(&updated)?;
+                // Tell the finality nurse this was the account leg.
+                self.store
+                    .meta_set(&format!("account_refund:{}", rec.swap_id), &leg.to_string())?;
+                Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "account-refund".into(),
+                    detail: format!("refunded account leg '{leg}' on {}", adapter.coin_id()),
+                }))
+            }
+        }
+    }
+
+    /// Nurse a broadcast account refund to solid-block finality, then retire the
+    /// watch (settled + tombstone) — the refund counterpart of
+    /// [`Self::complete_account_redeem_initiator`]. Clears the `account_refund`
+    /// flag on completion.
+    #[cfg(feature = "account-coins")]
+    fn nurse_account_refund(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        let adapter = self.account_swap_leg(rec, leg)?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let txid_hex = rec.final_txid.clone().unwrap_or_default();
+        let settlement = account_leg::Settlement {
+            txid: hex::decode(&txid_hex).unwrap_or_default(),
+        };
+        if adapter.nurse(&settlement).map_err(to_anyhow)? == account_leg::Finality::Final {
+            let mut updated = rec.clone();
+            updated.settled = true; // solid-block-final refund: watch retired
+            self.store.put(&updated)?;
+            self.store
+                .meta_del(&format!("account_refund:{}", rec.swap_id))?;
+            let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "refunded".into(),
+                detail: txid_hex,
+            }));
+        }
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "account-leg".into(),
+            detail: "awaiting solid-block finality of the account refund".into(),
         }))
     }
 
@@ -13647,8 +13800,14 @@ mod tests {
         ) -> account_leg::Result<account_leg::Settlement> {
             let mut st = self.st.borrow_mut();
             st.calls.push("refund");
+            // Mirrors `TvmLeg::refund`'s gas-free maturity guard: before the
+            // leg's timelock the contract would only revert, so the adapter
+            // returns the typed `TooEarly` and the driver holds.
             if st.now < t.locktime {
-                return Err(account_leg::LegError::Bad("timelock not reached".into()));
+                return Err(account_leg::LegError::TooEarly {
+                    now: st.now,
+                    locktime: t.locktime,
+                });
             }
             st.refunded = true;
             Ok(account_leg::Settlement {
@@ -13835,6 +13994,164 @@ mod tests {
         assert_eq!(after.preimage.as_deref(), Some(hex::encode(s).as_str()));
         // Only the reveal probe ran — no claim.
         assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3d: participant reveal-watch + timeout refunds + refund finality -
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_extracts_reveal_from_leg_b() {
+        // Bob in FundedB, leg B = account: Alice's reveal is on-chain, so he
+        // extracts `s` and advances to RedeemedB (his leg-A redeem is 4b-3e).
+        let (engine, dir) = engine_with("acct-watch-b", None);
+        let mock = SharedMock::install(1_000);
+        let s: account_leg::Preimage = [0x5au8; 32];
+        mock.st.borrow_mut().revealed = Some(s);
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-reveal-seen");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::RedeemedB);
+        assert_eq!(after.preimage.as_deref(), Some(hex::encode(s).as_str()));
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_refunds_leg_b_when_no_reveal_then_t2_passes() {
+        // Bob in FundedB, leg B = account, no reveal: before T2 he holds (gas
+        // free); once the leg clock reaches T2 he reclaims leg B, then nurses
+        // the refund to solid-block finality and the watch is retired.
+        let (engine, dir) = engine_with("acct-refund-b", None);
+        let mock = SharedMock::install(1_000); // well below T2
+        let t2 = 1_900_000_000u64;
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        // Tick 1 — immature: watch finds nothing, refund holds, state unchanged.
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-leg");
+        assert!(
+            ev.detail.contains("holding refund"),
+            "detail: {}",
+            ev.detail
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        assert_eq!(mock.calls(), vec!["watch_for_reveal", "refund"]);
+
+        // The leg clock reaches T2.
+        mock.st.borrow_mut().now = t2;
+        let rec = engine.store.get(&rec.swap_id).unwrap();
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-refund");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::Refunded);
+        assert!(after.final_txid.is_some());
+        assert_eq!(
+            engine
+                .store
+                .meta_get(&format!("account_refund:{}", rec.swap_id))
+                .unwrap()
+                .as_deref(),
+            Some("b")
+        );
+
+        // Nurse the refund to finality: settled + the flag cleared.
+        let ev = engine.tick_one_inner(&after).unwrap().expect("event");
+        assert_eq!(ev.action, "refunded");
+        let done = engine.store.get(&rec.swap_id).unwrap();
+        assert!(done.settled);
+        assert_eq!(*mock.calls().last().unwrap(), "nurse");
+        assert!(engine
+            .store
+            .meta_get(&format!("account_refund:{}", rec.swap_id))
+            .unwrap()
+            .is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_refunds_account_leg_a_after_t1() {
+        // Alice stuck in FundedA (Bob never progressed, the FundedA → FundedB
+        // verify is 4b-3f), leg A = account: she holds until T1, then reclaims.
+        let (engine, dir) = engine_with("acct-refund-a", None);
+        let mock = SharedMock::install(1_000); // below T1
+        let t1 = 1_900_000_001u64;
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // initiator
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        // Immature: a gas-free hold, state unchanged.
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-leg");
+        assert!(
+            ev.detail.contains("holding refund"),
+            "detail: {}",
+            ev.detail
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+        assert_eq!(mock.calls(), vec!["refund"]);
+
+        // T1 reached — reclaim leg A.
+        mock.st.borrow_mut().now = t1;
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-refund");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::Refunded);
+        assert_eq!(
+            engine
+                .store
+                .meta_get(&format!("account_refund:{}", rec.swap_id))
+                .unwrap()
+                .as_deref(),
+            Some("a")
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn followed_account_record_never_refunds() {
+        // The §5 drive belt also guards the refund path: a followed record must
+        // never spend, even to reclaim.
+        let (mut engine, dir) = engine_with("acct-refund-follow", None);
+        engine.machine_scope = crate::keys::DeriveScope(0xABCD);
+        let _mock = SharedMock::install(1_900_000_001); // past both timelocks
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // initiator
+        rec.state = State::FundedA;
+        rec.derive_scope = 0x9999; // foreign → followed
+        rec.adopted = false;
+        engine.store.put(&rec).unwrap();
+
+        assert!(engine.tick_one_inner(&rec).is_err());
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();

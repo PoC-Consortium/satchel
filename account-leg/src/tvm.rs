@@ -271,6 +271,15 @@ impl AccountLeg for TvmLeg {
     }
 
     fn refund(&self, t: &LegTerms) -> Result<Settlement> {
+        // Gas-free maturity guard: the HTLC contract rejects a refund before
+        // `timelock`, and a reverted broadcast still burns energy every tick.
+        // Read the head-block clock (a constant node read, no gas) and hold off
+        // with a typed `TooEarly` until the lock has matured. Defence in depth:
+        // the contract still enforces the same bound on-chain.
+        let now = self.http.now_block_time_secs()?;
+        if now < t.locktime {
+            return Err(LegError::TooEarly { now, locktime: t.locktime });
+        }
         let (funder, receiver) = Self::parties(t)?;
         let data = abi::calldata_refund(t.hashlock, funder, receiver, t.amount, t.locktime);
         let txid = self.send_call(self.htlc20, data)?;

@@ -45,6 +45,17 @@ impl TronHttp {
         Ok((num, id.to_string()))
     }
 
+    /// The head-block timestamp in Unix **seconds** — the chain's own clock, for
+    /// comparing against a leg's absolute `locktime`. The node reports it in
+    /// milliseconds; we floor to seconds.
+    pub fn now_block_time_secs(&self) -> Result<u64> {
+        let b = self.post("/wallet/getnowblock", &serde_json::json!({}))?;
+        let ms = b["block_header"]["raw_data"]["timestamp"]
+            .as_i64()
+            .ok_or_else(|| LegError::Transport("no block timestamp".into()))?;
+        Ok((ms.max(0) as u64) / 1000)
+    }
+
     /// The latest SOLIDIFIED (irreversible) block number.
     pub fn solid_block(&self) -> Result<i64> {
         let b = self.post("/walletsolidity/getnowblock", &serde_json::json!({}))?;

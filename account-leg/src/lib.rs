@@ -42,6 +42,11 @@ pub enum LegError {
     Bad(String),
     #[error("timeout waiting for {0}")]
     Timeout(String),
+    /// A refund was attempted before the leg's timelock matured. The on-chain
+    /// clock has not yet reached `locktime`, so broadcasting would only revert
+    /// and burn gas; the driver holds and retries. Not a failure.
+    #[error("refund too early: chain time {now} < timelock {locktime}")]
+    TooEarly { now: u64, locktime: u64 },
 }
 
 pub type Result<T> = std::result::Result<T, LegError>;
