@@ -205,15 +205,37 @@ swap's UTXO-leg refund (4b-3e) is left alone.
     path is fully mock-drivable (4 tests). Default 201/201; feature 220/220.
     *Live re-prove of the new pre-check on Nile is pending a node session.*
 
-**Remaining arms (ordered; each its own green commit):**
-- **4b-3e — the UTXO leg of the mixed swap (leg-local orchestration).** Build a
-  single-leg HTLC from the one chain's params and drive fund/redeem/refund with
-  the existing *tested primitives* (`backend`, `wallet_send_confirmed`,
-  `build_refund_tx`, `build_redeem_tx`, `get_txout`, `find_spend_witness`,
-  `extract_preimage`), re-implementing only the ORCHESTRATION (incl. the
-  double-fund / F3 belts) — never touching the hardened whole-swap helpers, per
-  the route-away decision. The largest and most delicate of the remaining
-  increments; deserves its own focused push.
+**4b-3e — the UTXO leg of the mixed swap (leg-local orchestration).** The
+largest and most delicate; staged into sub-increments.
+
+> **Owner decision (2026-12-21), revising the earlier route-away framing:** the
+> UTXO leg does NOT re-implement the funding/redeem/refund orchestration. The
+> whole-swap `fund` / `redeem` / `refund` bodies turn out to be *already
+> leg-local* — the only thing binding them to both legs is the `swap_params`
+> call at the top (which the account leg's missing `ChainParams` breaks) and,
+> for funding, the participant's cross-leg §7.4 + chain-A reorg pre-check. So we
+> **reuse the hardened money-path by extraction**, not by duplication: lift each
+> body into a shared leg-local helper that both the whole-swap entrypoint and
+> the account driver call (the driver supplies the per-leg `Htlc` via
+> `utxo_leg_htlc`, skipping `swap_params`). This keeps the F3 / adopt /
+> `FundingQueued` / history-classification / confirmed-only belts in ONE place.
+> Each extraction is behavior-preserving, re-proven by the all-UTXO suite.
+
+- **4b-3e-1 done (committed `c0b8dc7`):** `utxo_leg_htlc(rec, leg)` — the
+  leg-local HTLC builder (byte-faithful to `SwapParams::htlc_a`/`htlc_b`), the
+  base for everything below. Feature 221/221; default 201/201.
+- **4b-3e-2a done (committed `f0a2d6b`):** extracted `fund`'s leg-local body
+  into `fund_utxo_leg_body(rec, leg, chain, htlc, amount, swap)`; `fund` keeps
+  `swap_params` + the role/state gate + the participant §7.4/reorg pre-check,
+  then delegates. Pure refactor — default 201/201 unchanged proves it; feature
+  221/221. No account caller yet.
+- **4b-3e-2b next:** wire the account driver's UTXO-leg fund arm to call
+  `fund_utxo_leg_body` (build `htlc` via `utxo_leg_htlc`; the one `self.fund`
+  recursion on a history-classified re-fund needs a leg-aware path since the
+  account `fund` entrypoint can't `swap_params`). Mock UTXO backend for the test.
+- **4b-3e-3 redeem / 4b-3e-4 refund:** the same extraction for `redeem` and
+  `refund` (leg-local `build_redeem_tx` / `build_refund_tx`, `find_spend_witness`
+  + `extract_preimage` for Bob's leg-A `s` extraction when leg A is UTXO).
 - **4b-3f — cross-leg glue + finality clocks.** The mixed deadline clock (UTXO
   MTP on one leg, TRON block time on the account leg); the §7.4 reveal/fund
   deadlines across the two time sources; the optional `funded` courtesy message
