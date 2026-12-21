@@ -172,6 +172,146 @@ mod tests {
         assert_eq!(hex::encode(r), "7e5f4552091a69125d5dfcb7b8c2659029395bdf");
     }
 
+    // ------------------------------------------------------------------ mock
+    // An in-memory `SwapLeg` modelling a contract HTLC: fund locks it, claim
+    // publishes the preimage (SHA256-checked, like the real contract), refund is
+    // gated on a controllable clock. The harness for the tick-dispatch tests —
+    // it lets the engine's account choreography be driven deterministically with
+    // NO TRON node (the real TvmLeg is already proven live on Nile).
+    use account_leg::{Finality, FundingRef, Preimage, Settlement, SwapLeg};
+    use std::cell::{Cell, RefCell};
+
+    fn sha256(b: &[u8]) -> [u8; 32] {
+        use bitcoin::hashes::{sha256, Hash};
+        sha256::Hash::hash(b).to_byte_array()
+    }
+
+    struct MockLeg {
+        coin_id: String,
+        now: Cell<u64>,
+        funded: RefCell<Option<FundingRef>>,
+        final_: Cell<bool>,
+        revealed: RefCell<Option<Preimage>>,
+        refunded: Cell<bool>,
+        calls: RefCell<Vec<&'static str>>,
+    }
+    impl MockLeg {
+        fn new(coin_id: &str, now: u64) -> Self {
+            MockLeg {
+                coin_id: coin_id.into(),
+                now: Cell::new(now),
+                funded: RefCell::new(None),
+                final_: Cell::new(false),
+                revealed: RefCell::new(None),
+                refunded: Cell::new(false),
+                calls: RefCell::new(vec![]),
+            }
+        }
+        fn id(t: &LegTerms) -> [u8; 32] {
+            // any stable id over the terms; the engine uses abi::swap_id.
+            let r = match &t.refunder { Party::Account20(a) => *a, _ => [0u8; 20] };
+            let c = match &t.claimant { Party::Account20(a) => *a, _ => [0u8; 20] };
+            account_leg::abi::swap_id(t.hashlock, r, c, t.amount, t.locktime)
+        }
+    }
+    impl SwapLeg for MockLeg {
+        fn coin_id(&self) -> &str {
+            &self.coin_id
+        }
+        fn preflight(&self, _t: &LegTerms) -> account_leg::Result<()> {
+            self.calls.borrow_mut().push("preflight");
+            Ok(())
+        }
+        fn fund(&self, t: &LegTerms) -> account_leg::Result<FundingRef> {
+            self.calls.borrow_mut().push("fund");
+            let fr = FundingRef::Contract { contract: [9u8; 20], id: Self::id(t) };
+            *self.funded.borrow_mut() = Some(fr.clone());
+            Ok(fr)
+        }
+        fn verify_funding(&self, _t: &LegTerms) -> account_leg::Result<(Option<FundingRef>, Finality)> {
+            self.calls.borrow_mut().push("verify_funding");
+            let f = self.funded.borrow().clone();
+            let fin = match (&f, self.final_.get()) {
+                (None, _) => Finality::Absent,
+                (Some(_), true) => Finality::Final,
+                (Some(_), false) => Finality::Pending,
+            };
+            Ok((f, fin))
+        }
+        fn claim(&self, t: &LegTerms, s: &Preimage) -> account_leg::Result<Settlement> {
+            self.calls.borrow_mut().push("claim");
+            if sha256(s) != t.hashlock {
+                return Err(account_leg::LegError::BadPreimage);
+            }
+            *self.revealed.borrow_mut() = Some(*s);
+            Ok(Settlement { txid: vec![0xc1; 32] })
+        }
+        fn watch_for_reveal(&self, _t: &LegTerms) -> account_leg::Result<Option<Preimage>> {
+            self.calls.borrow_mut().push("watch_for_reveal");
+            Ok(*self.revealed.borrow())
+        }
+        fn refund(&self, t: &LegTerms) -> account_leg::Result<Settlement> {
+            self.calls.borrow_mut().push("refund");
+            if self.now.get() < t.locktime {
+                return Err(account_leg::LegError::Bad("timelock not reached".into()));
+            }
+            self.refunded.set(true);
+            Ok(Settlement { txid: vec![0xf1; 32] })
+        }
+        fn nurse(&self, _s: &Settlement) -> account_leg::Result<Finality> {
+            self.calls.borrow_mut().push("nurse");
+            Ok(Finality::Final)
+        }
+    }
+
+    fn terms(now_plus: u64) -> LegTerms {
+        leg_terms_from_parts("usdt-tron", H, 100_000_000, (1_000 + now_plus) as u32, PK1, PK2).unwrap()
+    }
+
+    #[test]
+    fn mock_choreography_claim_path() {
+        // Bob funds leg B; Alice (claimant) reveals s by claiming; Bob reads the
+        // reveal — the exact verb order the tick arms will drive.
+        let t = terms(3600);
+        let s = hex::decode("38d731c33bc1fd35538f6dac765528d412dd0c9acccbe387cf977a0650160569").unwrap();
+        let mut s32 = [0u8; 32];
+        s32.copy_from_slice(&s);
+
+        let leg = MockLeg::new("usdt-tron", 1_000);
+        leg.preflight(&t).unwrap();
+        leg.fund(&t).unwrap();
+
+        // Before any claim, no reveal; funding visible (not yet final).
+        let (f, fin) = leg.verify_funding(&t).unwrap();
+        assert!(f.is_some() && fin == Finality::Pending);
+        assert!(leg.watch_for_reveal(&t).unwrap().is_none());
+
+        // The claimant reveals s.
+        leg.claim(&t, &s32).unwrap();
+        // The counterparty now reads it back, and it hashes to H.
+        let got = leg.watch_for_reveal(&t).unwrap().expect("reveal");
+        assert_eq!(sha256(&got), t.hashlock);
+
+        assert_eq!(
+            *leg.calls.borrow(),
+            vec!["preflight", "fund", "verify_funding", "watch_for_reveal", "claim", "watch_for_reveal"]
+        );
+    }
+
+    #[test]
+    fn mock_choreography_refund_path() {
+        let t = terms(30);
+        let leg = MockLeg::new("usdt-tron", 1_000);
+        leg.fund(&t).unwrap();
+        // Refund is refused before the timelock.
+        assert!(leg.refund(&t).is_err());
+        // Time passes beyond T; refund now succeeds.
+        leg.now.set(t.locktime + 1);
+        let settle = leg.refund(&t).unwrap();
+        assert_eq!(leg.nurse(&settle).unwrap(), Finality::Final);
+        assert!(leg.refunded.get());
+    }
+
     #[test]
     fn builds_the_nile_tvm_leg_from_catalog() {
         let leg = build_tvm_leg(
