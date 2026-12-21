@@ -164,12 +164,44 @@ account-case choreography (one function, fully mock-testable).
    `wallet_send_confirmed`, `get_txout`); only the account leg goes through
    `SwapLeg`. The hardened whole-swap helpers stay literally untouched.
 
-**4b-3a done (committed):** the route-away guard at the top of `tick_one_inner`
-(feature-gated) + `tick_account_swap` as a typed, non-erroring hold that builds
-the account leg (proving the engine→adapter dispatch seam) + the thread-local
-mock-injection hook + a routing test (`account_records_route_to_the_dedicated_driver`)
-driving it with an in-memory mock leg, no TRON node. Default build byte-identical
-(201/201); feature suite 210/210. The arm-by-arm driver (4b-3b+) is next.
+**4b-3a done (committed `ce1bbe6`):** the route-away guard at the top of
+`tick_one_inner` (feature-gated) + `tick_account_swap` as a typed hold proving
+the engine→adapter dispatch seam + the thread-local mock-injection hook + a
+routing test, no TRON node. Default byte-identical (201/201); feature 210/210.
+
+**4b-3b done (committed `0670823`):** the first real arm — funding OUR leg when
+it is the account leg. Alice funds leg A once Accepted, Bob funds leg B once
+FundedA (mirroring the UTXO `fund()`'s (role,state) triggers and A→FundedA /
+B→FundedB transition). `fund_account_leg` carries the §5 drive belt,
+`verify_funding`-first idempotency (adopt, never double-fund; the TRON contract
+also rejects a duplicate `newSwap`), and the fail-closed gas preflight. A
+reusable **stateful shared mock** `SwapLeg` (persists across `account_swap_leg`
+rebuilds) drives four tests. Default 201/201; feature 214/214.
+
+**Remaining arms (ordered; each its own green commit):**
+- **4b-3c — account-leg claim + completion (initiator).** `(Initiator, FundedB)`
+  with leg B account: derive `s` from the seed, `SwapLeg::claim` (revealing `s`),
+  store `preimage`+claim txid in the coin-agnostic `final_txid`, → `RedeemedB`;
+  `(Initiator, RedeemedB)` → `SwapLeg::nurse` solid-block finality → `Completed`+
+  `settled`. Idempotency via a write-ahead `claim_pending`-style marker + the
+  contract's own double-claim rejection. Fully mock-drivable.
+- **4b-3d — reveal watch + refund (participant / timeouts).**
+  `(Participant, FundedB|RedeemedB)` with leg B account: `watch_for_reveal`
+  (re-checks `sha256(s)==H`) → extract `s`; refund arms once the leg's clock
+  passes `T` (+`locktime_skew`). `SwapLeg::refund`; nurse the refund.
+- **4b-3e — the UTXO leg of the mixed swap (leg-local orchestration).** Build a
+  single-leg HTLC from the one chain's params and drive fund/redeem/refund with
+  the existing *tested primitives* (`backend`, `wallet_send_confirmed`,
+  `build_refund_tx`, `build_redeem_tx`, `get_txout`, `find_spend_witness`,
+  `extract_preimage`), re-implementing only the ORCHESTRATION (incl. the
+  double-fund / F3 belts) — never touching the hardened whole-swap helpers, per
+  the route-away decision. The largest and most delicate of the remaining
+  increments; deserves its own focused push.
+- **4b-3f — cross-leg glue + finality clocks.** The mixed deadline clock (UTXO
+  MTP on one leg, TRON block time on the account leg); the §7.4 reveal/fund
+  deadlines across the two time sources; the optional `funded` courtesy message
+  to the counterparty (a hint — the swap_id is deterministic, so detection does
+  not depend on it).
 
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all
