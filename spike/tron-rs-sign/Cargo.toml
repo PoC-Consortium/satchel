@@ -1,0 +1,35 @@
+# THROWAWAY P3 spike — proves the Rust side can BUILD, SIGN and BROADCAST real
+# TRON smart-contract transactions (the write half of a TRON AccountLeg), live
+# on the Nile testnet, using a MAINTAINED Rust SDK (anychain-tron) for the
+# protobuf tx + an explicit libsecp256k1 recoverable signature. Standalone, NOT
+# a workspace member. Pairs with spike/tron-rs-probe (the read half).
+#
+# SDK choice (owner decision 2026-12-21: "RUST SDK vs. hand-rolled"):
+#   - anychain-tron is SYNC and transport-free: it builds the Transaction.raw
+#     protobuf and attaches a signature we supply. No tokio / reqwest / gRPC.
+#     That matches Satchel's ChainBackend, which is fully synchronous
+#     (pact/libswap/src/chain.rs: `fn broadcast(&self,..) -> Result<Txid>`).
+#     heliosphere is cleaner but async-first (reqwest+tokio) — a foreign body in
+#     a sync tick engine. So: SDK for the error-prone protobuf+address work,
+#     explicit secp256k1 signing (auditable on a funds path), sync ureq HTTP for
+#     ref-block / broadcast / reads (same pattern proven in tron-rs-probe).
+[package]
+name = "tron-rs-sign"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anychain-tron = "0.2"
+anychain-core = "0.1"            # Address / PublicKey traits
+libsecp256k1 = "0.7"             # same secp256k1 lib anychain-tron uses
+ethabi = "17.2"                  # Token (matched to anychain-tron)
+ethereum-types = "0.13"          # U256 / H160 (matched to anychain-tron)
+ureq = { version = "2", features = ["json"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+
+[[bin]]
+name = "tron-rs-sign"
+path = "src/main.rs"
