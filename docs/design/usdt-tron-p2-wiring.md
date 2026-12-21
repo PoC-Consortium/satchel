@@ -229,10 +229,20 @@ largest and most delicate; staged into sub-increments.
   `swap_params` + the role/state gate + the participant §7.4/reorg pre-check,
   then delegates. Pure refactor — default 201/201 unchanged proves it; feature
   221/221. No account caller yet.
-- **4b-3e-2b next:** wire the account driver's UTXO-leg fund arm to call
-  `fund_utxo_leg_body` (build `htlc` via `utxo_leg_htlc`; the one `self.fund`
-  recursion on a history-classified re-fund needs a leg-aware path since the
-  account `fund` entrypoint can't `swap_params`). Mock UTXO backend for the test.
+- **4b-3e-2b done (committed `ef6f6c0`):** `fund_utxo_leg_of_mixed` wires the
+  driver's fund arm (`(Initiator,Accepted)|(Participant,FundedA)`, non-account
+  leg) to `fund_utxo_leg_body` via `utxo_leg_htlc`. Also extracted
+  `locate_funding_leg` (on the happy path, it too called `swap_params`); the
+  public `locate_funding` delegates, its five other callers unchanged. The
+  `self.fund` recursion in the Funded branch is never reached for a mixed swap
+  (`classify_v1_legs` → `None` there). Default 201/201; feature 222/222 with a
+  wiring test (routes to the shared body, not the account path/hold). Full fund
+  execution is e2e-covered like the whole-swap path — no node-free backend-mock
+  seam exists, so the unit test asserts the routing reaches `backend()`.
+  *Deferred to 4b-3f:* the participant §7.4 fund-deadline + chain-A reorg
+  re-verify (cross-leg; the sibling is the account leg); an adopted mixed swap
+  fails closed in the F3 belt (`classify_v1_legs` is `None`) until that belt is
+  made leg-aware — safe, and a fresh swap funds normally.
 - **4b-3e-3 redeem / 4b-3e-4 refund:** the same extraction for `redeem` and
   `refund` (leg-local `build_redeem_tx` / `build_refund_tx`, `find_spend_witness`
   + `extract_preimage` for Bob's leg-A `s` extraction when leg A is UTXO).
