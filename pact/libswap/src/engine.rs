@@ -1187,18 +1187,6 @@ impl Engine {
         Ok(Box::new(account_leg::AccountSwapLeg(tvm)))
     }
 
-    /// Which leg (`'a'`/`'b'`) of this record is the account (contract-settled)
-    /// one. A `tick_account_swap` record always has exactly one account leg and
-    /// one UTXO leg (no account↔account pair is in the catalog).
-    #[cfg(feature = "account-coins")]
-    fn account_leg_side(rec: &SwapRecord) -> char {
-        if crate::account::is_account_leg(rec, 'b') {
-            'b'
-        } else {
-            'a'
-        }
-    }
-
     /// The dedicated driver for a swap with an account leg (P2 increment 4b-3).
     /// Routed to from the top of [`Self::tick_one_inner`]; the all-UTXO arms are
     /// never entered for such a record. It drives the account leg through the
@@ -1579,6 +1567,55 @@ impl Engine {
             action: "account-leg".into(),
             detail: "awaiting solid-block finality of the account refund".into(),
         }))
+    }
+
+    /// The UTXO leg `'a'`/`'b'` of a mixed swap as a standalone [`crate::htlc::Htlc`],
+    /// built from the record and that ONE leg's `ChainParams` — never the
+    /// account leg's (which has none). This is the leg-local counterpart of
+    /// [`crate::swap::SwapParams::htlc_a`] / `htlc_b`: it exists because
+    /// `swap_params` demands BOTH legs' params (the account leg has none, so it
+    /// cannot be built for a mixed swap), yet each per-leg HTLC only ever needs
+    /// its own chain. The composition — keys, locktime, wrap, dust floor — is
+    /// identical to the whole-swap builder, so a pure-UTXO leg reconstructs
+    /// byte-for-byte; only the account leg of the pair is routed around. The
+    /// foundation of 4b-3e's leg-local fund / verify / redeem / refund, none of
+    /// which touch the hardened whole-swap helpers.
+    #[cfg(feature = "account-coins")]
+    fn utxo_leg_htlc(rec: &SwapRecord, leg: char) -> Result<crate::htlc::Htlc> {
+        let hash_h = parse_hash(&rec.hash_h)?;
+        let (redeem, refund, locktime, chain) = match leg {
+            // Leg A: Bob redeems with `s`, Alice refunds at T1 (spec §6).
+            'a' => (
+                parse_pubkey(
+                    rec.bob_redeem_pubkey_a
+                        .as_deref()
+                        .context("handshake incomplete: no accept yet")?,
+                    "bob redeem A",
+                )?,
+                parse_pubkey(&rec.alice_refund_pubkey_a, "alice refund A")?,
+                rec.t1,
+                &rec.chain_a,
+            ),
+            // Leg B: Alice redeems with `s`, Bob refunds at T2.
+            'b' => (
+                parse_pubkey(&rec.alice_redeem_pubkey_b, "alice redeem B")?,
+                parse_pubkey(
+                    rec.bob_refund_pubkey_b
+                        .as_deref()
+                        .context("handshake incomplete: no accept yet")?,
+                    "bob refund B",
+                )?,
+                rec.t2,
+                &rec.chain_b,
+            ),
+            _ => anyhow::bail!("leg must be 'a' or 'b', got {leg:?}"),
+        };
+        // Fails for an account leg (no UTXO `ChainParams`) — by design: the
+        // caller only ever asks for the UTXO leg of the mixed pair.
+        let cp = chain_params(chain)?;
+        Ok(crate::htlc::Htlc::new(hash_h, redeem, refund, locktime)?
+            .with_wrap(crate::registry::htlc_wrap_for(cp.coin_id)?)
+            .with_min_output(cp.dust_floor_sat))
     }
 
     /// Core-RPC-primary backend list (the node-backed shape): the primary —
@@ -14155,6 +14192,58 @@ mod tests {
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3e: the UTXO leg of a mixed swap (leg-local orchestration) -------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn utxo_leg_of_a_mixed_swap_builds_leg_locally_and_faithfully() {
+        // Initiator record: leg A = btc (UTXO), leg B = usdt-tron (account).
+        let rec = crate::account::sample_account_record(Some(0));
+
+        // The account leg has no UTXO ChainParams, so building IT as a UTXO leg
+        // must fail — that is exactly the choke point the leg-local builder
+        // routes around. The UTXO leg builds fine despite its account sibling.
+        assert!(Engine::utxo_leg_htlc(&rec, 'b').is_err());
+        let leg_a = Engine::utxo_leg_htlc(&rec, 'a').expect("btc leg A builds");
+
+        // Per-leg composition matches the record (spec §6 leg-A roles/locktime).
+        assert_eq!(hex::encode(leg_a.hash_h), rec.hash_h);
+        assert_eq!(leg_a.locktime, rec.t1);
+        assert_eq!(
+            leg_a.redeem_pubkey,
+            parse_pubkey(rec.bob_redeem_pubkey_a.as_deref().unwrap(), "r").unwrap()
+        );
+        assert_eq!(
+            leg_a.refund_pubkey,
+            parse_pubkey(&rec.alice_refund_pubkey_a, "f").unwrap()
+        );
+
+        // Byte-faithful to the whole-swap builder: SwapParams::htlc_a reads only
+        // chain_a, so reuse btc params in both slots and compare the scripts.
+        let btc = chain_params(&rec.chain_a).unwrap();
+        let params = crate::swap::SwapParams {
+            chain_a: btc,
+            chain_b: btc,
+            amount_a: rec.amount_a,
+            amount_b: rec.amount_a,
+            hash_h: parse_hash(&rec.hash_h).unwrap(),
+            t1: rec.t1,
+            t2: rec.t2,
+            n_a: rec.n_a,
+            n_b: rec.n_b,
+            alice_refund_pubkey_a: parse_pubkey(&rec.alice_refund_pubkey_a, "a").unwrap(),
+            alice_redeem_pubkey_b: parse_pubkey(&rec.alice_redeem_pubkey_b, "b").unwrap(),
+            bob_redeem_pubkey_a: parse_pubkey(rec.bob_redeem_pubkey_a.as_deref().unwrap(), "c")
+                .unwrap(),
+            bob_refund_pubkey_b: parse_pubkey(rec.bob_refund_pubkey_b.as_deref().unwrap(), "d")
+                .unwrap(),
+        };
+        let whole_a = params.htlc_a().unwrap();
+        assert_eq!(leg_a.witness_script(), whole_a.witness_script());
+        assert_eq!(leg_a.script_pubkey(), whole_a.script_pubkey());
+        assert_eq!(leg_a.wrap, whole_a.wrap);
+        assert_eq!(leg_a.min_output_sat, whole_a.min_output_sat);
     }
 
     #[test]
