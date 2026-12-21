@@ -1,0 +1,311 @@
+//! `TvmLeg` — the TRON/TVM family [`AccountLeg`], the first concrete adapter.
+//!
+//! The tx-build / sign / broadcast path is exactly the one proven live on Nile
+//! in `spike/tron-rs-sign`: `anychain-tron` builds the protobuf `raw_data`,
+//! `libsecp256k1` signs `SHA256(raw_data)` explicitly, and the signed bytes go
+//! out over the sync HTTP transport. The read/verify methods re-derive the
+//! commitment id and re-check every agreed term — a chain read is only ever a
+//! hint (`spec/protocol.md` §10).
+
+use crate::abi;
+use crate::http::TronHttp;
+use crate::{AccountLeg, FundingRef, Finality, LegError, LegTerms, Preimage, Result, Settlement};
+use anychain_core::{Address as _, Transaction as _};
+use anychain_tron::{TronAddress, TronFormat, TronTransaction, TronTransactionParameters};
+use libsecp256k1::{Message, SecretKey};
+use sha2::{Digest, Sha256};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// Per-tx TRX cap (a ceiling, not a charge). Conservative for Nile; the engine
+/// derives the real value from the gas model (`protocol-tron.md` §6).
+const FEE_LIMIT_SUN: i64 = 100_000_000; // 100 TRX
+/// Fail-closed gas reserve: energy to cover BOTH a claim AND a refund, with
+/// margin, so the leg is never a trap. Over-estimates on purpose.
+const GAS_RESERVE_ENERGY: u64 = 150_000;
+/// Conservative sun/energy used ONLY for the fail-closed TRX-balance fallback
+/// (well above Nile's ~420 and mainnet's ~210).
+const SUN_PER_ENERGY_CEIL: u64 = 1_000;
+/// Receipt poll budget.
+const RECEIPT_TRIES: u32 = 24;
+const RECEIPT_SLEEP_SECS: u64 = 3;
+
+pub struct TvmLeg {
+    coin_id: String,
+    http: TronHttp,
+    token20: [u8; 20],
+    htlc20: [u8; 20],
+    /// Throwaway/engine-supplied secp256k1 key (SLIP-44 195 in production). Only
+    /// the write verbs need it; reads work without.
+    signing_key: Option<[u8; 32]>,
+}
+
+impl TvmLeg {
+    pub fn new(coin_id: String, endpoints: Vec<String>, token20: [u8; 20], htlc20: [u8; 20]) -> Self {
+        TvmLeg { coin_id, http: TronHttp::new(endpoints), token20, htlc20, signing_key: None }
+    }
+
+    /// Attach the signing key (the engine wires this from the wallet/seed; the
+    /// live test passes the throwaway Nile key).
+    pub fn with_key(mut self, key32: [u8; 32]) -> Self {
+        self.signing_key = Some(key32);
+        self
+    }
+
+    // --- address helpers -----------------------------------------------------
+
+    fn addr_of(a20: [u8; 20]) -> TronAddress {
+        let mut raw = [0u8; 21];
+        raw[0] = 0x41;
+        raw[1..].copy_from_slice(&a20);
+        TronAddress::from_bytes(&raw).expect("21-byte tron address")
+    }
+    fn hex41(a20: [u8; 20]) -> String {
+        Self::addr_of(a20).to_hex().to_lowercase()
+    }
+    fn b58(a20: [u8; 20]) -> String {
+        Self::addr_of(a20).to_base58()
+    }
+
+    fn secret(&self) -> Result<SecretKey> {
+        let k = self.signing_key.ok_or_else(|| LegError::Bad("no signing key for a write verb".into()))?;
+        SecretKey::parse_slice(&k).map_err(|e| LegError::Bad(format!("bad key: {e}")))
+    }
+
+    /// Our own 20-byte account (the funder/refunder when we fund this leg).
+    pub fn funder_addr20(&self) -> Result<[u8; 20]> {
+        let sk = self.secret()?;
+        let addr = TronAddress::from_secret_key(&sk, &TronFormat::Standard)
+            .map_err(|e| LegError::Bad(e.to_string()))?;
+        let mut o = [0u8; 20];
+        o.copy_from_slice(&addr.as_bytes()[1..]);
+        Ok(o)
+    }
+
+    fn funder_b58(&self) -> Result<String> {
+        Ok(Self::b58(self.funder_addr20()?))
+    }
+
+    // --- the proven build+sign+broadcast+confirm path ------------------------
+
+    /// Build, sign and broadcast one `TriggerSmartContract` call, then wait for
+    /// a SUCCESS receipt. Returns the 32-byte txid (= SHA256(raw_data)).
+    pub fn send_call(&self, contract20: [u8; 20], data: Vec<u8>) -> Result<[u8; 32]> {
+        let sk = self.secret()?;
+        let owner_b58 = self.funder_b58()?;
+        let contract_b58 = Self::b58(contract20);
+
+        let contract = anychain_tron::trx::build_trigger_contract(&owner_b58, &contract_b58, data)
+            .map_err(|e| LegError::Bad(format!("build_trigger_contract: {e}")))?;
+
+        // Pin the timestamp so the bytes we hash == the bytes the signed tx
+        // embeds (parity bug from spike/tron-rs-sign).
+        let (num, id_hex) = self.http.now_block()?;
+        let mut params = TronTransactionParameters::default();
+        params.set_timestamp(now_millis());
+        params.set_ref_block(num, &id_hex);
+        params.set_fee_limit(FEE_LIMIT_SUN);
+        params.set_contract(contract);
+
+        let mut tx = TronTransaction::new(&params).map_err(|e| LegError::Bad(e.to_string()))?;
+        let raw = tx.to_bytes().map_err(|e| LegError::Bad(e.to_string()))?;
+        let digest = sha256(&raw);
+        let txid_hex = hex::encode(digest);
+
+        let msg = Message::parse_slice(&digest).map_err(|e| LegError::Bad(e.to_string()))?;
+        let (sig, recid) = libsecp256k1::sign(&msg, &sk);
+        let signed = tx
+            .sign(sig.serialize().to_vec(), recid.serialize())
+            .map_err(|e| LegError::Bad(e.to_string()))?;
+
+        self.http.broadcast_hex(&hex::encode(&signed), &txid_hex)?;
+
+        // Wait for the receipt and require SUCCESS.
+        for _ in 0..RECEIPT_TRIES {
+            if let Some(info) = self.http.tx_info(&txid_hex)? {
+                let result = info["receipt"]["result"].as_str().unwrap_or("");
+                let ok = info.get("resMessage").is_none() && (result.is_empty() || result == "SUCCESS");
+                if ok {
+                    return Ok(digest);
+                }
+                return Err(LegError::TxFailed { txid: txid_hex, detail: info.to_string() });
+            }
+            std::thread::sleep(Duration::from_secs(RECEIPT_SLEEP_SECS));
+        }
+        Err(LegError::Timeout(format!("receipt for {txid_hex}")))
+    }
+
+    /// TRC-20 `balanceOf` (read-only), base units. Exposed for tests/callers.
+    pub fn token_balance(&self, who20: [u8; 20]) -> Result<u128> {
+        let param = hex::encode(abi::word_addr(who20));
+        let owner = Self::hex41(who20);
+        let token = Self::hex41(self.token20);
+        let ret = self.http.constant_call(&owner, &token, abi::SIG_BALANCE_OF, &param, false)?;
+        Ok(u128::from_str_radix(ret.trim_start_matches("0x"), 16).unwrap_or(0))
+    }
+
+    // --- shared term projection ---------------------------------------------
+
+    fn parties(t: &LegTerms) -> Result<([u8; 20], [u8; 20])> {
+        // On an account leg: refunder == funder (who locks + can reclaim),
+        // claimant == receiver (who the escrow releases to).
+        Ok((t.refunder.as_account20()?, t.claimant.as_account20()?))
+    }
+
+    fn id_for(&self, t: &LegTerms) -> Result<[u8; 32]> {
+        let (funder, receiver) = Self::parties(t)?;
+        Ok(abi::swap_id(t.hashlock, funder, receiver, t.amount, t.locktime))
+    }
+}
+
+impl AccountLeg for TvmLeg {
+    fn family(&self) -> &'static str {
+        "tvm"
+    }
+    fn coin_id(&self) -> &str {
+        &self.coin_id
+    }
+
+    fn preflight_gas(&self, _t: &LegTerms) -> Result<()> {
+        let b58 = self.funder_b58()?;
+        let energy = self.http.energy_available(&b58)?;
+        if energy >= GAS_RESERVE_ENERGY {
+            return Ok(());
+        }
+        // Fall back to burning TRX for the shortfall (fail closed on the ceiling).
+        let shortfall = GAS_RESERVE_ENERGY - energy;
+        let need_sun = (shortfall as i64).saturating_mul(SUN_PER_ENERGY_CEIL as i64);
+        let have = self.http.balance_sun(&b58)?;
+        if have >= need_sun {
+            Ok(())
+        } else {
+            Err(LegError::GasReserve(format!(
+                "need ~{need_sun} sun (or {GAS_RESERVE_ENERGY} energy) to cover claim+refund; have {have} sun, {energy} energy"
+            )))
+        }
+    }
+
+    fn fund(&self, t: &LegTerms) -> Result<FundingRef> {
+        let (funder, receiver) = Self::parties(t)?;
+        // We must be the funder (msg.sender) on the leg we fund.
+        if self.funder_addr20()? != funder {
+            return Err(LegError::Bad("our key is not the funder of these terms".into()));
+        }
+        // 1. approve the HTLC to pull exactly `amount`.
+        self.send_call(self.token20, abi::calldata_approve(self.htlc20, t.amount))?;
+        // 2. lock it under the hashlock.
+        self.send_call(self.htlc20, abi::calldata_new_swap(t.hashlock, receiver, t.amount, t.locktime))?;
+        let id = abi::swap_id(t.hashlock, funder, receiver, t.amount, t.locktime);
+        Ok(FundingRef::Contract { contract: self.htlc20, id })
+    }
+
+    fn read_lock(&self, t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
+        let (funder, receiver) = Self::parties(t)?;
+        let id = self.id_for(t)?;
+        let param = hex::encode(id);
+        let owner = Self::hex41(funder);
+        let htlc = Self::hex41(self.htlc20);
+
+        let ret = self.http.constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, false)?;
+        let lock = match abi::decode_lock(&hex::decode(ret.trim_start_matches("0x")).unwrap_or_default()) {
+            Some(l) if l.amount != 0 => l,
+            _ => return Ok((None, Finality::Absent)),
+        };
+
+        // Re-verify EVERY agreed term before reporting a lock present (fail closed).
+        if lock.amount != t.amount
+            || lock.timelock != t.locktime
+            || lock.funder != funder
+            || lock.receiver != receiver
+        {
+            return Err(LegError::TermsMismatch(format!(
+                "on-chain lock {lock:?} != terms (amount {}, timelock {}, funder/receiver)",
+                t.amount, t.locktime
+            )));
+        }
+
+        // Finality: is the same lock visible in solidified state?
+        let solid = self.http.constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, true)?;
+        let final_ = abi::decode_lock(&hex::decode(solid.trim_start_matches("0x")).unwrap_or_default())
+            .map(|l| l.amount != 0)
+            .unwrap_or(false);
+        let fin = if final_ { Finality::Final } else { Finality::Pending };
+        Ok((Some(FundingRef::Contract { contract: self.htlc20, id }), fin))
+    }
+
+    fn claim(&self, t: &LegTerms, s: &Preimage) -> Result<Settlement> {
+        // Defensive: never broadcast a claim whose preimage does not fit the lock.
+        if sha256(s) != t.hashlock {
+            return Err(LegError::BadPreimage);
+        }
+        let (funder, receiver) = Self::parties(t)?;
+        let data = abi::calldata_claim(t.hashlock, funder, receiver, t.amount, t.locktime, *s);
+        let txid = self.send_call(self.htlc20, data)?;
+        Ok(Settlement { txid: txid.to_vec() })
+    }
+
+    fn read_revealed_preimage(&self, t: &LegTerms) -> Result<Option<Preimage>> {
+        let id = self.id_for(t)?;
+        let htlc_b58 = Self::b58(self.htlc20);
+        match self.http.claimed_preimage(&htlc_b58, &hex::encode(id))? {
+            Some(s) => {
+                // The engine re-verifies: the revealed secret MUST unlock our leg.
+                if sha256(&s) != t.hashlock {
+                    return Err(LegError::BadPreimage);
+                }
+                Ok(Some(s))
+            }
+            None => Ok(None),
+        }
+    }
+
+    fn refund(&self, t: &LegTerms) -> Result<Settlement> {
+        let (funder, receiver) = Self::parties(t)?;
+        let data = abi::calldata_refund(t.hashlock, funder, receiver, t.amount, t.locktime);
+        let txid = self.send_call(self.htlc20, data)?;
+        Ok(Settlement { txid: txid.to_vec() })
+    }
+
+    fn settlement_final(&self, s: &Settlement) -> Result<Finality> {
+        let txid_hex = s.txid_hex();
+        match self.http.tx_info(&txid_hex)? {
+            None => Ok(Finality::Pending),
+            Some(info) => {
+                let block = info["blockNumber"].as_i64().unwrap_or(i64::MAX);
+                let solid = self.http.solid_block()?;
+                Ok(if block <= solid { Finality::Final } else { Finality::Pending })
+            }
+        }
+    }
+}
+
+// --- small utils -------------------------------------------------------------
+
+fn sha256(data: &[u8]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(data);
+    h.finalize().into()
+}
+fn now_millis() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn address_helpers_match_tronweb_vectors() {
+        let mut a = [0u8; 20];
+        a[19] = 1;
+        assert_eq!(TvmLeg::b58(a), "T9yD14Nj9j7xAB4dbGeiX9h8unkKLxmGkn");
+        let mut b = [0u8; 20];
+        b[19] = 2;
+        assert_eq!(TvmLeg::b58(b), "T9yD14Nj9j7xAB4dbGeiX9h8unkKT76qbH");
+    }
+
+    #[test]
+    fn write_verbs_need_a_key() {
+        let leg = TvmLeg::new("usdt-tron".into(), vec!["https://nile.trongrid.io".into()], [1u8; 20], [2u8; 20]);
+        assert!(leg.funder_addr20().is_err(), "no key => no funder address");
+    }
+}
