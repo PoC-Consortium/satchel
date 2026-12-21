@@ -1248,7 +1248,7 @@ impl Engine {
                 if crate::account::is_account_leg(rec, 'b') {
                     self.claim_account_leg_b_initiator(rec)
                 } else {
-                    hold("UTXO redeem of leg B pending (4b-3e)".into())
+                    self.redeem_utxo_leg_b_of_mixed_initiator(rec)
                 }
             }
             // Alice's reveal is out: complete once it reaches solid-block
@@ -1657,6 +1657,36 @@ impl Engine {
                     _ => &rec.chain_b.coin_id,
                 },
                 updated.state
+            ),
+        }))
+    }
+
+    /// Alice reveals `s` on the UTXO leg B of a mixed swap (leg A is the account
+    /// leg she funded) through the shared [`Self::redeem_utxo_leg_b_initiator_body`]
+    /// — the UTXO counterpart of [`Self::claim_account_leg_b_initiator`]. The
+    /// §7.4 reveal-deadline guard and the confirmation gate live in that shared
+    /// body, so this cannot skip them. Carries the §5 drive belt and advances
+    /// `FundedB → RedeemedB`; the redeem's burial to `Completed` is the
+    /// leg-B-UTXO branch of the `(Initiator, RedeemedB)` arm (4b-3e-3b).
+    #[cfg(feature = "account-coins")]
+    fn redeem_utxo_leg_b_of_mixed_initiator(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot redeem a followed swap {}",
+            rec.swap_id
+        );
+        let htlc = Self::utxo_leg_htlc(rec, 'b')?;
+        let updated = self.redeem_utxo_leg_b_initiator_body(rec.clone(), &htlc)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "utxo-auto-redeem".into(),
+            detail: format!(
+                "revealed s on UTXO leg B of {}{}",
+                rec.chain_b.coin_id,
+                updated
+                    .final_txid
+                    .map(|t| format!(" (redeem {t})"))
+                    .unwrap_or_default()
             ),
         }))
     }
@@ -5942,79 +5972,8 @@ impl Engine {
                     "redeem in state {:?}",
                     rec.state
                 );
-                let outpoint = OutPoint {
-                    txid: bitcoin::Txid::from_str(
-                        rec.htlc_b_txid.as_deref().context("no chain-B HTLC")?,
-                    )?,
-                    vout: rec.htlc_b_vout.context("no chain-B HTLC vout")?,
-                };
-                let backend = self.backend(&rec.chain_b)?;
-
-                // §7.4 reveal deadline: Alice MUST NOT broadcast her redeem
-                // after `T2 − 2h` (margin 0 on regtest). A redeem that lingers
-                // in the mempool past T2 reveals s while Bob can already refund
-                // chain B — he could then take *both* legs. Past the deadline we
-                // refuse and fall back to the T1 refund of our own leg.
-                let net = rec.chain_b.network;
-                let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
-                let mtp = backend.tip_median_time()?;
-                let now = deadline_clock(net, local_now(), mtp);
-                ensure!(
-                    action_safe(now, reveal_margin, rec.t2),
-                    "REFUSING to redeem: now {now} is within {}h of T2 {} — \
-                     revealing s now risks losing both legs; wait for the T1 refund (spec §7.4)",
-                    reveal_margin / 3600,
-                    rec.t2
-                );
                 let htlc = params.htlc_b()?;
-                let txout = backend
-                    .get_txout(&outpoint, &htlc.script_pubkey())?
-                    .context("chain-B HTLC gone")?;
-                ensure!(
-                    txout.confirmations >= u64::from(rec.n_b),
-                    "chain-B HTLC has {} confirmations < {}",
-                    txout.confirmations,
-                    rec.n_b
-                );
-
-                let preimage = seed.preimage(
-                    DeriveScope(rec.derive_scope),
-                    rec.swap_index
-                        .context("initiator record missing its swap index")?,
-                )?;
-                let key = v1_swap_key(&seed, &rec, coin_of(&rec.chain_b)?)?;
-                let destination = backend
-                    .params()
-                    .parse_address(&backend.wallet_new_address()?)?;
-                // A1: initial spend priced at the unified value-capped target —
-                // at the funding-class (~30-min) market: this is the leg the
-                // counterparty is waiting on, and the nurse only bumps later.
-                let fee = spend_fee_sat(
-                    self.fee_bump.claim_feerate(
-                        backend.fee_rate_for(backend.funding_conf_target(), false)?,
-                        rec.amount_b,
-                        htlc.redeem_vsize(),
-                    ),
-                    htlc.redeem_vsize(),
-                );
-                let tx = build_redeem_tx(
-                    &htlc,
-                    outpoint,
-                    rec.amount_b,
-                    destination,
-                    fee,
-                    &preimage,
-                    &key,
-                )?;
-                let txid = tx.compute_txid();
-                rec.preimage = Some(hex::encode(preimage));
-                rec.final_txid = Some(txid.to_string());
-                rec.final_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&tx));
-                rec.state = State::RedeemedB;
-                self.store
-                    .meta_set(&format!("claim_pending:{}", rec.swap_id), "v1")?;
-                self.store.put(&rec)?; // write-ahead: reveal may escape even on an RPC error
-                self.broadcast_swap_tx(rec.derive_scope, rec.adopted, &rec.swap_id, &backend, &tx)?;
+                rec = self.redeem_utxo_leg_b_initiator_body(rec, &htlc)?;
             }
             Role::Participant => {
                 // `RedeemedB` is admitted for the FOLLOW-RATCHET shape: a
@@ -6118,6 +6077,94 @@ impl Engine {
         if rec.state == State::Completed {
             let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
         }
+        Ok(rec)
+    }
+
+    /// The leg-local body of the initiator's leg-B redeem (spec §9.3): the
+    /// §7.4 reveal-deadline guard, the confirmation gate, the seed preimage,
+    /// `build_redeem_tx` and the write-ahead broadcast — all of it specific to
+    /// leg B, taking the per-leg `Htlc` instead of deriving it from
+    /// `swap_params` (a mixed swap's account leg has none). Verbatim move out of
+    /// `redeem`, so the whole-swap path is unchanged and the account driver can
+    /// reveal `s` on a UTXO leg B of a mixed swap through the SAME code — most
+    /// importantly the §7.4 guard lives here, shared, never duplicated or
+    /// skipped. Advances `FundedB → RedeemedB`.
+    fn redeem_utxo_leg_b_initiator_body(
+        &self,
+        mut rec: SwapRecord,
+        htlc: &crate::htlc::Htlc,
+    ) -> Result<SwapRecord> {
+        let seed = self.store.seed()?;
+        let outpoint = OutPoint {
+            txid: bitcoin::Txid::from_str(rec.htlc_b_txid.as_deref().context("no chain-B HTLC")?)?,
+            vout: rec.htlc_b_vout.context("no chain-B HTLC vout")?,
+        };
+        let backend = self.backend(&rec.chain_b)?;
+
+        // §7.4 reveal deadline: Alice MUST NOT broadcast her redeem after
+        // `T2 − 2h` (margin 0 on regtest). A redeem that lingers in the mempool
+        // past T2 reveals s while Bob can already refund chain B — he could then
+        // take *both* legs. Past the deadline we refuse and fall back to the T1
+        // refund of our own leg.
+        let net = rec.chain_b.network;
+        let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
+        let mtp = backend.tip_median_time()?;
+        let now = deadline_clock(net, local_now(), mtp);
+        ensure!(
+            action_safe(now, reveal_margin, rec.t2),
+            "REFUSING to redeem: now {now} is within {}h of T2 {} — \
+             revealing s now risks losing both legs; wait for the T1 refund (spec §7.4)",
+            reveal_margin / 3600,
+            rec.t2
+        );
+        let txout = backend
+            .get_txout(&outpoint, &htlc.script_pubkey())?
+            .context("chain-B HTLC gone")?;
+        ensure!(
+            txout.confirmations >= u64::from(rec.n_b),
+            "chain-B HTLC has {} confirmations < {}",
+            txout.confirmations,
+            rec.n_b
+        );
+
+        let preimage = seed.preimage(
+            DeriveScope(rec.derive_scope),
+            rec.swap_index
+                .context("initiator record missing its swap index")?,
+        )?;
+        let key = v1_swap_key(&seed, &rec, coin_of(&rec.chain_b)?)?;
+        let destination = backend
+            .params()
+            .parse_address(&backend.wallet_new_address()?)?;
+        // A1: initial spend priced at the unified value-capped target — at the
+        // funding-class (~30-min) market: this is the leg the counterparty is
+        // waiting on, and the nurse only bumps later.
+        let fee = spend_fee_sat(
+            self.fee_bump.claim_feerate(
+                backend.fee_rate_for(backend.funding_conf_target(), false)?,
+                rec.amount_b,
+                htlc.redeem_vsize(),
+            ),
+            htlc.redeem_vsize(),
+        );
+        let tx = build_redeem_tx(
+            htlc,
+            outpoint,
+            rec.amount_b,
+            destination,
+            fee,
+            &preimage,
+            &key,
+        )?;
+        let txid = tx.compute_txid();
+        rec.preimage = Some(hex::encode(preimage));
+        rec.final_txid = Some(txid.to_string());
+        rec.final_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&tx));
+        rec.state = State::RedeemedB;
+        self.store
+            .meta_set(&format!("claim_pending:{}", rec.swap_id), "v1")?;
+        self.store.put(&rec)?; // write-ahead: reveal may escape even on an RPC error
+        self.broadcast_swap_tx(rec.derive_scope, rec.adopted, &rec.swap_id, &backend, &tx)?;
         Ok(rec)
     }
 
@@ -14362,6 +14409,44 @@ mod tests {
         assert_eq!(
             engine.store.get(&rec.swap_id).unwrap().state,
             State::Accepted
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_b_redeem_to_the_shared_body() {
+        // Initiator: leg A = usdt-tron (account, funded), leg B = btc (UTXO).
+        // She reveals s on her UTXO leg B. The driver routes to the shared
+        // redeem body (which carries the §7.4 reveal-deadline guard + the
+        // confirmation gate + build_redeem_tx), reaching the real backend()
+        // lookup that fails only for lack of btc chain-data. The account mock is
+        // never consulted and nothing advances. A dummy leg-B pointer lets us
+        // reach backend() rather than stop at the "no chain-B HTLC" check.
+        let (engine, dir) = engine_with("acct-utxo-redeem-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // leg B btc
+        rec.state = State::FundedB;
+        rec.htlc_b_txid = Some("11".repeat(32));
+        rec.htlc_b_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO redeem must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
         );
 
         super::clear_account_leg_hook();
