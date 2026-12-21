@@ -5633,7 +5633,6 @@ impl Engine {
                 ("b", rec.chain_b.clone(), params.htlc_b()?, rec.amount_b)
             }
         };
-        let backend = self.backend(&chain)?;
         if rec.role == Role::Participant {
             // §7.4: Bob MUST NOT fund after `T2 − 3h` (margin 0 on regtest).
             // Funding later shrinks Alice's redeem window to nothing and just
@@ -5667,6 +5666,31 @@ impl Engine {
                 txout.confirmations
             );
         }
+
+        self.fund_utxo_leg_body(rec, leg, chain, htlc, amount, swap)
+    }
+
+    /// The leg-local funding body: everything `fund` does once the leg is
+    /// chosen — idempotency/adopt, the F3 fail-closed belt, history
+    /// classification, confirmed-only spend (`FundingQueued`), the L2 pointer
+    /// persist and the §6.3 refund pre-sign — none of which reference the OTHER
+    /// leg. Extracted so the account driver can fund the UTXO leg of a mixed
+    /// swap through the SAME hardened money-path (it supplies `htlc` via
+    /// `utxo_leg_htlc`, skipping `swap_params`), rather than duplicating these
+    /// belts (owner decision, 2026-12-21). `fund` keeps the cross-leg work that
+    /// precedes this — `swap_params`, the role/state gate and the participant's
+    /// §7.4 fund-deadline + chain-A reorg re-verify.
+    #[allow(clippy::too_many_arguments)]
+    fn fund_utxo_leg_body(
+        &self,
+        mut rec: SwapRecord,
+        leg: &str,
+        chain: ChainRef,
+        htlc: crate::htlc::Htlc,
+        amount: u64,
+        swap: &str,
+    ) -> Result<(SwapRecord, Envelope)> {
+        let backend = self.backend(&chain)?;
 
         // Idempotency / retry-safety: if this leg is ALREADY funded on chain — a
         // prior attempt's broadcast we never persisted (a crash, or a fund retry
