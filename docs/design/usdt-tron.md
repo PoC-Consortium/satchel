@@ -832,3 +832,43 @@ Do not greenlight the full 2.0 spend on day one. Gate it:
 Net: this is the move that can make Satchel matter beyond its home ecosystem.
 Take it — say the quiet parts (trusted contract, issuer freeze, liquidity) out
 loud, and keep the big money behind the spike.
+
+## Implementation status (2026-12-21)
+
+The owner greenlit "the full thing" (family-generic, adapters compiled-in,
+TRON + EVM reach) and adapter-first sequencing. Progress so far, all additive
+and isolated from the hardened UTXO path:
+
+- **P0 mechanism — PROVEN.** HTLC contract (`spike/usdt-tron`), first on local
+  EVM, then **live on Nile** (3/3 on-chain: real SHA-256 precompile == the
+  Bitcoin vector `H`, claim moves USDT, refund after a real `block.timestamp`
+  timelock). The decimals grammar fix of §5.4 landed in `pact/coins`.
+- **P3 read + write/sign — PROVEN in Rust, live.** `spike/tron-rs-probe` reads
+  the live contract; `spike/tron-rs-sign` **builds, signs and broadcasts the
+  full HTLC lifecycle** (mint→approve→newSwap→claim; newSwap→refund) from Rust
+  on Nile, every tx SUCCESS. SDK: `anychain-tron` (sync, transport-free —
+  matches the synchronous `ChainBackend`) + explicit `libsecp256k1` signing +
+  sync `ureq` HTTP. Two parity bugs were caught and closed (dirty `address` ABI
+  word; signing-digest timestamp race).
+- **The account seam — REAL, STAGED, TESTED.** The `SwapLeg`/`AccountLeg`
+  layering of §3.2 now exists as a real crate, `account-leg/` (standalone, NOT
+  yet a `pact` workspace member). The shared HTLC `abi` serves every family;
+  the **TVM `AccountLeg`** is implemented and proven live **through its trait
+  methods** (`preflight_gas`/`fund`/`read_lock`/`claim`/`read_revealed_preimage`
+  /`refund`/`settlement_final`): 8/8 offline vector tests + 2 live Nile
+  integration tests green. `read_lock` re-verifies every agreed term and reports
+  solid-block finality; `read_revealed_preimage` re-checks `sha256(s)==hashlock`.
+- **Account-pack schema + token fingerprint — DONE** (`pact/coins/src/account.rs`,
+  additive; §5.2/§5.3).
+
+**Gated / remaining:**
+
+- **P2 engine wiring (the hardened-code step).** Unify account coins into the
+  registry/resolver, return Htlc-only for them, and route `Engine::backend` +
+  `tick_one_inner` through `SwapLeg` without destabilizing the UTXO path
+  (behind the account `kind`, incremental, with the regtest harness). This is
+  the dominant-risk step and the owner's explicit go/no-go.
+- **EVM family adapter** — additive, reuses `account-leg::abi` unchanged; an
+  `EvmLeg` over `eth_*` + EIP-1559. Follows TRON.
+- **External contract audit (P1)** — on the backlog, non-blocking per owner,
+  required before mainnet funds.
