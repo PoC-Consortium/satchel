@@ -1237,7 +1237,7 @@ impl Engine {
                 if crate::account::is_account_leg(rec, fund_leg) {
                     self.fund_account_leg(rec, fund_leg)
                 } else {
-                    hold(format!("UTXO funding of leg '{fund_leg}' pending (4b-3e)"))
+                    self.fund_utxo_leg_of_mixed(rec, fund_leg)
                 }
             }
             // Alice, both legs funded: redeem leg B with the seed preimage `s`,
@@ -1616,6 +1616,49 @@ impl Engine {
         Ok(crate::htlc::Htlc::new(hash_h, redeem, refund, locktime)?
             .with_wrap(crate::registry::htlc_wrap_for(cp.coin_id)?)
             .with_min_output(cp.dust_floor_sat))
+    }
+
+    /// Fund the UTXO leg `'a'`/`'b'` of a mixed swap through the SHARED hardened
+    /// money-path ([`Self::fund_utxo_leg_body`]) — the account driver's
+    /// counterpart of `fund`'s UTXO funding, reusing the F3 / adopt /
+    /// `FundingQueued` / pointer / refund-presign belts rather than duplicating
+    /// them (owner decision). Builds the leg's `Htlc` via
+    /// [`Self::utxo_leg_htlc`] (no `swap_params`), carries the §5 drive belt, and
+    /// advances state + persists inside the body. The `funded` courtesy envelope
+    /// the body returns is dropped here — the swap_id is deterministic, so the
+    /// counterparty detects the lock without it; the optional send is 4b-3f.
+    ///
+    /// Deferred to 4b-3f (cross-leg, needs the account leg's state): the
+    /// participant's §7.4 fund-deadline and the chain-A reorg re-verify that
+    /// `fund` runs before funding leg B — here that sibling is the account leg.
+    #[cfg(feature = "account-coins")]
+    fn fund_utxo_leg_of_mixed(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "refusing to fund the UTXO leg of swap {}: it belongs to another \
+             machine (followed, not driven) — take it over first",
+            rec.swap_id
+        );
+        let leg_s = leg.to_string();
+        let htlc = Self::utxo_leg_htlc(rec, leg)?;
+        let (chain, amount) = match leg {
+            'a' => (rec.chain_a.clone(), rec.amount_a),
+            _ => (rec.chain_b.clone(), rec.amount_b),
+        };
+        let (updated, _funded_envelope) =
+            self.fund_utxo_leg_body(rec.clone(), &leg_s, chain, htlc, amount, &rec.swap_id)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "utxo-fund".into(),
+            detail: format!(
+                "funded UTXO leg '{leg}' of {} ({amount} sat), now {:?}",
+                match leg {
+                    'a' => &rec.chain_a.coin_id,
+                    _ => &rec.chain_b.coin_id,
+                },
+                updated.state
+            ),
+        }))
     }
 
     /// Core-RPC-primary backend list (the node-backed shape): the primary —
@@ -5722,7 +5765,9 @@ impl Engine {
         } else if let Some(op) = backend.wallet_find_funding(&htlc.script_pubkey(), amount)? {
             Some((op, 0))
         } else {
-            self.locate_funding(&rec, leg)?
+            // Leg-local: `htlc` is already the UTXO leg's, so no `swap_params`
+            // (a mixed swap's account leg has none).
+            self.locate_funding_leg(&rec, leg, &htlc)?
         };
         let (txid, vout) = match located {
             Some((op, _)) => (op.txid.to_string(), op.vout),
@@ -6203,17 +6248,34 @@ impl Engine {
     /// wrong pointer or a stray same-address payment harmless.
     fn locate_funding(&self, rec: &SwapRecord, leg: &str) -> Result<Option<(OutPoint, u64)>> {
         let params = self.swap_params(rec)?;
-        let (chain, htlc, amount, txid, vout) = match leg {
+        let htlc = match leg {
+            "a" => params.htlc_a()?,
+            _ => params.htlc_b()?,
+        };
+        self.locate_funding_leg(rec, leg, &htlc)
+    }
+
+    /// The leg-local body of [`Self::locate_funding`], taking the per-leg `Htlc`
+    /// instead of deriving it from `swap_params` (which a mixed swap's account
+    /// leg has no params for). Lets the account driver locate the UTXO leg's
+    /// funding with an `Htlc` from `utxo_leg_htlc`; the whole-swap entrypoint
+    /// above builds it the usual way. Same reuse-by-extraction as
+    /// [`Self::fund_utxo_leg_body`].
+    fn locate_funding_leg(
+        &self,
+        rec: &SwapRecord,
+        leg: &str,
+        htlc: &crate::htlc::Htlc,
+    ) -> Result<Option<(OutPoint, u64)>> {
+        let (chain, amount, txid, vout) = match leg {
             "a" => (
                 &rec.chain_a,
-                params.htlc_a()?,
                 rec.amount_a,
                 rec.htlc_a_txid.as_deref(),
                 rec.htlc_a_vout,
             ),
             _ => (
                 &rec.chain_b,
-                params.htlc_b()?,
                 rec.amount_b,
                 rec.htlc_b_txid.as_deref(),
                 rec.htlc_b_vout,
@@ -14268,6 +14330,42 @@ mod tests {
         assert_eq!(leg_a.script_pubkey(), whole_a.script_pubkey());
         assert_eq!(leg_a.wrap, whole_a.wrap);
         assert_eq!(leg_a.min_output_sat, whole_a.min_output_sat);
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_to_the_shared_fund_body() {
+        // Initiator: leg A = btc (UTXO), leg B = usdt-tron (account). She funds
+        // her UTXO leg A. The driver must route to the SHARED fund body
+        // (utxo_leg_htlc + backend lookup), NOT the account path and NOT a hold.
+        // We prove that by reaching the real backend() lookup, which fails only
+        // because the test engine has no btc chain-data configured — the money
+        // path itself is the hardened, e2e-proven fund_utxo_leg_body. The
+        // account mock is never consulted, and nothing is funded/advanced.
+        let (engine, dir) = engine_with("acct-utxo-fund-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record(Some(0)); // leg A btc
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO leg must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Accepted
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
