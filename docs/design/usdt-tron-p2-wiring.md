@@ -178,17 +178,34 @@ also rejects a duplicate `newSwap`), and the fail-closed gas preflight. A
 reusable **stateful shared mock** `SwapLeg` (persists across `account_swap_leg`
 rebuilds) drives four tests. Default 201/201; feature 214/214.
 
+**4b-3c done (committed `6364745`):** account-leg claim + completion (initiator).
+`(Initiator, FundedB)` with leg B account: derive `s` from the seed, re-check
+`sha256(s)==H`, `SwapLeg::claim` (revealing `s`), store `preimage`+claim txid in
+the coin-agnostic `final_txid`, → `RedeemedB`; `(Initiator, RedeemedB)` →
+`SwapLeg::nurse` solid-block finality → `Completed`+`settled`+tombstone.
+Idempotency via `watch_for_reveal`-first adopt + the contract's own double-claim
+rejection. Default 201/201; feature 216/216.
+
+**4b-3d done (committed `143276f`):** participant reveal-watch + both parties'
+timeout refunds + refund finality. `(Participant, FundedB)` with leg B account:
+`watch_for_reveal` → extract `s` → `RedeemedB` (the leg-A redeem is 4b-3e); with
+no reveal, fall through to the refund. `(Initiator, FundedA)` with leg A account:
+the timeout fallback (the FundedA→FundedB verify is 4b-3f) refunds leg A at T1.
+A shared `refund_account_leg` and a `(_, Refunded)` nurse arm (settled+tombstone);
+a `meta` flag `account_refund:{id}` records WHICH leg was refunded so a mixed
+swap's UTXO-leg refund (4b-3e) is left alone.
+  - **Refund-gating decision (resolved):** `TvmLeg::refund` had no read-only
+    timelock pre-check, so attempting every tick before `T` would burn energy on
+    contract reverts. Rather than give the driver its own clock, the **leg is the
+    single source of truth**: `refund` now reads the head-block clock
+    (`now_block_time_secs`, a gas-free constant read) and returns the new typed
+    `LegError::TooEarly { now, locktime }` before maturity; the driver treats
+    `TooEarly` as a cheap HOLD. Defence in depth — the contract still enforces the
+    same bound on-chain. The mock mirrors this exactly, so the hold→refund→nurse
+    path is fully mock-drivable (4 tests). Default 201/201; feature 220/220.
+    *Live re-prove of the new pre-check on Nile is pending a node session.*
+
 **Remaining arms (ordered; each its own green commit):**
-- **4b-3c — account-leg claim + completion (initiator).** `(Initiator, FundedB)`
-  with leg B account: derive `s` from the seed, `SwapLeg::claim` (revealing `s`),
-  store `preimage`+claim txid in the coin-agnostic `final_txid`, → `RedeemedB`;
-  `(Initiator, RedeemedB)` → `SwapLeg::nurse` solid-block finality → `Completed`+
-  `settled`. Idempotency via a write-ahead `claim_pending`-style marker + the
-  contract's own double-claim rejection. Fully mock-drivable.
-- **4b-3d — reveal watch + refund (participant / timeouts).**
-  `(Participant, FundedB|RedeemedB)` with leg B account: `watch_for_reveal`
-  (re-checks `sha256(s)==H`) → extract `s`; refund arms once the leg's clock
-  passes `T` (+`locktime_skew`). `SwapLeg::refund`; nurse the refund.
 - **4b-3e — the UTXO leg of the mixed swap (leg-local orchestration).** Build a
   single-leg HTLC from the one chain's params and drive fund/redeem/refund with
   the existing *tested primitives* (`backend`, `wallet_send_confirmed`,
