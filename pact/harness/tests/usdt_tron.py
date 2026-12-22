@@ -299,6 +299,123 @@ def test_board_btc_for_usdt(h):
                EMPTY_BTC_WALLET, "maker", "board swap, maker sells BTC")
 
 
+def test_second_machines(h):
+    """Second machines on the same seed. The USDT buyer's machine dies with
+    both legs locked; its standby takes the swap over and completes it on the
+    ORIGINAL Bitcoin lock, claiming the USDT. A standby of the seller only
+    ever watches, and drops the swap from its list once it is over."""
+    tron = TronNode(h.workdir).start()
+    relay = NostrRelay(h.workdir)
+    relay.start()
+
+    def party(name, btc_wallet, mnemonic=None):
+        pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
+        p = Party(name, h, h.workdir, pocx_wallet, btc_wallet,
+                  extra_coins=[tron.coin()], extra_env=tron.env(),
+                  nostr_relays=relay.ws_url, auto_fund=True,
+                  auto_init=False).start()
+        parties.append(p)
+        p.mnemonic = p.setup_seed(mnemonic=mnemonic)
+        p.tron_address = p.rpc("getnewaddress", COIN_ID)["address"]
+        return p
+
+    def swap_of(p, sid):
+        return next((s for s in p.rpc("listswaps") if s["swap_id"] == sid), None)
+
+    parties = []
+    try:
+        maker = party("maker", EMPTY_BTC_WALLET)     # sells USDT: leg A, initiator
+        taker = party("taker", FUNDED_BTC_WALLET)    # pays BTC: leg B, participant
+        taker_sb = party("takersb", FUNDED_BTC_WALLET, taker.mnemonic)
+        maker_sb = party("makersb", EMPTY_BTC_WALLET, maker.mnemonic)
+        # One seed, one account: the standby IS the same TRON wallet.
+        assert taker_sb.tron_address == taker.tron_address
+        assert maker_sb.tron_address == maker.tron_address
+        tron.fund(maker.tron_address, usdt_units=USDT_UNITS, trx=START_TRX)
+        tron.fund(taker.tron_address, trx=START_TRX)
+
+        offer_id = maker.rpc("boardpostoffer", f"{COIN_ID}:{USDT}", f"btc:{BTC}",
+                             4 * 3600, 2 * 3600, "pact-htlc-v1")["offer_id"]
+
+        def offer_seen():
+            for p in parties:
+                p.rpc("tick")
+            return any(o["swap_id"] == offer_id
+                       for o in taker.rpc("boardlistoffers")["offers"])
+
+        wait_until(offer_seen, timeout=60, poll=0.25, what="offer propagation")
+        taker.rpc("boardtake", offer_id)
+
+        # Drive until the taker has locked its BTC. No BTC block is mined, so
+        # the maker cannot see leg B confirmed and reveal before the takeover.
+        standby_events = []
+
+        def taker_locked():
+            maker.tick()
+            taker.tick()
+            for sb in (taker_sb, maker_sb):
+                standby_events.extend(ev["action"] for ev in sb.tick())
+            tron.mine()
+            return any(s.get("htlc_b_txid") for s in taker.rpc("listswaps"))
+
+        wait_until(taker_locked, timeout=120, poll=0.25, what="both legs locked")
+        sid = taker.rpc("listswaps")[0]["swap_id"]
+        pre_b = swap_of(taker, sid)["htlc_b_txid"]
+        for bad in ("account-fund", "utxo-fund", "account-redeem", "utxo-redeem"):
+            assert bad not in standby_events, f"a standby acted: {standby_events}"
+        taker.rpc("tick")
+        time.sleep(1)
+        print(f"[e2e] both legs locked (B {pre_b[:16]}) - killing the taker")
+        taker.proc.kill()
+        taker.proc.wait(timeout=15)
+        taker.proc = None
+
+        def followed():
+            taker_sb.tick()
+            return swap_of(taker_sb, sid) is not None
+
+        wait_until(followed, timeout=90, poll=0.5, what="the standby following the swap")
+        assert swap_of(taker_sb, sid).get("source") == "foreign", swap_of(taker_sb, sid)
+        taker_sb.rpc("takeover", sid)
+        assert swap_of(taker_sb, sid).get("source") == "local", swap_of(taker_sb, sid)
+
+        watched = []
+
+        def completed():
+            maker.tick()
+            taker_sb.tick()
+            maker_sb.tick()
+            watched.append(swap_of(maker_sb, sid) is not None)
+            h.btc.generate(1, FUNDED_BTC_WALLET)
+            tron.mine()
+            return all(s is not None and s["state"] == "completed"
+                       for s in (swap_of(maker, sid), swap_of(taker_sb, sid)))
+
+        wait_until(completed, timeout=180, poll=0.25, what="completion after takeover")
+        assert swap_of(taker_sb, sid)["htlc_b_txid"] == pre_b, "leg B was funded twice"
+        assert usdt_balance(maker) == 0, usdt_balance(maker)
+        assert usdt_balance(taker_sb) == USDT_UNITS, usdt_balance(taker_sb)
+        assert any(watched), "the seller's standby never followed the swap"
+
+        def let_go():
+            maker_sb.tick()
+            h.btc.generate(1, FUNDED_BTC_WALLET)
+            tron.mine()
+            return swap_of(maker_sb, sid) is None
+
+        wait_until(let_go, timeout=120, poll=0.5,
+                   what="the seller's standby dropping the finished swap")
+        print("[e2e] second machines OK: takeover completed on the original lock; "
+              "the watching standby let go")
+    finally:
+        for p in parties:
+            try:
+                p.stop()
+            except Exception:  # noqa: BLE001
+                pass
+        relay.stop()
+
+
 def test_late_funder_aborts(h):
     """BTC is leg A, USDT-TRON is leg B. Alice locks her bitcoin, then Bob falls
     asleep past T2 — the deadline for his own lock. When he wakes up he must not
@@ -401,8 +518,13 @@ class BoardBtcForUsdt(TronScenario):
         test_board_btc_for_usdt(self.h)
 
 
+class SecondMachines(TronScenario):
+    def run_test(self):
+        test_second_machines(self.h)
+
+
 SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
-             NoGasNoLock, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
+             SecondMachines, NoGasNoLock, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
 
 if __name__ == "__main__":
     run_scenarios(SCENARIOS)

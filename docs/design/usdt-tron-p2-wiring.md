@@ -453,12 +453,35 @@ refunded, each with finality).
   leg through `lock_status`, and feeds both into the same terminal decision as
   every followed swap (purge only on a fresh re-read, deep on our own leg).
 
+- Takeover: `fast_forward_mixed` reads both legs fresh and
+  `mixed_takeover_target` (a pure function, unit-tested as a matrix) decides
+  where the driver resumes. It does not trust the follower's display state,
+  which reads "refunded" as soon as either leg is refunded while our own leg
+  may still be locked. A UTXO settlement already on chain is adopted as the
+  final transaction; an account settlement is adopted by the claim and refund
+  arms themselves (`lock_status`). If a leg cannot be read, or the UTXO leg
+  is spent by a transaction this backend cannot show, the takeover is refused
+  and nothing is written.
+- e2e `SecondMachines`: the USDT buyer's machine is killed with both legs
+  locked; its standby takes over, extracts the secret and claims on the
+  original Bitcoin lock, while a standby of the seller follows and purges.
+
+**The settlement nurse did not work for a mixed swap.** `maybe_bump` and
+`adopt_settlement_winner` built the HTLC from the whole-swap parameters, which
+a mixed swap does not have: an unconfirmed claim or refund of the UTXO leg
+errored every tick and was never fee-bumped (regtest mines at once, so no
+scenario saw it). Both now build the leg locally for a mixed swap
+(`settlement_leg_htlc`; unchanged for an all-UTXO swap). Also added: the
+participant's `Completed` arm (keep the UTXO claim confirming, then retire the
+watch), the refund of leg A after a reveal that outlives T1, and completion of
+an adopted account reveal that has no transaction id to nurse.
+
 **Still open:**
-- Takeover of a mixed swap: `take_over_swap` adopts the record without the
-  chain fast-forward an all-UTXO swap gets (`fast_forward_v1` cannot classify
-  it), so the driver starts from the follower's display state. Needs a mixed
-  fast-forward (rewind a terminal display state while our leg is still locked,
-  adopt a settlement another machine made) and takeover e2e scenarios.
+- Funding nurses for the UTXO leg of a mixed swap (`maybe_bump_funding_v1`,
+  `maybe_resync_funding_v1` still need whole-swap parameters). Liveness only:
+  a funding that never confirms ends in an abort or a refund.
+- Takeover on a backend without address history, when the UTXO leg is already
+  spent by the counterparty: refused today (see above).
 - The mixed driver funds from the scheduler whatever `--auto-fund` says, and
   the manual `fund` / `redeem` / `refund` RPCs do not route a mixed swap.
   Satchel always auto-funds, so only CLI-manual use is affected.
