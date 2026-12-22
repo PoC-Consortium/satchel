@@ -42,14 +42,15 @@ EMPTY_BTC_WALLET = "alice_btc"
 START_TRX = 500                   # gas money for each party's TRON account
 
 
-def tron_party(name, h, tron, btc_wallet):
+def tron_party(name, h, tron, btc_wallet, trx=START_TRX):
     """A party with BTC and USDT-TRON attached. Its TRON account is funded with
     gas (TRX) only; USDT goes to whoever sells it."""
     pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
     party = Party(name, h, h.workdir, pocx_wallet, btc_wallet,
                   extra_coins=[tron.coin()], extra_env=tron.env()).start()
     party.tron_address = party.rpc("getnewaddress", COIN_ID)["address"]
-    tron.fund(party.tron_address, trx=START_TRX)
+    if trx:
+        tron.fund(party.tron_address, trx=trx)
     return party
 
 
@@ -233,6 +234,36 @@ def test_refunds_usdt_leg_a(h):
         bob.stop()
 
 
+def test_no_gas_no_lock(h):
+    """BTC is leg A, USDT-TRON is leg B: Alice locks bitcoin first and claims
+    the USDT later — which costs TRX. With no TRX on her TRON account she must
+    not lock her bitcoin at all: the swap stays where it is, nothing is funded,
+    and the tick says why."""
+    tron = TronNode(h.workdir).start()
+    alice = tron_party("alice", h, tron, FUNDED_BTC_WALLET, trx=0)  # no gas
+    bob = tron_party("bob", h, tron, EMPTY_BTC_WALLET)
+    try:
+        tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
+        t2, t1 = timelocks(h, tron)
+        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "ng")
+        said_why = False
+        for _ in range(3):
+            for ev in alice.tick():
+                assert "fund" not in ev["action"], ev
+                said_why |= "cannot pay to claim" in ev["detail"]
+            bob.tick()
+            h.btc.generate(1, FUNDED_BTC_WALLET)
+            tron.mine()
+        assert state(alice) == "accepted", state(alice)
+        assert state(bob) == "accepted", state(bob)
+        assert usdt_balance(bob) == USDT_UNITS, "Bob must not have locked anything"
+        assert said_why, "Alice held back without saying why"
+        print("[e2e] no gas for the claim -> nothing locked OK")
+    finally:
+        alice.stop()
+        bob.stop()
+
+
 class TronScenario(PactTestFramework):
     btc_wall_clock = True
 
@@ -257,7 +288,12 @@ class RefundUsdtLegA(TronScenario):
         test_refunds_usdt_leg_a(self.h)
 
 
-SCENARIOS = [UsdtForBtc, BtcForUsdt, RefundUsdtLegB, RefundUsdtLegA]
+class NoGasNoLock(TronScenario):
+    def run_test(self):
+        test_no_gas_no_lock(self.h)
+
+
+SCENARIOS = [UsdtForBtc, BtcForUsdt, NoGasNoLock, RefundUsdtLegB, RefundUsdtLegA]
 
 if __name__ == "__main__":
     run_scenarios(SCENARIOS)

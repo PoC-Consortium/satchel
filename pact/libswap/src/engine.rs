@@ -2199,6 +2199,28 @@ impl Engine {
              machine (followed, not driven) — take it over first",
             rec.swap_id
         );
+        // Gas gate on the OTHER leg, which we will claim: locking our coins
+        // here while our account cannot pay for that claim would leave us
+        // waiting out the refund timelock for nothing. Fail closed before any
+        // funds move (the funder of an account leg is gated in
+        // `fund_account_leg`).
+        let claim_leg = if leg == 'a' { 'b' } else { 'a' };
+        if crate::account::is_account_leg(rec, claim_leg) {
+            let terms = crate::account::account_leg_terms(rec, claim_leg)?;
+            let adapter = self.account_swap_leg(rec, claim_leg)?;
+            adapter.preflight(&terms).map_err(|e| {
+                anyhow::anyhow!(
+                    "not funding the {} leg: the {} account cannot pay to claim \
+                     the other leg ({e})",
+                    if leg == 'a' {
+                        &rec.chain_a.coin_id
+                    } else {
+                        &rec.chain_b.coin_id
+                    },
+                    adapter.coin_id()
+                )
+            })?;
+        }
         let leg_s = leg.to_string();
         let htlc = Self::utxo_leg_htlc(rec, leg)?;
         let (chain, amount) = match leg {
@@ -14646,6 +14668,8 @@ mod tests {
         funding_final: bool,
         revealed: Option<account_leg::Preimage>,
         refunded: bool,
+        /// The account cannot pay for gas: `preflight` fails closed.
+        out_of_gas: bool,
         calls: Vec<&'static str>,
     }
 
@@ -14695,7 +14719,11 @@ mod tests {
             "usdt-tron"
         }
         fn preflight(&self, _t: &account_leg::LegTerms) -> account_leg::Result<()> {
-            self.st.borrow_mut().calls.push("preflight");
+            let mut st = self.st.borrow_mut();
+            st.calls.push("preflight");
+            if st.out_of_gas {
+                return Err(account_leg::LegError::GasReserve("no TRX".into()));
+            }
             Ok(())
         }
         fn fund(&self, t: &account_leg::LegTerms) -> account_leg::Result<account_leg::FundingRef> {
@@ -15175,7 +15203,8 @@ mod tests {
         // We prove that by reaching the real backend() lookup, which fails only
         // because the test engine has no btc chain-data configured — the money
         // path itself is the hardened, e2e-proven fund_utxo_leg_body. The
-        // account mock is never consulted, and nothing is funded/advanced.
+        // account leg is consulted for ONE thing only, the gas gate on the leg
+        // she will claim, and nothing is funded/advanced.
         let (engine, dir) = engine_with("acct-utxo-fund-route", None);
         let mock = SharedMock::install(1_000);
 
@@ -15188,11 +15217,37 @@ mod tests {
             err.contains("btc") && err.contains("backend"),
             "expected a btc backend-lookup error, got: {err}"
         );
-        assert!(
-            mock.calls().is_empty(),
-            "the UTXO leg must not build the account leg, calls: {:?}",
-            mock.calls()
+        assert_eq!(mock.calls(), vec!["preflight"]);
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Accepted
         );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_does_not_fund_its_utxo_leg_without_gas_for_the_claim() {
+        // Initiator: leg A = btc (UTXO), leg B = usdt-tron (account) — she will
+        // CLAIM the account leg. If her account cannot pay for that claim she
+        // must not lock her bitcoin: the gas gate fails closed BEFORE the fund
+        // body (the btc backend lookup is never reached), and nothing advances.
+        let (engine, dir) = engine_with("acct-utxo-fund-nogas", None);
+        let mock = SharedMock::install(1_000);
+        mock.st.borrow_mut().out_of_gas = true;
+
+        let mut rec = crate::account::sample_account_record(Some(0)); // leg A btc
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("cannot pay to claim") && !err.contains("backend"),
+            "expected the gas gate to refuse, got: {err}"
+        );
+        assert_eq!(mock.calls(), vec!["preflight"]);
         assert_eq!(
             engine.store.get(&rec.swap_id).unwrap().state,
             State::Accepted
