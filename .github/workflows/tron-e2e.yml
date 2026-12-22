@@ -43,6 +43,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The tronbox/tre image both jobs run (the `dev` tag as of 2026-12-22).
+  TRE_DIGEST: sha256:f4332e11df12a9f360639a4546fd046593909630fda48af00b30410c144342f0
+
 jobs:
   tron-account-leg:
     name: account-leg live trait tests (local tre node)
@@ -58,7 +62,10 @@ jobs:
 
       - name: Start a local TRON node (tronbox/tre)
         run: |
-          docker run -d --name tre -p 9090:9090 tronbox/tre:dev
+          # Pinned by digest: `dev` is a moving tag, and a silent node update
+          # must not change what these jobs test. To update: pull `dev`, run
+          # the scenarios locally, then put the new digest here.
+          docker run -d --name tre -p 9090:9090 "tronbox/tre:dev@${TRE_DIGEST}"
           echo "waiting for the FullNode HTTP API on :9090 …"
           for i in $(seq 1 60); do
             if curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null 2>&1; then
@@ -156,7 +163,10 @@ jobs:
 
       - name: Start a local TRON node (tronbox/tre)
         run: |
-          docker run -d --name tre -p 9090:9090 tronbox/tre:dev
+          # Pinned by digest: `dev` is a moving tag, and a silent node update
+          # must not change what these jobs test. To update: pull `dev`, run
+          # the scenarios locally, then put the new digest here.
+          docker run -d --name tre -p 9090:9090 "tronbox/tre:dev@${TRE_DIGEST}"
           for i in $(seq 1 60); do
             if curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null 2>&1; then
               echo "node up after ${i} tries"; break
