@@ -221,6 +221,39 @@ impl PactSeed {
             .public_key(self.seed.secp()))
     }
 
+    /// The seed's single **account-chain wallet key** for a SLIP-44 coin type:
+    /// the standard BIP-44 first address `m/44'/coin'/0'/0/0` (TRON: coin 195).
+    ///
+    /// An account chain has no per-swap key: this one account funds every swap
+    /// leg and receives every claim, so a swap needs no top-up or sweep
+    /// transaction and gas (TRX) lives in one place. The path is the one the
+    /// chain's own wallets derive from a mnemonic, on every network, so the same
+    /// seed opens the same account elsewhere. It is seed-global — every machine
+    /// on the seed shares it (no machine scope).
+    pub fn account_wallet_secret_key(&self, coin: u32) -> Result<SecretKey> {
+        use bitcoin::bip32::ChildNumber;
+        let path = [
+            ChildNumber::from_hardened_idx(44)?,
+            ChildNumber::from_hardened_idx(coin)?,
+            ChildNumber::from_hardened_idx(0)?,
+            ChildNumber::from_normal_idx(0)?,
+            ChildNumber::from_normal_idx(0)?,
+        ];
+        Ok(self
+            .seed
+            .master_xpriv()
+            .derive_priv(self.seed.secp(), &path)?
+            .private_key)
+    }
+
+    /// Compressed pubkey for [`Self::account_wallet_secret_key`] — what an
+    /// account leg's handshake slot carries.
+    pub fn account_wallet_pubkey(&self, coin: u32) -> Result<PublicKey> {
+        Ok(self
+            .account_wallet_secret_key(coin)?
+            .public_key(self.seed.secp()))
+    }
+
     /// Deterministic preimage for swap index `i` (spec §4.3) —
     /// `s = TaggedHash("pact/htlc/preimage/v1", key at m/7228'/2'/scope…/i')`
     /// (branch 2 carries no coin level; LEGACY drops the scope levels).

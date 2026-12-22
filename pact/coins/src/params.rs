@@ -73,9 +73,16 @@ pub fn parse_coin_amount(input: &str) -> Result<(String, u64)> {
         .split_once(':')
         .with_context(|| format!("expected coin:amount, got {input:?}"))?;
     let coin_id = coin.to_ascii_lowercase();
-    let def = crate::registry::get(&coin_id)
-        .with_context(|| format!("unknown coin {coin_id:?} (not in the shipped registry)"))?;
-    let base = parse_amount_with_decimals(amount, def.decimals)?;
+    // A UTXO coin from the registry, else an account coin (a token counts in
+    // its own decimals — USDT: 6). Whether a build can *swap* an account coin
+    // is decided where the swap is created, not by this grammar.
+    let decimals = match crate::registry::get(&coin_id) {
+        Some(def) => def.decimals,
+        None => crate::account::account_coin(&coin_id)
+            .map(|c| c.decimals)
+            .with_context(|| format!("unknown coin {coin_id:?} (not in the shipped registry)"))?,
+    };
+    let base = parse_amount_with_decimals(amount, decimals)?;
     Ok((coin_id, base))
 }
 
@@ -143,6 +150,11 @@ mod tests {
         assert_eq!(
             parse_coin_amount("BTC:1").unwrap(),
             ("btc".to_string(), 1_0000_0000)
+        );
+        // An account coin scales by the token's own decimals (USDT: 6).
+        assert_eq!(
+            parse_coin_amount("usdt-tron:1.5").unwrap(),
+            ("usdt-tron".to_string(), 1_500_000)
         );
         assert!(parse_coin_amount("wow:1").is_err());
         assert!(parse_coin_amount("btc:0.000000001").is_err());

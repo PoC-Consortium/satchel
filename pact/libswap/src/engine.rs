@@ -122,6 +122,113 @@ fn chain_params(chain: &ChainRef) -> Result<&'static ChainParams> {
         .with_context(|| format!("unsupported chain {}/{:?}", chain.coin_id, chain.network))
 }
 
+/// Is this leg settled on an account chain (a contract HTLC) rather than by a
+/// UTXO script — in a build that can swap account coins? Always `false` in the
+/// default build, so every caller keeps its UTXO-only behaviour there.
+fn is_account_chain(chain: &ChainRef) -> bool {
+    cfg!(feature = "account-coins") && pact_coins::account::is_account_coin(&chain.coin_id)
+}
+
+/// The leg's coin is defined on its network: in the UTXO registry, or — for an
+/// account leg — in the account catalog (which carries the token and HTLC
+/// contracts there).
+fn ensure_chain_known(chain: &ChainRef) -> Result<()> {
+    if is_account_chain(chain) {
+        pact_coins::account::account_lookup(&chain.coin_id, chain.network)
+            .with_context(|| format!("unsupported chain {}/{:?}", chain.coin_id, chain.network))?;
+        return Ok(());
+    }
+    chain_params(chain).map(|_| ())
+}
+
+/// Our fingerprint of a leg's coin definition, as carried in `init`: the UTXO
+/// coin fingerprint, or the account coin's token fingerprint
+/// (`protocol-tron.md` §7 — chain, token and HTLC contracts, finality, skew).
+fn leg_fingerprint(chain: &ChainRef) -> Result<String> {
+    if is_account_chain(chain) {
+        return pact_coins::account::account_coin(&chain.coin_id)
+            .and_then(|c| c.fingerprint(chain.network))
+            .with_context(|| format!("unsupported chain {}/{:?}", chain.coin_id, chain.network));
+    }
+    registry::fingerprint(&chain.coin_id, chain.network)
+}
+
+/// Check the counterparty's fingerprint of a leg against ours. An account leg
+/// has no legacy peers, so its fingerprint is mandatory: both sides must name
+/// the same token and the same HTLC contract, or one would lock funds where
+/// the other never looks.
+fn check_leg_fingerprint(chain: &ChainRef, theirs: Option<&str>) -> Result<()> {
+    if is_account_chain(chain) {
+        let ours = leg_fingerprint(chain)?;
+        ensure!(
+            theirs == Some(ours.as_str()),
+            "{} is defined differently on the two sides (token fingerprint {} here, {} there) \
+             — both must run the same coin definition",
+            chain.coin_id,
+            ours,
+            theirs.unwrap_or("none")
+        );
+        return Ok(());
+    }
+    registry::check_fingerprint(&chain.coin_id, chain.network, theirs)
+}
+
+/// The pubkey this party puts in a leg's handshake slot. A UTXO leg carries a
+/// per-swap key (`utxo_key`, derived at the chain's coin type); an account leg
+/// carries the seed's one wallet account key — the account that funds the leg
+/// or receives its claim.
+fn leg_handshake_pubkey(
+    seed: &PactSeed,
+    chain: &ChainRef,
+    utxo_key: impl FnOnce(u32) -> Result<PublicKey>,
+) -> Result<String> {
+    #[cfg(feature = "account-coins")]
+    if is_account_chain(chain) {
+        return Ok(crate::account::account_wallet_pubkey(seed, &chain.coin_id)?.to_string());
+    }
+    let _ = seed;
+    Ok(utxo_key(coin_of(chain)?)?.to_string())
+}
+
+/// Pair gate for a swap with an account leg: exactly one leg is an account
+/// coin and the other is a UTXO chain that can carry a classic HTLC. The
+/// account leg is contract-settled (HTLC only — never an adaptor swap).
+fn ensure_mixed_pair_supported(chain_a: &ChainRef, chain_b: &ChainRef) -> Result<()> {
+    let (account, utxo) = match (is_account_chain(chain_a), is_account_chain(chain_b)) {
+        (true, false) => (chain_a, chain_b),
+        (false, true) => (chain_b, chain_a),
+        _ => bail!(
+            "{}<->{}: a swap between two account coins is not supported",
+            chain_a.coin_id,
+            chain_b.coin_id
+        ),
+    };
+    ensure_chain_known(account)?;
+    let caps = registry::get(&utxo.coin_id)
+        .with_context(|| format!("unknown coin {:?}", utxo.coin_id))?
+        .capabilities;
+    ensure!(
+        registry::protocols_for(caps, caps).contains(&registry::Protocol::Htlc),
+        "{}<->{}: {} cannot carry an HTLC",
+        chain_a.coin_id,
+        chain_b.coin_id,
+        utxo.coin_id
+    );
+    Ok(())
+}
+
+/// The wallet account of an account coin ([`Engine::account_wallet_view`]).
+#[cfg(feature = "account-coins")]
+#[derive(Debug, Clone)]
+pub struct AccountWalletView {
+    /// The account address in the chain's display form (TRON: `T…`).
+    pub address: String,
+    /// Token balance in base units (USDT: 6 decimals).
+    pub token_balance: u128,
+    /// Native gas balance in the chain's smallest unit (TRON: sun).
+    pub gas_balance: u64,
+}
+
 /// This party's MuSig2 signing inputs for one v2 redeem session.
 struct LegSession {
     ctx: musig2::KeyAggContext,
@@ -228,6 +335,9 @@ fn coin_of(chain: &ChainRef) -> Result<u32> {
 /// reached for a (currently unshipped) Taproot-only pair, where the caller
 /// should use the adaptor path instead.
 fn ensure_pair_supported(chain_a: &ChainRef, chain_b: &ChainRef) -> Result<()> {
+    if is_account_chain(chain_a) || is_account_chain(chain_b) {
+        return ensure_mixed_pair_supported(chain_a, chain_b);
+    }
     let caps_a = registry::get(&chain_a.coin_id)
         .with_context(|| format!("unknown coin {:?}", chain_a.coin_id))?
         .capabilities;
@@ -422,12 +532,27 @@ pub fn confirmation_bounds(params: &ChainParams) -> (u32, u32) {
     }
 }
 
+/// The nominal confirmation depth an account leg carries in the handshake. The
+/// real gate is the chain's finality rule (TRON: solid block), read through
+/// the account `SwapLeg`.
+const ACCOUNT_LEG_CONFS: u32 = 1;
+
 /// Ensure a confirmation depth sits inside [`confirmation_bounds`] for its
 /// chain. Used both for OUR values (backstop — [`Engine::confirmations_for`]
 /// already clamps config into the band) and for the counterparty's advisory
 /// values from init/accept (an out-of-band advertised depth is a foreseeable
 /// liveness stall, rejected up-front).
 fn ensure_confs_in_bounds(chain: &ChainRef, n: u32, leg: &str) -> Result<()> {
+    if is_account_chain(chain) {
+        // An account leg has no confirmation depth to negotiate: it is final at
+        // the chain's finality rule. The slot carries the nominal 1.
+        ensure!(
+            n == ACCOUNT_LEG_CONFS,
+            "{leg} for {} must be {ACCOUNT_LEG_CONFS} (finality is the chain's rule, got {n})",
+            chain.coin_id
+        );
+        return Ok(());
+    }
     let (floor, cap) = confirmation_bounds(chain_params(chain)?);
     ensure!(
         n >= floor && n <= cap,
@@ -694,6 +819,11 @@ fn validate_offer_offsets_skewed(
 
 /// The lock-time skew of a coin on a network (0 if unknown).
 fn locktime_skew(coin_id: &str, network: Network) -> u64 {
+    if cfg!(feature = "account-coins") {
+        if let Some(p) = pact_coins::account::account_lookup(coin_id, network) {
+            return p.locktime_skew_secs;
+        }
+    }
     chain_params(&ChainRef {
         coin_id: coin_id.to_string(),
         network,
@@ -1201,8 +1331,16 @@ impl Engine {
             'b' => &rec.chain_b.coin_id,
             _ => anyhow::bail!("leg must be 'a' or 'b', got {leg:?}"),
         };
-        let endpoints: Vec<String> = self
-            .coins
+        let endpoints = self.account_endpoints(coin_id);
+        let seed = self.store.seed()?;
+        let tvm = crate::account::build_tvm_leg_for_record(&seed, rec, leg, endpoints)?;
+        Ok(Box::new(account_leg::AccountSwapLeg(tvm)))
+    }
+
+    /// The node endpoints configured for an account coin (`--coin id=url[,url]`).
+    #[cfg(feature = "account-coins")]
+    fn account_endpoints(&self, coin_id: &str) -> Vec<String> {
+        self.coins
             .get(coin_id)
             .map(|s| {
                 s.split(',')
@@ -1210,10 +1348,33 @@ impl Engine {
                     .filter(|u| !u.is_empty())
                     .collect()
             })
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    /// The seed's wallet account on an account coin: its address, its token
+    /// balance (base units) and its native gas balance (TRON: sun). This one
+    /// account funds every swap leg and receives every claim, so it is the
+    /// whole wallet for the coin.
+    #[cfg(feature = "account-coins")]
+    pub fn account_wallet_view(
+        &self,
+        network: Network,
+        coin_id: &str,
+    ) -> Result<AccountWalletView> {
         let seed = self.store.seed()?;
-        let tvm = crate::account::build_tvm_leg_for_record(&seed, rec, leg, endpoints)?;
-        Ok(Box::new(account_leg::AccountSwapLeg(tvm)))
+        let leg = crate::account::build_tvm_wallet_leg(
+            &seed,
+            coin_id,
+            network,
+            self.account_endpoints(coin_id),
+        )?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let who = leg.funder_addr20().map_err(to_anyhow)?;
+        Ok(AccountWalletView {
+            address: account_leg::tvm::base58_from_addr20(who),
+            token_balance: leg.token_balance(who).map_err(to_anyhow)?,
+            gas_balance: leg.native_balance(who).map_err(to_anyhow)?,
+        })
     }
 
     /// The dedicated driver for a swap with an account leg (P2 increment 4b-3).
@@ -2468,6 +2629,10 @@ impl Engine {
     /// failure mode of the 2026-07-08 mainnet incident, where a taker's
     /// btc=2 setting silently killed every v2 take under the old ≥6 floor).
     pub fn confirmations_for(&self, chain: &ChainRef) -> Result<u32> {
+        if is_account_chain(chain) {
+            ensure_chain_known(chain)?;
+            return Ok(ACCOUNT_LEG_CONFS);
+        }
         let params = chain_params(chain)?;
         let (floor, cap) = confirmation_bounds(params);
         if let Some(n) = self.coin_confirmations.get(&chain.coin_id) {
@@ -2656,6 +2821,36 @@ impl Engine {
                 Ok(())
             }
         }
+    }
+
+    /// Both locks of an accepted record can be built from its terms. All-UTXO:
+    /// the full [`SwapParams`]. With an account leg: that leg's contract terms
+    /// (two distinct account parties — a party cannot swap with itself, the
+    /// contract lock would have one address on both sides) and the UTXO leg's
+    /// HTLC script.
+    fn ensure_legs_constructible(&self, rec: &SwapRecord) -> Result<()> {
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            ensure!(rec.t2 < rec.t1, "spec §7.1: T2 must be < T1");
+            ensure!(
+                rec.amount_a > 0 && rec.amount_b > 0,
+                "amounts must be positive"
+            );
+            for leg in ['a', 'b'] {
+                if crate::account::is_account_leg(rec, leg) {
+                    let terms = crate::account::account_leg_terms(rec, leg)?;
+                    ensure!(
+                        terms.refunder != terms.claimant,
+                        "the account leg {leg} has the same account on both sides — \
+                         a wallet cannot swap with itself"
+                    );
+                } else {
+                    Self::utxo_leg_htlc(rec, leg)?;
+                }
+            }
+            return Ok(());
+        }
+        self.swap_params(rec).map(|_| ())
     }
 
     /// Reconstruct full SwapParams; requires the accept handshake done.
@@ -2904,12 +3099,10 @@ impl Engine {
         let hash_h = hash_preimage(&preimage);
         let id = swap_id(&hash_h);
 
-        let alice_refund_pubkey_a = seed
-            .swap_pubkey(coin_of(&chain_a)?, scope, index)?
-            .to_string();
-        let alice_redeem_pubkey_b = seed
-            .swap_pubkey(coin_of(&chain_b)?, scope, index)?
-            .to_string();
+        let alice_refund_pubkey_a =
+            leg_handshake_pubkey(&seed, &chain_a, |c| seed.swap_pubkey(c, scope, index))?;
+        let alice_redeem_pubkey_b =
+            leg_handshake_pubkey(&seed, &chain_b, |c| seed.swap_pubkey(c, scope, index))?;
 
         let body = InitBody {
             protocol: crate::PROTOCOL_VERSION.into(),
@@ -2928,8 +3121,8 @@ impl Engine {
             // No board context here; the board-driven `take` handler stamps the
             // originating offer_id into the init body before relaying (C11).
             offer_id: None,
-            fp_a: Some(registry::fingerprint(&chain_a.coin_id, chain_a.network)?),
-            fp_b: Some(registry::fingerprint(&chain_b.coin_id, chain_b.network)?),
+            fp_a: Some(leg_fingerprint(&chain_a)?),
+            fp_b: Some(leg_fingerprint(&chain_b)?),
         };
 
         let record = SwapRecord {
@@ -3007,22 +3200,12 @@ impl Engine {
             body.wire,
             crate::WIRE_V1
         );
-        chain_params(&body.chain_a).map_err(permanent_err)?;
-        chain_params(&body.chain_b).map_err(permanent_err)?;
+        ensure_chain_known(&body.chain_a).map_err(permanent_err)?;
+        ensure_chain_known(&body.chain_b).map_err(permanent_err)?;
         // Both sides must hold the same definition of each coin (genesis,
         // capabilities, lock-time skew) — or the swap is refused here.
-        registry::check_fingerprint(
-            &body.chain_a.coin_id,
-            body.chain_a.network,
-            body.fp_a.as_deref(),
-        )
-        .map_err(permanent_err)?;
-        registry::check_fingerprint(
-            &body.chain_b.coin_id,
-            body.chain_b.network,
-            body.fp_b.as_deref(),
-        )
-        .map_err(permanent_err)?;
+        check_leg_fingerprint(&body.chain_a, body.fp_a.as_deref()).map_err(permanent_err)?;
+        check_leg_fingerprint(&body.chain_b, body.fp_b.as_deref()).map_err(permanent_err)?;
         ensure_permanent!(
             body.chain_a.network == body.chain_b.network,
             "both legs must be on the same network tier"
@@ -3063,12 +3246,12 @@ impl Engine {
         // local counter is allocated — the same seed derives the same keys from
         // the init alone on any machine, and two different swaps can never
         // share a key (the initiator guarantees H unique via ITS counter).
-        let bob_redeem_pubkey_a = seed
-            .swap_pubkey_anchored(coin_of(&body.chain_a)?, &hash_h)?
-            .to_string();
-        let bob_refund_pubkey_b = seed
-            .swap_pubkey_anchored(coin_of(&body.chain_b)?, &hash_h)?
-            .to_string();
+        let bob_redeem_pubkey_a = leg_handshake_pubkey(&seed, &body.chain_a, |c| {
+            seed.swap_pubkey_anchored(c, &hash_h)
+        })?;
+        let bob_refund_pubkey_b = leg_handshake_pubkey(&seed, &body.chain_b, |c| {
+            seed.swap_pubkey_anchored(c, &hash_h)
+        })?;
 
         let record = SwapRecord {
             swap_id: init.swap_id.clone(),
@@ -3110,6 +3293,10 @@ impl Engine {
             settled: false,
             settlement_loss: false,
         };
+        // Both locks must be constructible from the agreed terms before any
+        // state exists (for an account leg: two distinct account parties).
+        self.ensure_legs_constructible(&record)
+            .map_err(permanent_err)?;
         self.store
             .create_swap(&record.swap_id, &serde_json::to_string(&record)?, false)?;
         let _ = self.snapshot_v1(&record); // rescue snapshot at accept (#54)
@@ -6044,7 +6231,7 @@ impl Engine {
                 rec.bob_refund_pubkey_b = Some(body.bob_refund_pubkey_b);
                 rec.state = State::Accepted;
                 // Both HTLCs must now be constructible.
-                self.swap_params(&rec)?;
+                self.ensure_legs_constructible(&rec)?;
             }
             "funded" => {
                 // The `funded` message is a pointer HINT now, not the sole
@@ -13679,6 +13866,11 @@ impl Engine {
     /// node wallet, NOT the hot pactd seed. A pactd-seed light wallet
     /// (for Electrum-only users) is future bdk work.
     pub fn wallet_balance(&self, network: Network, coin_id: &str) -> Result<u64> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            let view = self.account_wallet_view(network, coin_id)?;
+            return Ok(u64::try_from(view.token_balance).unwrap_or(u64::MAX));
+        }
         self.backend(&ChainRef {
             coin_id: coin_id.to_string(),
             network,
@@ -13693,6 +13885,16 @@ impl Engine {
         network: Network,
         coin_id: &str,
     ) -> Result<crate::chain::WalletBalances> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            // An account balance has no pending/immature buckets: the token
+            // balance is what the contract will let us lock.
+            return Ok(crate::chain::WalletBalances {
+                spendable_sat: self.wallet_balance(network, coin_id)?,
+                pending_sat: 0,
+                immature_sat: 0,
+            });
+        }
         self.backend(&ChainRef {
             coin_id: coin_id.to_string(),
             network,
@@ -13701,6 +13903,14 @@ impl Engine {
     }
 
     pub fn wallet_address(&self, network: Network, coin_id: &str) -> Result<String> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            // The one wallet account (no fresh-address rotation on an account
+            // chain); known offline, straight from the seed.
+            let _ = network;
+            let seed = self.store.seed()?;
+            return crate::account::account_wallet_address(&seed, coin_id);
+        }
         self.backend(&ChainRef {
             coin_id: coin_id.to_string(),
             network,
@@ -19053,5 +19263,119 @@ mod tests {
             ..fast
         };
         assert_eq!(default_confirmations_with(&fast_rt, policy), 1);
+    }
+
+    // ---- the v1 handshake for a swap with an account leg ---------------------
+    #[cfg(feature = "account-coins")]
+    fn mixed_handshake(
+        tag: &str,
+        give: &str,
+        get: &str,
+    ) -> (SwapRecord, SwapRecord, Engine, Engine) {
+        let (alice, ad) = engine_with(&format!("{tag}-alice"), None);
+        let (bob, bd) = engine_with(&format!("{tag}-bob"), None);
+        let now = local_now() as u32;
+        let (_, init) = alice
+            .offer(
+                Network::Testnet,
+                (give.into(), 100_000),
+                (get.into(), 100_000),
+                now + 12 * 3600,
+                now + 6 * 3600,
+                None,
+                None,
+            )
+            .unwrap();
+        let (bob_rec, accept) = bob.accept(&init).unwrap();
+        let alice_rec = alice.recv(&accept).unwrap();
+        std::fs::remove_dir_all(ad).ok();
+        std::fs::remove_dir_all(bd).ok();
+        (alice_rec, bob_rec, alice, bob)
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn handshake_puts_the_wallet_account_in_the_account_leg_b_slots() {
+        // BTC (leg A) for USDT-TRON (leg B): Bob funds the account leg, Alice
+        // claims it. Both name their ONE wallet account there; the BTC leg keeps
+        // its per-swap keys.
+        let (alice_rec, bob_rec, alice, bob) = mixed_handshake("hs-acct-b", "btc", "usdt-tron");
+        let wallet = |e: &Engine| {
+            crate::account::account_wallet_pubkey(&e.store.seed().unwrap(), "usdt-tron")
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(alice_rec.state, State::Accepted);
+        assert_eq!(bob_rec.state, State::Accepted);
+        assert_eq!(alice_rec.alice_redeem_pubkey_b, wallet(&alice));
+        assert_eq!(alice_rec.bob_refund_pubkey_b, Some(wallet(&bob)));
+        assert_ne!(alice_rec.alice_refund_pubkey_a, wallet(&alice));
+        assert_ne!(alice_rec.bob_redeem_pubkey_a, Some(wallet(&bob)));
+        // Both sides hold the same four keys, and the account leg's nominal depth.
+        assert_eq!(
+            bob_rec.alice_redeem_pubkey_b,
+            alice_rec.alice_redeem_pubkey_b
+        );
+        assert_eq!(bob_rec.bob_refund_pubkey_b, alice_rec.bob_refund_pubkey_b);
+        assert_eq!((alice_rec.n_b, bob_rec.n_b), (1, 1));
+        // The account leg's contract terms resolve to the two wallet accounts.
+        let terms = crate::account::account_leg_terms(&alice_rec, 'b').unwrap();
+        assert_ne!(terms.refunder, terms.claimant);
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn handshake_puts_the_wallet_account_in_the_account_leg_a_slots() {
+        // The mirror: USDT-TRON (leg A) for BTC (leg B) — Alice funds the account
+        // leg, Bob claims it.
+        let (alice_rec, bob_rec, alice, bob) = mixed_handshake("hs-acct-a", "usdt-tron", "btc");
+        let wallet = |e: &Engine| {
+            crate::account::account_wallet_pubkey(&e.store.seed().unwrap(), "usdt-tron")
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(alice_rec.alice_refund_pubkey_a, wallet(&alice));
+        assert_eq!(alice_rec.bob_redeem_pubkey_a, Some(wallet(&bob)));
+        assert_ne!(alice_rec.alice_redeem_pubkey_b, wallet(&alice));
+        assert_eq!((alice_rec.n_a, bob_rec.n_a), (1, 1));
+        assert_eq!(bob_rec.state, State::Accepted);
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn handshake_refuses_unsupported_account_pairs() {
+        let (alice, dir) = engine_with("hs-acct-pairs", None);
+        let now = local_now() as u32;
+        let offer = |network, give: &str, get: &str| {
+            alice.offer(
+                network,
+                (give.into(), 100_000),
+                (get.into(), 100_000),
+                now + 12 * 3600,
+                now + 6 * 3600,
+                None,
+                None,
+            )
+        };
+        // Mainnet USDT-TRON is not in the catalog until the contract is deployed
+        // and audited; regtest only with a deployments file.
+        assert!(offer(Network::Regtest, "btc", "usdt-tron").is_err());
+        // An account leg cannot swap against itself.
+        assert!(offer(Network::Testnet, "usdt-tron", "usdt-tron").is_err());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn a_wallet_cannot_swap_an_account_leg_with_itself() {
+        // The same account on both sides of the contract lock (one seed playing
+        // both parties) is refused before any state exists.
+        let (engine, dir) = engine_with("hs-acct-self", None);
+        let mut rec = crate::account::sample_account_record(Some(0));
+        assert!(engine.ensure_legs_constructible(&rec).is_ok());
+        rec.bob_refund_pubkey_b = Some(rec.alice_redeem_pubkey_b.clone());
+        let err = engine.ensure_legs_constructible(&rec).unwrap_err();
+        assert!(err.to_string().contains("cannot swap with itself"), "{err}");
+        std::fs::remove_dir_all(dir).ok();
     }
 }

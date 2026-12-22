@@ -10,20 +10,8 @@
 
 use account_leg::{LegTerms, Party, TvmLeg};
 use anyhow::{bail, ensure, Context, Result};
-use pact_coins::account::{self, AccountCoin, AccountFamily};
+use pact_coins::account::{self, AccountFamily};
 use pact_coins::params::Network;
-
-/// The TVM/TRON key-derivation coin type, network-aware — mirrors
-/// [`crate::keys::btcx_coin_type`]'s convention: mainnet keeps the registered
-/// SLIP-44 asset coin type (`195` for USDT-TRON), testnet/regtest fall back to
-/// the shared `1'`. Keeps the account leg's key derivation consistent with the
-/// UTXO wallet/swap keys on every network.
-fn tvm_coin_type(coin: &AccountCoin, network: Network) -> u32 {
-    match network {
-        Network::Mainnet => coin.bip32_coin_type,
-        Network::Testnet | Network::Regtest => crate::keys::COIN_TESTNET,
-    }
-}
 
 /// Build the account `SwapLeg` for `coin_id` on `network`, using the catalog's
 /// contract addresses and the given node endpoints (the comma-split
@@ -65,11 +53,59 @@ pub fn record_has_account_leg(rec: &crate::store::SwapRecord) -> bool {
     is_account_leg(rec, 'a') || is_account_leg(rec, 'b')
 }
 
-/// Build the account leg for leg `'a'`/`'b'` of a record WITH its signing key,
-/// derived **role-aware** exactly like [`crate::engine`]'s `v1_swap_key`: the
-/// initiator's key rides its BIP32 counter (`swap_index`), the participant's is
-/// anchored to `hash_h`. So the account identity matches the party the swap
-/// already assigned. This is the production builder the engine dispatch uses.
+/// The seed's wallet account key for an account coin: one account per seed and
+/// coin family ([`crate::keys::PactSeed::account_wallet_secret_key`], TRON:
+/// `m/44'/195'/0'/0/0`). It funds every swap leg and receives every claim, so
+/// no per-swap address ever has to be topped up or swept.
+fn account_wallet_key(
+    seed: &crate::keys::PactSeed,
+    coin_id: &str,
+) -> Result<bitcoin::secp256k1::SecretKey> {
+    let coin = account::account_coin(coin_id)
+        .with_context(|| format!("{coin_id:?} is not a known account coin"))?;
+    seed.account_wallet_secret_key(coin.bip32_coin_type)
+        .context("deriving the account wallet key from the seed")
+}
+
+/// The compressed pubkey of the seed's wallet account for `coin_id` — the key a
+/// v1 handshake carries in an account leg's pubkey slot (the counterparty maps
+/// it to the account address, [`account_leg_terms`]).
+pub fn account_wallet_pubkey(
+    seed: &crate::keys::PactSeed,
+    coin_id: &str,
+) -> Result<bitcoin::secp256k1::PublicKey> {
+    let coin = account::account_coin(coin_id)
+        .with_context(|| format!("{coin_id:?} is not a known account coin"))?;
+    seed.account_wallet_pubkey(coin.bip32_coin_type)
+        .context("deriving the account wallet key from the seed")
+}
+
+/// The seed's wallet account address for `coin_id`, in the family's display
+/// form (TRON: base58check `T…`). Network-independent.
+pub fn account_wallet_address(seed: &crate::keys::PactSeed, coin_id: &str) -> Result<String> {
+    let pk = account_wallet_pubkey(seed, coin_id)?;
+    let a20 = account_leg::tvm::addr20_from_pubkey(&pk.serialize())
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    Ok(account_leg::tvm::base58_from_addr20(a20))
+}
+
+/// Build the account leg for `coin_id` on `network` WITH the seed's wallet
+/// account key attached — write-capable. The production builder: the engine
+/// dispatch and the wallet reads both go through it.
+pub fn build_tvm_wallet_leg(
+    seed: &crate::keys::PactSeed,
+    coin_id: &str,
+    network: Network,
+    endpoints: Vec<String>,
+) -> Result<TvmLeg> {
+    let sk = account_wallet_key(seed, coin_id)?;
+    Ok(build_tvm_leg(coin_id, network, endpoints)?.with_key(sk.secret_bytes()))
+}
+
+/// Build the account leg for leg `'a'`/`'b'` of a record with the wallet
+/// account key. The key does not depend on the role or the swap: both the
+/// initiator and the participant sign an account leg with their one wallet
+/// account, whose pubkey is what they put in the handshake.
 pub fn build_tvm_leg_for_record(
     seed: &crate::keys::PactSeed,
     rec: &crate::store::SwapRecord,
@@ -81,47 +117,7 @@ pub fn build_tvm_leg_for_record(
         'b' => &rec.chain_b,
         _ => bail!("leg must be 'a' or 'b', got {leg:?}"),
     };
-    let coin = account::account_coin(&chain.coin_id)
-        .with_context(|| format!("{:?} is not a known account coin", chain.coin_id))?;
-    ensure!(
-        coin.family == AccountFamily::Tvm,
-        "only the TVM/TRON account family is wired today"
-    );
-    let ct = tvm_coin_type(coin, chain.network);
-    // Mirror engine::v1_swap_key: counter-based for the initiator, anchored for
-    // the participant.
-    let sk = match rec.swap_index {
-        Some(i) => seed.swap_secret_key(ct, crate::keys::DeriveScope(rec.derive_scope), i),
-        None => seed.swap_secret_key_anchored(ct, &parse_hash32(&rec.hash_h)?),
-    }
-    .context("deriving the TRON account key from the seed")?;
-    let leg_obj = build_tvm_leg(&chain.coin_id, chain.network, endpoints)?;
-    Ok(leg_obj.with_key(sk.secret_bytes()))
-}
-
-/// Build the account leg WITH its signing key for a v1 swap (P2 increment 3).
-///
-/// The key is derived from the Pact seed at the v1 **anchored** path (anchor =
-/// the swap's hashlock `H`) — the same scheme the engine uses for UTXO v1
-/// participant keys ([`crate::keys::PactSeed::swap_secret_key_anchored`]), so it
-/// is machine-portable (no per-machine counter) and the TRON account identity
-/// matches the swap's participant key. TRON uses secp256k1, so the derived
-/// `SecretKey`'s 32 bytes are the TRON key directly.
-pub fn build_tvm_leg_v1(
-    seed: &crate::keys::PactSeed,
-    coin_id: &str,
-    network: Network,
-    endpoints: Vec<String>,
-    hashlock: &[u8; 32],
-) -> Result<TvmLeg> {
-    let coin = account::account_coin(coin_id)
-        .with_context(|| format!("{coin_id:?} is not a known account coin"))?;
-    let ct = tvm_coin_type(coin, network);
-    let sk = seed
-        .swap_secret_key_anchored(ct, hashlock)
-        .context("deriving the TRON account key from the seed")?;
-    let leg = build_tvm_leg(coin_id, network, endpoints)?;
-    Ok(leg.with_key(sk.secret_bytes()))
+    build_tvm_wallet_leg(seed, &chain.coin_id, chain.network, endpoints)
 }
 
 // =============================================================================
@@ -534,34 +530,31 @@ mod tests {
     }
 
     #[test]
-    fn record_keyed_builder_is_role_aware() {
+    fn record_keyed_builder_uses_the_one_wallet_account() {
         let seed = crate::keys::PactSeed::from_seed(&[0x7u8; 32]).unwrap();
         let eps = vec!["https://nile.trongrid.io".into()];
 
-        // Initiator (counter-based) and participant (anchored) derive DIFFERENT
-        // TRON accounts from the same seed+record — the v1 key split.
+        // Initiator and participant records of the same seed sign with the SAME
+        // account: an account leg has one wallet account, not a per-swap key.
         let init =
             build_tvm_leg_for_record(&seed, &usdt_tron_record(Some(0)), 'b', eps.clone()).unwrap();
-        let part =
-            build_tvm_leg_for_record(&seed, &usdt_tron_record(None), 'b', eps.clone()).unwrap();
+        let part = build_tvm_leg_for_record(&seed, &usdt_tron_record(None), 'b', eps).unwrap();
         let a_init = init.funder_addr20().unwrap();
-        let a_part = part.funder_addr20().unwrap();
-        assert_ne!(
-            a_init, a_part,
-            "initiator counter key must differ from participant anchored key"
-        );
+        assert_eq!(a_init, part.funder_addr20().unwrap());
 
-        // Participant derivation matches the anchored convenience builder
-        // (same anchor = hash_h), proving the two agree.
-        let anchored = build_tvm_leg_v1(
-            &seed,
-            "usdt-tron",
-            Network::Testnet,
-            eps,
-            &parse_hash32(H).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(a_part, anchored.funder_addr20().unwrap());
+        // ...and it is the account the handshake pubkey maps to.
+        let pk = account_wallet_pubkey(&seed, "usdt-tron").unwrap();
+        assert_eq!(
+            a_init,
+            account_leg::tvm::addr20_from_pubkey(&pk.serialize()).unwrap()
+        );
+        assert_eq!(
+            account_leg::tvm::addr20_from_base58(
+                &account_wallet_address(&seed, "usdt-tron").unwrap()
+            )
+            .unwrap(),
+            a_init
+        );
 
         // Leg A here is BTC (UTXO) — not an account leg.
         assert!(is_account_leg(&usdt_tron_record(Some(0)), 'b'));
@@ -575,42 +568,24 @@ mod tests {
     }
 
     #[test]
-    fn derives_a_deterministic_tron_identity_from_the_seed() {
-        // A fixed seed + fixed hashlock must derive the SAME TRON account every
-        // time and on every machine (anchored, no counter) — the property the
-        // v1 swap relies on. Pin the 20-byte account.
-        let seed = crate::keys::PactSeed::from_seed(&[0x42u8; 32]).unwrap();
-        let h = [0x11u8; 32];
-        let leg = build_tvm_leg_v1(
-            &seed,
-            "usdt-tron",
-            Network::Testnet,
-            vec!["https://nile.trongrid.io".into()],
-            &h,
-        )
-        .expect("build signed leg");
-        let a1 = leg.funder_addr20().expect("funder");
-        // Stable across a re-derivation.
-        let leg2 = build_tvm_leg_v1(
-            &seed,
-            "usdt-tron",
-            Network::Testnet,
-            vec!["https://nile.trongrid.io".into()],
-            &h,
+    fn derives_a_deterministic_tron_wallet_account_from_the_seed() {
+        // BIP-39 test mnemonic -> the standard TRON account m/44'/195'/0'/0/0,
+        // the address every TRON wallet shows for this phrase. A change here
+        // means the derivation moved: funds would sit on another account.
+        let seed = crate::keys::PactSeed::from_mnemonic(
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+            "",
         )
         .unwrap();
-        assert_eq!(a1, leg2.funder_addr20().unwrap());
-        // A different anchor derives a different account.
-        let leg3 = build_tvm_leg_v1(
-            &seed,
-            "usdt-tron",
-            Network::Testnet,
-            vec!["https://nile.trongrid.io".into()],
-            &[0x22u8; 32],
-        )
-        .unwrap();
-        assert_ne!(a1, leg3.funder_addr20().unwrap());
-        // Pin it (a change here means the derivation moved — treat seriously).
-        assert_eq!(hex::encode(a1), "7a8d621210c2ee1fc7fa422330fbff80659a4761");
+        assert_eq!(
+            account_wallet_address(&seed, "usdt-tron").unwrap(),
+            "TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH"
+        );
+        // A different seed derives a different account.
+        let other = crate::keys::PactSeed::from_seed(&[0x42u8; 32]).unwrap();
+        assert_ne!(
+            account_wallet_address(&other, "usdt-tron").unwrap(),
+            "TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH"
+        );
     }
 }

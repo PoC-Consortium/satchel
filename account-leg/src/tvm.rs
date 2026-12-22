@@ -179,6 +179,12 @@ impl TvmLeg {
         Ok(u128::from_str_radix(ret.trim_start_matches("0x"), 16).unwrap_or(0))
     }
 
+    /// Native balance of an account (TRON: sun) — what pays for energy.
+    pub fn native_balance(&self, who20: [u8; 20]) -> Result<u64> {
+        let sun = self.http.balance_sun(&Self::b58(who20))?;
+        Ok(u64::try_from(sun).unwrap_or(0))
+    }
+
     // --- shared term projection ---------------------------------------------
 
     fn parties(t: &LegTerms) -> Result<([u8; 20], [u8; 20])> {
@@ -389,6 +395,11 @@ pub fn addr20_from_base58(s: &str) -> Result<[u8; 20]> {
     let mut o = [0u8; 20];
     o.copy_from_slice(&a.as_bytes()[1..]);
     Ok(o)
+}
+
+/// Encode a 20-byte account identity as its base58check TRON address (`T...`).
+pub fn base58_from_addr20(a20: [u8; 20]) -> String {
+    TvmLeg::b58(a20)
 }
 
 fn sha256(data: &[u8]) -> [u8; 32] {
