@@ -2,10 +2,15 @@
 // deploy the HTLC + a mock USDT on a local TRON node, and fund test accounts.
 // It is the harness's "faucet and deployer" — nothing here is used in production.
 //
-//   node scripts/regtest.mjs deploy <host> <funded-privkey>
+//   node scripts/regtest.mjs address <host> <privkey>
+//       -> prints {"address":"T…"} — the account that key signs for
+//   node scripts/regtest.mjs deploy <host> <privkey>
 //       -> prints {"usdt":"T…","htlc":"T…"}
-//   node scripts/regtest.mjs fund <host> <funded-privkey> <usdt> <to> <usdt-units> <trx>
-//       -> mints <usdt-units> mock USDT (base units) and sends <trx> TRX to <to>
+//   node scripts/regtest.mjs mint <host> <privkey> <usdt> <to> <usdt-units>
+//       -> mints <usdt-units> mock USDT (base units) to <to>
+//
+// TRX is not handled here: the harness sets balances through the node's own
+// test-admin API (tre_setAccountBalance).
 //
 // The private key is a pre-funded account of the throwaway local node (it hands
 // them out at /admin/accounts-json). Never a real key.
@@ -72,31 +77,25 @@ async function deploy(tw) {
   console.log(JSON.stringify({ usdt: usdtAddr, htlc: tw.address.fromHex(lock.address) }));
 }
 
-async function fund(tw, usdtAddr, to, units, trx) {
+async function mint(tw, usdtAddr, to, units) {
   const { usdt } = compile();
   const token = await tw.contract(usdt.abi, usdtAddr);
-  if (BigInt(units) > 0n) {
-    const txid = await token.mint(to, units).send({ feeLimit: FEE_LIMIT });
-    await confirmed(tw, txid, "mint");
-  }
-  if (Number(trx) > 0) {
-    const res = await tw.trx.sendTransaction(to, Math.round(Number(trx) * 1e6));
-    if (!res.result) throw new Error("TRX transfer rejected: " + JSON.stringify(res));
-    await confirmed(tw, res.transaction.txID, "TRX transfer");
-  }
+  const txid = await token.mint(to, units).send({ feeLimit: FEE_LIMIT });
+  await confirmed(tw, txid, "mint");
   const bal = await token.balanceOf(to).call();
-  console.log(JSON.stringify({ to, usdt: bal.toString(), sun: String(await tw.trx.getBalance(to)) }));
+  console.log(JSON.stringify({ to, usdt: bal.toString() }));
 }
 
 const [cmd, host, pk, ...rest] = process.argv.slice(2);
 if (!cmd || !host || !pk) {
-  console.error("usage: regtest.mjs deploy|fund <host> <privkey> …");
+  console.error("usage: regtest.mjs address|deploy|mint <host> <privkey> …");
   process.exit(2);
 }
 const tw = new TronWeb({ fullHost: host, privateKey: pk.replace(/^0x/, "") });
 try {
-  if (cmd === "deploy") await deploy(tw);
-  else if (cmd === "fund") await fund(tw, ...rest);
+  if (cmd === "address") console.log(JSON.stringify({ address: tw.defaultAddress.base58 }));
+  else if (cmd === "deploy") await deploy(tw);
+  else if (cmd === "mint") await mint(tw, ...rest);
   else throw new Error(`unknown command ${cmd}`);
 } catch (e) {
   console.error(e?.stack || String(e));

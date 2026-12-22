@@ -234,6 +234,34 @@ def test_refunds_usdt_leg_a(h):
         bob.stop()
 
 
+def test_late_funder_aborts(h):
+    """BTC is leg A, USDT-TRON is leg B. Alice locks her bitcoin, then Bob falls
+    asleep past T2 — the deadline for his own lock. When he wakes up he must not
+    lock his USDT (Alice could no longer safely claim it): he aborts, having
+    locked nothing, and Alice reclaims her bitcoin after T1."""
+    tron = TronNode(h.workdir).start()
+    alice = tron_party("alice", h, tron, FUNDED_BTC_WALLET)  # sells BTC for USDT
+    bob = tron_party("bob", h, tron, EMPTY_BTC_WALLET)       # sells USDT for BTC
+    try:
+        tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
+        t2, t1 = timelocks(h, tron, t2_in=60, gap=60)
+        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "lf")
+        drive(h, tron, (alice,), lambda: state(alice) == "funded_a", "Alice's BTC lock")
+        assert time.time() < t2, "setup overran T2 — the scenario proves nothing"
+
+        wait_past(h, tron, t2)
+        drive(h, tron, (bob,), lambda: state(bob) == "aborted", "Bob's abort")
+        assert usdt_balance(bob) == USDT_UNITS, "Bob locked USDT after the fund deadline"
+
+        wait_past(h, tron, t1)
+        drive(h, tron, (alice,), lambda: state(alice) == "refunded", "Alice's BTC refund")
+        assert usdt_balance(alice) == 0 and usdt_balance(bob) == USDT_UNITS
+        print("[e2e] late funder aborts, nothing locked; initiator refunds OK")
+    finally:
+        alice.stop()
+        bob.stop()
+
+
 def test_no_gas_no_lock(h):
     """BTC is leg A, USDT-TRON is leg B: Alice locks bitcoin first and claims
     the USDT later — which costs TRX. With no TRX on her TRON account she must
@@ -293,7 +321,13 @@ class NoGasNoLock(TronScenario):
         test_no_gas_no_lock(self.h)
 
 
-SCENARIOS = [UsdtForBtc, BtcForUsdt, NoGasNoLock, RefundUsdtLegB, RefundUsdtLegA]
+class LateFunderAborts(TronScenario):
+    def run_test(self):
+        test_late_funder_aborts(self.h)
+
+
+SCENARIOS = [UsdtForBtc, BtcForUsdt, NoGasNoLock, LateFunderAborts,
+             RefundUsdtLegB, RefundUsdtLegA]
 
 if __name__ == "__main__":
     run_scenarios(SCENARIOS)

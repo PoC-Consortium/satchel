@@ -667,9 +667,7 @@ pub(crate) fn action_margins_for(chain: &ChainRef) -> (u64, u64, u64) {
     if chain.network == Network::Regtest {
         return (fund, reveal, redeem_a);
     }
-    let skew = chain_params(chain)
-        .map(|p| crate::registry::swap_policy(p).locktime_skew_secs)
-        .unwrap_or(0);
+    let skew = locktime_skew(&chain.coin_id, chain.network);
     (fund + skew, reveal + skew, redeem_a + skew)
 }
 
@@ -1423,14 +1421,30 @@ impl Engine {
             // (FundedA). When our fund leg is the account leg, drive it through
             // `SwapLeg`; when it is the UTXO leg, through the shared fund body.
             //
-            // 4b-3f-3 (chain-A reorg re-verify before the participant commits leg
-            // B) is deferred to the Increment 6 e2e harness: it reads the live
-            // sibling leg, so it is integration-shaped, not node-free unit
-            // testable — see the design doc. The gap (a reorg dropping leg A in
-            // the one-tick window between FundedA and funding leg B) is narrow;
-            // until then the participant's own refund of leg B remains the
-            // backstop if the swap cannot complete.
             (Role::Initiator, State::Accepted) | (Role::Participant, State::FundedA) => {
+                // Bob is about to commit leg B: the two checks the whole-swap
+                // `fund()` makes at this moment (a followed record skips them
+                // and is refused by the fund step's own drive belt).
+                if rec.role == Role::Participant
+                    && self.drives(rec.derive_scope, rec.adopted)
+                    && !self.mixed_leg_b_already_locked(rec)?
+                {
+                    // §7.4 fund deadline: past it leg B can never be safely
+                    // funded, and nothing is locked on our side — abort cleanly
+                    // (Alice reclaims leg A at T1).
+                    if !self.mixed_fund_deadline_ok(rec)? {
+                        self.abort(&rec.swap_id, "missed the leg-B fund deadline")?;
+                        return Ok(Some(TickEvent {
+                            swap_id: rec.swap_id.clone(),
+                            action: "abort-fund-deadline".into(),
+                            detail: "too late to fund leg B; aborted (nothing locked on our side)"
+                                .into(),
+                        }));
+                    }
+                    // Reorg guard: leg A must still be there at the moment we
+                    // commit money, not just when we first saw it.
+                    self.reverify_leg_a_before_funding_b(rec)?;
+                }
                 if crate::account::is_account_leg(rec, fund_leg) {
                     self.fund_account_leg(rec, fund_leg)
                 } else {
@@ -1564,6 +1578,79 @@ impl Engine {
                 adapter.coin_id()
             ),
         }))
+    }
+
+    /// Has Bob's account leg B already been locked on-chain (a crash between the
+    /// lock and the state write, or a same-seed machine)? Then the fund step
+    /// only ADOPTS it, and the pre-funding checks no longer apply — above all
+    /// the deadline abort, which must never abandon a funded leg. A UTXO leg B
+    /// needs no probe here: `abort()` itself refuses while a funding attempt
+    /// may exist.
+    #[cfg(feature = "account-coins")]
+    fn mixed_leg_b_already_locked(&self, rec: &SwapRecord) -> Result<bool> {
+        if !crate::account::is_account_leg(rec, 'b') {
+            return Ok(false);
+        }
+        let terms = crate::account::account_leg_terms(rec, 'b')?;
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let (existing, _) = adapter
+            .verify_funding(&terms)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        Ok(existing.is_some())
+    }
+
+    /// §7.4 fund deadline for Bob's leg B of a mixed swap, on leg B's own
+    /// clock (account: head-block time; UTXO: median time), folded with the
+    /// wall clock off regtest exactly like the whole-swap gate. `false` = too
+    /// late to fund. An unreadable clock is an error, never "too late": a node
+    /// hiccup must not abort a still-fundable swap.
+    #[cfg(feature = "account-coins")]
+    fn mixed_fund_deadline_ok(&self, rec: &SwapRecord) -> Result<bool> {
+        let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
+        let chain_now = if crate::account::is_account_leg(rec, 'b') {
+            self.account_swap_leg(rec, 'b')?
+                .now_secs()
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?
+        } else {
+            self.backend(&rec.chain_b)?.tip_median_time()?
+        };
+        let now = deadline_clock(rec.chain_b.network, local_now(), chain_now);
+        Ok(action_safe(now, fund_margin, rec.t2))
+    }
+
+    /// Reorg guard before Bob funds leg B of a mixed swap: Alice's leg-A lock
+    /// must still be visible and final/deep. The mixed counterpart of the
+    /// chain-A re-verify in the whole-swap `fund()`.
+    #[cfg(feature = "account-coins")]
+    fn reverify_leg_a_before_funding_b(&self, rec: &SwapRecord) -> Result<()> {
+        if crate::account::is_account_leg(rec, 'a') {
+            let terms = crate::account::account_leg_terms(rec, 'a')?;
+            let adapter = self.account_swap_leg(rec, 'a')?;
+            let (funded, finality) = adapter
+                .verify_funding(&terms)
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+            anyhow::ensure!(
+                funded.is_some() && finality == account_leg::Finality::Final,
+                "refusing to fund: the leg-A lock on {} is no longer visible and final (reorg?)",
+                adapter.coin_id()
+            );
+            return Ok(());
+        }
+        let htlc_a = Self::utxo_leg_htlc(rec, 'a')?;
+        let outpoint_a = OutPoint {
+            txid: bitcoin::Txid::from_str(rec.htlc_a_txid.as_deref().context("no chain-A HTLC")?)?,
+            vout: rec.htlc_a_vout.context("no chain-A HTLC vout")?,
+        };
+        let txout = self
+            .backend(&rec.chain_a)?
+            .get_txout(&outpoint_a, &htlc_a.script_pubkey())?
+            .context("refusing to fund: the chain-A HTLC is no longer visible (reorg?)")?;
+        anyhow::ensure!(
+            txout.confirmations >= u64::from(rec.n_a),
+            "refusing to fund: chain-A HTLC dropped to {} confirmations (reorg?)",
+            txout.confirmations
+        );
+        Ok(())
     }
 
     /// Alice redeems the account leg B with the seed preimage `s`, revealing it
@@ -14212,6 +14299,48 @@ impl Engine {
             !our_leg_funded,
             "cannot abort: our HTLC is funded — use refund after the timelock instead"
         );
+        // An account leg records no funding pointer, so the check above cannot
+        // see it. Aborting with our tokens locked in the contract would stop
+        // the refund watch and strand them: refuse on the state, and — in the
+        // crash window where the lock exists but the state was never written —
+        // on the chain itself. If the chain cannot be read, fail closed.
+        #[cfg(feature = "account-coins")]
+        {
+            let our_leg = match rec.role {
+                Role::Initiator => 'a',
+                Role::Participant => 'b',
+            };
+            if crate::account::is_account_leg(&rec, our_leg) {
+                let funded_by_state = match rec.role {
+                    Role::Initiator => !matches!(rec.state, State::Created | State::Accepted),
+                    Role::Participant => {
+                        !matches!(rec.state, State::Created | State::Accepted | State::FundedA)
+                    }
+                };
+                ensure!(
+                    !funded_by_state,
+                    "cannot abort: our account leg is funded — it is refunded after the timelock"
+                );
+                // Before `accept` the counterparty's account is unknown: no lock
+                // can exist yet, and there are no terms to look one up by.
+                if let Ok(terms) = crate::account::account_leg_terms(&rec, our_leg) {
+                    let (existing, _) = self
+                        .account_swap_leg(&rec, our_leg)?
+                        .verify_funding(&terms)
+                        .map_err(|e| {
+                            anyhow::anyhow!(
+                                "cannot abort: could not check whether our account leg is \
+                                 already locked ({e})"
+                            )
+                        })?;
+                    ensure!(
+                        existing.is_none(),
+                        "cannot abort: our account leg is already locked on-chain — it is \
+                         refunded after the timelock"
+                    );
+                }
+            }
+        }
         rec.state = State::Aborted;
         self.store.put(&rec)?;
         let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
@@ -14808,8 +14937,11 @@ mod tests {
     #[cfg(feature = "account-coins")]
     #[test]
     fn participant_funds_the_account_leg_b() {
-        // Bob (participant) in FundedA, leg B = USDT-TRON (account): he funds the
-        // account leg and advances to FundedB, with the gas preflight first.
+        // Bob (participant) in FundedA, leg B = USDT-TRON (account): the fund
+        // step locks the account leg and advances to FundedB, with the gas
+        // preflight first. Called leg-locally: through the tick Bob first
+        // re-verifies leg A (btc here, which needs a node — that whole path runs
+        // in the cross-chain e2e, tests/usdt_tron.py).
         let (engine, dir) = engine_with("acct-fund-b", None);
         let mock = SharedMock::install(1_000);
 
@@ -14817,7 +14949,7 @@ mod tests {
         rec.state = State::FundedA;
         engine.store.put(&rec).unwrap();
 
-        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        let ev = engine.fund_account_leg(&rec, 'b').unwrap().expect("event");
         assert_eq!(ev.action, "account-fund");
         assert_eq!(
             engine.store.get(&rec.swap_id).unwrap().state,
@@ -14877,8 +15009,103 @@ mod tests {
             engine.store.get(&rec.swap_id).unwrap().state,
             State::FundedB
         );
-        // Only the idempotency probe ran — no preflight, no second fund.
-        assert_eq!(mock.calls(), vec!["verify_funding"]);
+        // Only lock probes ran (the tick's "already locked?" check, then the
+        // fund step's own) — no clock read, no preflight, no second fund. An
+        // already-locked leg also skips the deadline abort and the leg-A
+        // re-verify: the money is committed, there is nothing left to decide.
+        assert_eq!(mock.calls(), vec!["verify_funding", "verify_funding"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_aborts_instead_of_funding_leg_b_past_the_fund_deadline() {
+        // Bob at FundedA, leg B = usdt-tron, and the chain clock is inside the
+        // §7.4 fund margin of T2: funding now would leave Alice no time to
+        // claim. Nothing is locked on his side, so he aborts cleanly — and
+        // never funds.
+        let (engine, dir) = engine_with("acct-fund-b-deadline", None);
+        let mock = SharedMock::install(1_900_000_000 - 100); // T2 = 1_900_000_000
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "abort-fund-deadline");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Aborted
+        );
+        assert!(!mock.calls().contains(&"fund"), "calls: {:?}", mock.calls());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_refuses_leg_b_when_the_account_leg_a_lock_is_gone() {
+        // The reorg guard: Alice's account leg A must still be locked AND final
+        // at the moment Bob commits leg B.
+        let (engine, dir) = engine_with("acct-reverify-a", None);
+        let mock = SharedMock::install(1_000);
+        let mut rec = crate::account::sample_account_record_side(None, 'a'); // leg A account
+        rec.state = State::FundedA;
+
+        // Gone (never there / reorged out).
+        let err = engine.reverify_leg_a_before_funding_b(&rec).unwrap_err();
+        assert!(err.to_string().contains("no longer visible"), "{err}");
+        // There but not final yet.
+        mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
+            contract: [9u8; 20],
+            id: [7u8; 32],
+        });
+        assert!(engine.reverify_leg_a_before_funding_b(&rec).is_err());
+        // Locked and final: go.
+        mock.st.borrow_mut().funding_final = true;
+        engine.reverify_leg_a_before_funding_b(&rec).unwrap();
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn abort_refuses_while_our_account_leg_is_locked() {
+        // An account leg records no funding pointer, so `abort` must look at
+        // the state and at the chain: aborting with tokens in the contract
+        // would stop the refund watch and strand them.
+        let (engine, dir) = engine_with("acct-abort-locked", None);
+        let mock = SharedMock::install(1_000);
+
+        // Bob, leg B = usdt-tron. Nothing locked yet: abort is fine.
+        let mut rec = crate::account::sample_account_record(None);
+        rec.swap_id = "free".into();
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+        assert_eq!(engine.abort("free", "test").unwrap().state, State::Aborted);
+
+        // Locked on-chain but the state was never written (crash window).
+        mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
+            contract: [9u8; 20],
+            id: [7u8; 32],
+        });
+        rec.swap_id = "crash".into();
+        engine.store.put(&rec).unwrap();
+        let err = engine.abort("crash", "test").unwrap_err().to_string();
+        assert!(err.contains("already locked on-chain"), "{err}");
+        assert_eq!(engine.store.get("crash").unwrap().state, State::FundedA);
+
+        // Funded by state: refused without even asking the chain.
+        rec.swap_id = "funded".into();
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+        let err = engine.abort("funded", "test").unwrap_err().to_string();
+        assert!(err.contains("our account leg is funded"), "{err}");
+        assert_eq!(engine.store.get("funded").unwrap().state, State::FundedB);
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();

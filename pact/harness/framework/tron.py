@@ -37,6 +37,7 @@ import urllib.request
 from framework import binaries
 
 DEFAULT_URL = "http://127.0.0.1:9090"
+DEPLOYER_TRX = 20_000
 COIN_ID = "usdt-tron"
 # The env var pactd reads the private chain's contract addresses from
 # (pact-coins `REGTEST_ACCOUNT_DEPLOYMENTS_ENV`).
@@ -83,6 +84,21 @@ class TronNode:
                 self._key = json.loads(resp.read())["privateKeys"][0]
         return self._key
 
+    def _admin(self, method, *params):
+        """One call to the node's test-admin JSON-RPC (POST /tre)."""
+        reply = self._post("/tre", {"jsonrpc": "2.0", "id": 1, "method": method,
+                                    "params": list(params)})
+        if reply.get("error"):
+            raise RuntimeError(f"{method}: {reply['error']}")
+        return reply.get("result")
+
+    def set_trx(self, address, trx):
+        """Set an account's TRX balance outright (creating the account). The
+        node's own faucet: nothing is transferred, so no pre-funded account can
+        run dry however long the node lives."""
+        self._admin("tre_setAccountBalance", address, int(trx * 1_000_000))
+        self.mine()
+
     # -- lifecycle ----------------------------------------------------------
 
     def start(self):
@@ -100,6 +116,10 @@ class TronNode:
                         "`docker run -d --name tre -p 9090:9090 tronbox/tre:dev` "
                         "or point PACT_TRON_URL at it.") from e
                 time.sleep(2)
+        # The deployer pays for two contract creations per scenario; on a
+        # long-lived node its genesis balance would not last. Top it up.
+        deployer = self._helper("address")["address"]
+        self.set_trx(deployer, DEPLOYER_TRX)
         deployed = self._helper("deploy")
         self.usdt, self.htlc = deployed["usdt"], deployed["htlc"]
         self.deployments_file = os.path.join(self.workdir, "tron-deployments.toml")
@@ -136,10 +156,7 @@ class TronNode:
 
     def mine(self, blocks=1):
         """Produce blocks now (stamped with the wall clock)."""
-        reply = self._post("/tre", {"jsonrpc": "2.0", "id": 1, "method": "tre_mine",
-                                    "params": [{"blocks": blocks}]})
-        if reply.get("error"):
-            raise RuntimeError(f"tre_mine: {reply['error']}")
+        self._admin("tre_mine", {"blocks": blocks})
 
     def wait_until_time(self, unix_time, slack=1):
         """Really wait until the chain's clock has passed `unix_time`, mining
@@ -152,6 +169,9 @@ class TronNode:
             time.sleep(min(2, max(0.2, unix_time + slack - now)))
 
     def fund(self, address, usdt_units=0, trx=0):
-        """Mint `usdt_units` mock USDT (base units, 6 decimals) and send `trx`
-        TRX to `address`. Returns its resulting balances."""
-        return self._helper("fund", self.usdt, address, usdt_units, trx)
+        """Give `address` `trx` TRX (its balance is SET to that) and mint it
+        `usdt_units` mock USDT (base units, 6 decimals)."""
+        if trx:
+            self.set_trx(address, trx)
+        if usdt_units:
+            self._helper("mint", self.usdt, address, usdt_units)
