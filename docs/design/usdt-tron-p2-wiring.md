@@ -382,22 +382,38 @@ tre, each party on its own pactd, scheduler-driven with no `funded` messages:
 - `RefundUsdtLegA` — both legs funded, no reveal, both refunds;
 - `RefundUsdtLegB` — the same, plus the initiator waking after T2 and REFUSING
   to claim (the contract claim has no upper bound; only the engine's §7.4 guard
-  stops it). The refusal is now a visible `reveal-refused` tick event.
+  stops it). The refusal is now a visible `reveal-refused` tick event;
+- `LateFunderAborts` — the participant wakes after his fund deadline, locks
+  nothing and aborts; the initiator reclaims leg A;
+- `NoGasNoLock` — a party whose TRON account cannot pay for the claim does not
+  lock its bitcoin.
 
 tre has no mocktime and its clock is the wall clock, so the harness can run the
 BTC node on the wall clock (`btc_wall_clock`) and the refund scenarios wait out
 real ~1 minute timelocks. `tre_mine` (POST `/tre`) makes blocks on demand.
 
-**Still open after this increment:**
-- 4b-3f-3 hardening, now testable in this harness: chain-A reorg re-verify
-  before the participant funds leg B; the participant's fund-deadline abort;
-  leg-aware `classify_v1_legs` (resume / reconcile / takeover / follow of a
-  mixed swap).
+**4b-3f-3 hardening, done in this increment** (each with a unit test and, where
+it reads live state, an e2e scenario):
+- the participant's pre-funding checks in the tick's fund arm — the §7.4 fund
+  deadline on leg B's own clock (past it: abort, nothing locked) and the leg-A
+  re-verify against a reorg. A leg B already locked on-chain skips both and is
+  adopted;
+- `abort()` refuses while our account leg is funded. It only knew the UTXO
+  funding pointer, which an account leg never sets, so a cancel would have
+  stopped the refund watch with tokens in the contract. It now checks the state
+  and the chain, failing closed if the chain cannot be read;
+- a gas gate before funding the UTXO leg, for the party that will CLAIM the
+  account leg.
+
+**Still open:**
+- Leg-aware `classify_v1_legs`: resume / reconcile / takeover / follow of a
+  mixed swap on a second machine (`LegClass` is UTXO-shaped, five callers).
 - The board path: posting and taking a USDT offer (`ensure_can_fund`,
   `init_matches_offer`, the offer book) — only the direct offer/accept
   handshake is account-aware so far.
-- A pre-swap gas gate for the party that will *claim* the account leg (today
-  only the funder is checked, at fund time).
+- The mixed driver funds from the scheduler whatever `--auto-fund` says, and
+  the manual `fund` / `redeem` / `refund` RPCs do not route a mixed swap.
+  Satchel always auto-funds, so only CLI-manual use is affected.
 - Sending USDT/TRX out of the wallet account, and the Satchel UI for all of it.
 - Mainnet: deploy + audit `PactHtlcTrc20`, then add the mainnet catalog entry.
 
