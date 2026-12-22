@@ -618,6 +618,35 @@ pub(crate) fn action_safe(clock: u64, margin: u64, deadline: u32) -> bool {
     clock + margin < u64::from(deadline)
 }
 
+/// Sentinel returned when a leg-B reveal is refused for being within the §7.4
+/// reveal-deadline window (now + margin ≥ T2). It is not a failure: the caller
+/// catches it (via `downcast_ref`) and falls back to reclaiming its own leg A
+/// once T1 matures. A typed error — not a string — so the mixed-swap tick arm
+/// can distinguish "too late to safely reveal" from any other redeem error and
+/// pick the refund fallback, exactly as the whole-swap arm's `refund_after`
+/// does with its `Flow`.
+#[derive(Debug)]
+pub(crate) struct RevealDeadlinePassed {
+    pub now: u64,
+    pub t2: u32,
+    pub margin: u64,
+}
+
+impl std::fmt::Display for RevealDeadlinePassed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "REFUSING to reveal: now {} is within {}h of T2 {} — revealing s now \
+             risks losing both legs; wait for the T1 refund (spec §7.4)",
+            self.now,
+            self.margin / 3600,
+            self.t2
+        )
+    }
+}
+
+impl std::error::Error for RevealDeadlinePassed {}
+
 /// Spec §7.3/§7.4 sanity for an offer's *relative* timelock offsets (seconds
 /// from the future take time), enforced when advertising/creating an offer so
 /// we never publish a swap that the taker's accept-time `validate_profile`
@@ -1240,17 +1269,11 @@ impl Engine {
                     self.fund_utxo_leg_of_mixed(rec, fund_leg)
                 }
             }
-            // Alice, both legs funded: redeem leg B with the seed preimage `s`,
-            // revealing it. When leg B is the account leg, claim it; the UTXO
-            // redeem of leg B lands in 4b-3e. (The §7.4 reveal-deadline fallback
-            // to the T1 refund is wired with the mixed clock in 4b-3f.)
-            (Role::Initiator, State::FundedB) => {
-                if crate::account::is_account_leg(rec, 'b') {
-                    self.claim_account_leg_b_initiator(rec)
-                } else {
-                    self.redeem_utxo_leg_b_of_mixed_initiator(rec)
-                }
-            }
+            // Alice, both legs funded: reveal `s` on leg B (account claim or UTXO
+            // redeem) while inside the §7.4 window; past the reveal deadline she
+            // refuses and falls back to reclaiming leg A at T1 — the mixed-clock
+            // fallback lives in the helper.
+            (Role::Initiator, State::FundedB) => self.tick_mixed_initiator_funded_b(rec),
             // Alice's reveal is out: complete once it reaches solid-block
             // finality on the account leg.
             (Role::Initiator, State::RedeemedB) => {
@@ -1414,8 +1437,32 @@ impl Engine {
         );
 
         let (action, claim_txid) = match adapter.watch_for_reveal(&terms).map_err(to_anyhow)? {
+            // A reveal already on-chain: adopt it regardless of the deadline —
+            // `s` is irreversibly public, so completing leg B is strictly better
+            // than abandoning it (refusing would not un-reveal the secret).
             Some(_) => ("account-redeem-adopt", None),
             None => {
+                // §7.4 reveal deadline on the account leg. The PactHtlc contract
+                // gates `refund` on `block.timestamp >= timelock` but puts NO
+                // upper bound on `claim`, so — exactly as the UTXO leg uses MTP —
+                // the ENGINE must refuse a fresh reveal within `reveal_margin`
+                // (+ the family's timestamp skew) of T2: past it the counterparty
+                // can refund leg B at T2 and still claim leg A with the revealed
+                // `s`, taking both legs. The clock is the account head-block time.
+                let net = rec.chain_b.network;
+                let skew = pact_coins::account::account_lookup(&rec.chain_b.coin_id, net)
+                    .map(|p| p.locktime_skew_secs)
+                    .unwrap_or(0);
+                let reveal_margin = action_margins(net).1 + skew;
+                let now = adapter.now_secs().map_err(to_anyhow)?;
+                if !action_safe(now, reveal_margin, rec.t2) {
+                    return Err(RevealDeadlinePassed {
+                        now,
+                        t2: rec.t2,
+                        margin: reveal_margin,
+                    }
+                    .into());
+                }
                 let settlement = adapter.claim(&terms, &s).map_err(to_anyhow)?;
                 ("account-auto-redeem", Some(hex::encode(&settlement.txid)))
             }
@@ -1439,6 +1486,35 @@ impl Engine {
                     .unwrap_or_default()
             ),
         }))
+    }
+
+    /// Alice's `(Initiator, FundedB)` step of a mixed swap: reveal `s` on leg B
+    /// while inside the §7.4 window, else reclaim leg A at T1. The per-leg reveal
+    /// (account `claim` or UTXO redeem) carries its own deadline guard against
+    /// the leg's own clock — the account head-block time, or the UTXO leg's MTP —
+    /// and signals [`RevealDeadlinePassed`] when it is too late to reveal safely.
+    /// On that signal we MUST NOT reveal (a late reveal could hand the
+    /// counterparty both legs); we fall back to reclaiming our own leg A once its
+    /// timelock (T1) matures — account leg A via `SwapLeg`, UTXO leg A via the
+    /// shared refund body — a benign hold until then. This is the mixed-clock
+    /// counterpart of the whole-swap arm's `refund_after(redeem_side)`.
+    #[cfg(feature = "account-coins")]
+    fn tick_mixed_initiator_funded_b(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let reveal = if crate::account::is_account_leg(rec, 'b') {
+            self.claim_account_leg_b_initiator(rec)
+        } else {
+            self.redeem_utxo_leg_b_of_mixed_initiator(rec)
+        };
+        match reveal {
+            Err(e) if e.downcast_ref::<RevealDeadlinePassed>().is_some() => {
+                if crate::account::is_account_leg(rec, 'a') {
+                    self.refund_account_leg(rec, 'a')
+                } else {
+                    self.refund_utxo_leg_of_mixed(rec, 'a')
+                }
+            }
+            other => other,
+        }
     }
 
     /// Alice's reveal is out on the account leg B; complete the swap once the
@@ -6308,13 +6384,14 @@ impl Engine {
         let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
         let mtp = backend.tip_median_time()?;
         let now = deadline_clock(net, local_now(), mtp);
-        ensure!(
-            action_safe(now, reveal_margin, rec.t2),
-            "REFUSING to redeem: now {now} is within {}h of T2 {} — \
-             revealing s now risks losing both legs; wait for the T1 refund (spec §7.4)",
-            reveal_margin / 3600,
-            rec.t2
-        );
+        if !action_safe(now, reveal_margin, rec.t2) {
+            return Err(RevealDeadlinePassed {
+                now,
+                t2: rec.t2,
+                margin: reveal_margin,
+            }
+            .into());
+        }
         let txout = backend
             .get_txout(&outpoint, &htlc.script_pubkey())?
             .context("chain-B HTLC gone")?;
@@ -14139,6 +14216,9 @@ mod tests {
             ) -> account_leg::Result<account_leg::Finality> {
                 unreachable!()
             }
+            fn now_secs(&self) -> account_leg::Result<u64> {
+                unreachable!()
+            }
         }
 
         let (engine, dir) = engine_with("account-route", None);
@@ -14307,6 +14387,9 @@ mod tests {
         ) -> account_leg::Result<account_leg::Finality> {
             self.st.borrow_mut().calls.push("nurse");
             Ok(account_leg::Finality::Final)
+        }
+        fn now_secs(&self) -> account_leg::Result<u64> {
+            Ok(self.st.borrow().now)
         }
     }
 
@@ -14985,13 +15068,85 @@ mod tests {
         assert!(after.final_txid.is_some());
         assert_eq!(mock.calls(), vec!["watch_for_reveal", "claim"]);
 
-        // Complete: finality on the account claim → Completed + settled.
+        // Complete: finality on the account leg-A claim → Completed + settled.
         let ev2 = engine.tick_one_inner(&after).unwrap().expect("event2");
         assert_eq!(ev2.action, "completed");
         let done = engine.store.get(&rec.swap_id).unwrap();
         assert_eq!(done.state, State::Completed);
         assert!(done.settled);
         assert_eq!(*mock.calls().last().unwrap(), "nurse");
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_refuses_account_leg_b_reveal_inside_the_s74_deadline() {
+        // §7.4: within `reveal_margin` (+ skew) of T2 the initiator MUST NOT make
+        // a fresh reveal on the account leg B — past it the counterparty can
+        // refund leg B at T2 and still claim leg A with the revealed `s`. The
+        // driver refuses (the mock's `claim` is NEVER called) and falls back to
+        // reclaiming its own leg A (btc UTXO here) at T1 — which reaches the real
+        // backend() lookup, failing only for lack of btc chain-data in the test.
+        let (engine, dir) = engine_with("acct-claim-b-deadline", None);
+        // leg A = btc (UTXO), leg B = usdt-tron (account): T2 = 1_900_000_000.
+        let near_t2 = 1_900_000_000 - 100; // well inside the 2h + skew window
+        let mock = SharedMock::install(near_t2);
+
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // leg B account
+        rec.hash_h = hex::encode(sha256::Hash::hash(&s).to_byte_array());
+        rec.state = State::FundedB;
+        rec.htlc_a_txid = Some("77".repeat(32)); // her funded leg A (btc)
+        rec.htlc_a_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected the leg-A (btc) refund fallback to reach backend(), got: {err}"
+        );
+        // The reveal was refused: only the idempotency probe ran, never `claim`.
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_adopts_account_leg_b_reveal_even_past_the_deadline() {
+        // A reveal already on-chain is adopted REGARDLESS of the §7.4 deadline:
+        // `s` is irreversibly public, so completing leg B beats abandoning it.
+        let (engine, dir) = engine_with("acct-claim-b-adopt-late", None);
+        let near_t2 = 1_900_000_000 - 100; // past the reveal deadline
+        let mock = SharedMock::install(near_t2);
+
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        mock.st.borrow_mut().revealed = Some(s); // reveal already on-chain
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b');
+        rec.hash_h = hex::encode(sha256::Hash::hash(&s).to_byte_array());
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-redeem-adopt");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::RedeemedB
+        );
+        // Adopt bypasses the deadline: only the reveal probe ran, never `claim`.
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();

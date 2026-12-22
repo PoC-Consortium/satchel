@@ -441,6 +441,9 @@ mod tests {
             self.calls.borrow_mut().push("nurse");
             Ok(Finality::Final)
         }
+        fn now_secs(&self) -> account_leg::Result<u64> {
+            Ok(self.now.get())
+        }
     }
 
     fn terms(now_plus: u64) -> LegTerms {

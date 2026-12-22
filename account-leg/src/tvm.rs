@@ -297,6 +297,9 @@ impl AccountLeg for TvmLeg {
             }
         }
     }
+    fn now_secs(&self) -> Result<u64> {
+        self.http.now_block_time_secs()
+    }
 }
 
 // --- small utils -------------------------------------------------------------

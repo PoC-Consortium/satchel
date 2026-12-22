@@ -126,6 +126,12 @@ pub trait SwapLeg {
     fn watch_for_reveal(&self, terms: &LegTerms) -> Result<Option<Preimage>>;
     fn refund(&self, terms: &LegTerms) -> Result<Settlement>;
     fn nurse(&self, settlement: &Settlement) -> Result<Finality>;
+    /// The leg's chain clock in Unix seconds — the head-block time the contract
+    /// compares timelocks against. The engine uses it for the §7.4 reveal
+    /// deadline on an account leg (the HTLC contract gates `refund` on this
+    /// clock but puts NO upper bound on `claim`, so the deadline is the engine's
+    /// to enforce, exactly as the UTXO leg uses median-time-past).
+    fn now_secs(&self) -> Result<u64>;
 }
 
 /// The interop contract a chain *family* implements once. [`AccountSwapLeg`]
@@ -142,6 +148,8 @@ pub trait AccountLeg {
     fn read_revealed_preimage(&self, terms: &LegTerms) -> Result<Option<Preimage>>;
     fn refund(&self, terms: &LegTerms) -> Result<Settlement>;
     fn settlement_final(&self, settlement: &Settlement) -> Result<Finality>;
+    /// The family's chain clock in Unix seconds (head-block time).
+    fn now_secs(&self) -> Result<u64>;
 }
 
 /// Adapts any [`AccountLeg`] to [`SwapLeg`] — the one place the engine's leg
@@ -173,6 +181,9 @@ impl<A: AccountLeg> SwapLeg for AccountSwapLeg<A> {
     }
     fn nurse(&self, s: &Settlement) -> Result<Finality> {
         self.0.settlement_final(s)
+    }
+    fn now_secs(&self) -> Result<u64> {
+        self.0.now_secs()
     }
 }
 
