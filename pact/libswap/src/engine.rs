@@ -1260,8 +1260,15 @@ impl Engine {
             // Fund our leg as soon as the handshake lets us: Alice once the
             // offer is Accepted, Bob once he has verified Alice's leg-A funding
             // (FundedA). When our fund leg is the account leg, drive it through
-            // `SwapLeg`; when it is the UTXO leg, leg-local funding lands in
-            // 4b-3c.
+            // `SwapLeg`; when it is the UTXO leg, through the shared fund body.
+            //
+            // 4b-3f-3 (chain-A reorg re-verify before the participant commits leg
+            // B) is deferred to the Increment 6 e2e harness: it reads the live
+            // sibling leg, so it is integration-shaped, not node-free unit
+            // testable — see the design doc. The gap (a reorg dropping leg A in
+            // the one-tick window between FundedA and funding leg B) is narrow;
+            // until then the participant's own refund of leg B remains the
+            // backstop if the swap cannot complete.
             (Role::Initiator, State::Accepted) | (Role::Participant, State::FundedA) => {
                 if crate::account::is_account_leg(rec, fund_leg) {
                     self.fund_account_leg(rec, fund_leg)

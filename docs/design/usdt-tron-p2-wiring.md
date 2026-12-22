@@ -288,12 +288,26 @@ largest and most delicate; staged into sub-increments.
     a chain-B outage never suppresses the due leg-A refund, sec-review
     2026-09-09 #9). `try_refund_utxo_leg_of_mixed` gives the UTXO analogue of the
     gas-free account `TooEarly` quiet hold. Feature 235/235.
-  - **4b-3f-3 remaining (hardening, not a happy-path e2e blocker):** the
-    participant §7.4 fund-deadline abort; the chain-A reorg re-verify before
-    funding leg B; leg-aware `classify_v1_legs` so an ADOPTED mixed swap stops
-    failing closed in the F3 belt (a fresh swap already funds normally); the
-    optional `funded` courtesy message (the swap_id is deterministic, so
-    detection never depends on it).
+  - **4b-3f-3 — moved to the Increment 6 harness (finding, 2026-12-22).**
+    Investigated carefully: every 4b-3f-3 item reads LIVE sibling-leg or clock
+    state, so each is integration-shaped, not node-free unit-testable, and
+    forcing it into the account driver either breaks the isolated node-free fund
+    tests (the reorg guard reads the UTXO leg A, which unit tests have no backend
+    for) or needs an unsafe "skip on read error" shortcut. The current behaviour
+    is SAFE in every case — the participant's own refund is the backstop, and an
+    ADOPTED mixed swap failing closed in `classify_v1_legs` is conservative, not
+    dangerous (a FRESH swap funds and completes normally). So these land WITH the
+    e2e harness, where a real reorg / deadline / takeover can actually exercise
+    them:
+    - chain-A reorg re-verify before the participant commits leg B (a decision
+      comment marks the spot in the fund arm);
+    - participant §7.4 fund-deadline abort (clean — nothing locked on Bob's side
+      yet);
+    - leg-aware `classify_v1_legs` (would need `LegClass` + its 5 adoption /
+      reconcile callers to learn account-leg contract state — a large change to
+      load-bearing safety code, deliberately not rushed);
+    - the optional `funded` courtesy message (the swap_id is deterministic, so
+      detection never depends on it).
 
 **Status: the mixed-swap tick driver is functionally complete** — both
 orientations, full lifecycle (fund → counterparty-verify/advance → §7.4-guarded
