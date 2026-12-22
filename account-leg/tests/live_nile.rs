@@ -99,7 +99,21 @@ fn mint(leg: &TvmLeg, token20: [u8; 20], to20: [u8; 20], amount: u128) {
         "mint(address,uint256)",
         &[abi::addr(to20), abi::u256(amount)],
     );
-    leg.send_call(token20, data).expect("mint");
+    // On a fast, deterministic chain (tronbox/tre) two identical `mint`
+    // calldatas broadcast within the same ref-block window hash to the SAME txid
+    // and the node rejects the second as DUP_TRANSACTION_ERROR (Nile's slower
+    // blocks hid this). Retry across a fresh block so the ref-block hash — and
+    // thus the txid — differs. A real swap never dups (its terms are unique);
+    // this is only the test's token-minting setup.
+    for attempt in 0..6 {
+        match leg.send_call(token20, data.clone()) {
+            Ok(_) => return,
+            Err(e) if format!("{e:?}").contains("DUP_TRANSACTION") && attempt < 5 => {
+                std::thread::sleep(std::time::Duration::from_millis(3500));
+            }
+            Err(e) => panic!("mint: {e:?}"),
+        }
+    }
 }
 
 #[test]

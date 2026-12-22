@@ -109,7 +109,10 @@ jobs:
       - name: Run the account-leg live trait tests against tre
         # The same tests that run against Nile (now endpoint-parameterized):
         # fund / claim / refund through the SwapLeg trait on a real TVM.
-        run: cargo test --locked --manifest-path account-leg/Cargo.toml --test live_nile -- --ignored --nocapture
+        # Single-threaded: the two tests share the funded key, and identical
+        # setup txs (token mint) in the same ref-block window would collide on a
+        # fast deterministic node; the mint helper also retries across a block.
+        run: cargo test --locked --manifest-path account-leg/Cargo.toml --test live_nile -- --ignored --nocapture --test-threads=1
 
       - name: Node logs on failure
         if: failure()
