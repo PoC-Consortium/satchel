@@ -259,17 +259,63 @@ largest and most delicate; staged into sub-increments.
   it); `redeem_utxo_leg_b_of_mixed_initiator` wires `(Initiator, FundedB)` for a
   non-account leg B. Advances `FundedB → RedeemedB`. Default 201/201; feature
   223/223 with a routing test. (Verification caveat as above — e2e pending.)
-- **4b-3e-3b next:** the leg-B-UTXO burial to `Completed` (the
-  `(Initiator, RedeemedB)` hold), and the participant leg-A UTXO redeem — Bob,
-  having extracted `s` from the account leg B (`watch_account_leg_b_participant`
-  stored it), spends UTXO leg A via the shared redeem body.
-- **4b-3e-4 refund:** extract `refund`'s leg-local body the same way
-  (`build_refund_tx`, nLockTime = T); wire the UTXO-leg refund arms.
-- **4b-3f — cross-leg glue + finality clocks.** The mixed deadline clock (UTXO
-  MTP on one leg, TRON block time on the account leg); the §7.4 reveal/fund
-  deadlines across the two time sources; the optional `funded` courtesy message
-  to the counterparty (a hint — the swap_id is deterministic, so detection does
-  not depend on it).
+- **4b-3e-3b done (committed `fb85b32`):** the leg-B-UTXO burial to `Completed`
+  (extracted `bury_redeemed_leg_b_initiator`) + the participant leg-A UTXO redeem
+  (extracted `redeem_utxo_leg_a_participant_body`). Default 201/201; feature
+  225/225.
+- **4b-3e-3c done (committed `e70f72a`):** the participant MIRROR path
+  (account leg A / UTXO leg B — Alice sells USDT for BTC). `watch_utxo_leg_b_participant`
+  (reveal extract or T2 refund) + `claim_account_leg_a_participant` (SwapLeg
+  claim + finality). The mixed-swap settlement choreography is now complete in
+  BOTH orientations. Feature 230/230.
+- **4b-3e-4 done (committed `255c1b3`):** extracted `refund`'s leg-local body
+  (`refund_utxo_leg_body`) + `bury_refunded_leg`; wired the UTXO-leg refund arms
+  via `refund_utxo_leg_of_mixed`. Feature 227/227.
+
+- **4b-3f — cross-leg glue + finality clocks (in progress).**
+  - **4b-3f-1 done (committed `3a51524`):** the §7.4 reveal deadline on the
+    ACCOUNT leg. PactHtlc `claim` has NO timelock upper bound (verified against
+    `contracts/PactHtlcTrc20.sol`), so — exactly as the UTXO leg uses MTP — the
+    engine must refuse a fresh account-leg reveal within `reveal_margin` (+ the
+    family skew) of T2; an already-on-chain reveal is adopted regardless. Added
+    `SwapLeg::now_secs()` (the account head-block clock) + the typed
+    `RevealDeadlinePassed`; `tick_mixed_initiator_funded_b` reveals while safe
+    and else falls back to the leg-A refund. Feature 232/232.
+  - **4b-3f-2 done (committed `57e7673`):** the counterparty-funding VERIFY steps
+    that advance a fresh mixed swap autonomously —
+    `tick_mixed_participant_accepted` (→ FundedA) and
+    `tick_mixed_initiator_funded_a` (→ FundedB, with the leg-B verify ISOLATED so
+    a chain-B outage never suppresses the due leg-A refund, sec-review
+    2026-09-09 #9). `try_refund_utxo_leg_of_mixed` gives the UTXO analogue of the
+    gas-free account `TooEarly` quiet hold. Feature 235/235.
+  - **4b-3f-3 remaining (hardening, not a happy-path e2e blocker):** the
+    participant §7.4 fund-deadline abort; the chain-A reorg re-verify before
+    funding leg B; leg-aware `classify_v1_legs` so an ADOPTED mixed swap stops
+    failing closed in the F3 belt (a fresh swap already funds normally); the
+    optional `funded` courtesy message (the swap_id is deterministic, so
+    detection never depends on it).
+
+**Status: the mixed-swap tick driver is functionally complete** — both
+orientations, full lifecycle (fund → counterparty-verify/advance → §7.4-guarded
+reveal → claim/complete → timeout refund → burial), all mock- and routing-tested
+with the default build byte-identical. The money-path broadcast remains e2e-only
+(see the verification caveat above). Remaining to ship: 4b-3f-3 hardening,
+Increment 5 (compose/launch), Increment 6 (the e2e harness).
+
+## Increment 6 — the e2e TRON node (CI-grade, decided 2026-12-22)
+**Decision (owner):** use **`tronbox/tre`** (TRON Runtime Environment) as a
+Docker container, run identically as a GitHub-Actions service/step and locally.
+It is a single java-tron process with **P2P disabled**, producing blocks locally
+from a built-in genesis witness — self-contained and about as deterministic as
+java-tron gets — with pre-funded genesis accounts and the FullNode + Solidity
+HTTP APIs, so the harness can deploy PactHtlc + a mock USDT TRC-20 and fund keys
+at startup. 1:1 property: the same pinned image tag runs on `ubuntu-latest`
+(Docker preinstalled) and on a dev box with Docker. Fallbacks:
+`tronprotocol/tron-docker` `private_net` or java-tron `--net private`;
+`tronprotocol/system-test` is the reference for the "wait for HTTP API, then
+run" CI sequencing. Caveat: java-tron block production is not frozen-clock like
+`bitcoind -regtest` mocktime, so TRON-leg timelock-maturity tests pace to real
+block time (tre blocks are fast) — fine for e2e, just not instant.
 
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all
