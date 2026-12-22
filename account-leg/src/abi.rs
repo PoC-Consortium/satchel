@@ -88,8 +88,16 @@ pub fn b32(b: [u8; 32]) -> Token {
 
 // --- the HTLC call builders --------------------------------------------------
 
-pub fn calldata_new_swap(hashlock: [u8; 32], receiver: [u8; 20], amount: u128, timelock: u64) -> Vec<u8> {
-    encode_call(SIG_NEW_SWAP, &[b32(hashlock), addr(receiver), u256(amount), u64t(timelock)])
+pub fn calldata_new_swap(
+    hashlock: [u8; 32],
+    receiver: [u8; 20],
+    amount: u128,
+    timelock: u64,
+) -> Vec<u8> {
+    encode_call(
+        SIG_NEW_SWAP,
+        &[b32(hashlock), addr(receiver), u256(amount), u64t(timelock)],
+    )
 }
 pub fn calldata_claim(
     hashlock: [u8; 32],
@@ -101,7 +109,14 @@ pub fn calldata_claim(
 ) -> Vec<u8> {
     encode_call(
         SIG_CLAIM,
-        &[b32(hashlock), addr(funder), addr(receiver), u256(amount), u64t(timelock), b32(preimage)],
+        &[
+            b32(hashlock),
+            addr(funder),
+            addr(receiver),
+            u256(amount),
+            u64t(timelock),
+            b32(preimage),
+        ],
     )
 }
 pub fn calldata_refund(
@@ -111,7 +126,16 @@ pub fn calldata_refund(
     amount: u128,
     timelock: u64,
 ) -> Vec<u8> {
-    encode_call(SIG_REFUND, &[b32(hashlock), addr(funder), addr(receiver), u256(amount), u64t(timelock)])
+    encode_call(
+        SIG_REFUND,
+        &[
+            b32(hashlock),
+            addr(funder),
+            addr(receiver),
+            u256(amount),
+            u64t(timelock),
+        ],
+    )
 }
 pub fn calldata_approve(spender: [u8; 20], amount: u128) -> Vec<u8> {
     encode_call(SIG_APPROVE, &[addr(spender), u256(amount)])
@@ -156,7 +180,14 @@ pub fn decode_lock(ret: &[u8]) -> Option<Lock> {
     let timelock = u(&ret[96..128]) as u64;
     let claimed = ret[159] != 0;
     let refunded = ret[191] != 0;
-    Some(Lock { funder, receiver, amount, timelock, claimed, refunded })
+    Some(Lock {
+        funder,
+        receiver,
+        amount,
+        timelock,
+        claimed,
+        refunded,
+    })
 }
 
 #[cfg(test)]
@@ -193,7 +224,10 @@ mod tests {
         let mut r = [0u8; 20];
         r[19] = 2;
         let id = swap_id(h, f, r, 100_000_000u128, 1_900_000_000u64);
-        assert_eq!(to_hex(&id), "013e2980f53193ba7d401128f22f3782e1e2f5130a1b0d839199051db110c9f6");
+        assert_eq!(
+            to_hex(&id),
+            "013e2980f53193ba7d401128f22f3782e1e2f5130a1b0d839199051db110c9f6"
+        );
     }
 
     #[test]
@@ -205,8 +239,15 @@ mod tests {
         let cd = calldata_approve(a, 100_000_000);
         // selector(4) + word(32); the address word is cd[4..36].
         assert_eq!(to_hex(&cd[0..4]), "095ea7b3");
-        assert_eq!(&cd[4..16], &[0u8; 12], "high 12 bytes of the address word must be zero");
-        assert_eq!(to_hex(&cd[16..36]), "fb1d45d4dd3cb49a75aa2be3468664c98ac68f09");
+        assert_eq!(
+            &cd[4..16],
+            &[0u8; 12],
+            "high 12 bytes of the address word must be zero"
+        );
+        assert_eq!(
+            to_hex(&cd[16..36]),
+            "fb1d45d4dd3cb49a75aa2be3468664c98ac68f09"
+        );
     }
 
     #[test]

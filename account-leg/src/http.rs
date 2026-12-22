@@ -25,14 +25,21 @@ impl TronHttp {
         let mut last = None;
         for base in &self.endpoints {
             let url = format!("{}{}", base.trim_end_matches('/'), path);
-            match ureq::post(&url).set("content-type", "application/json").send_json(body.clone()) {
+            match ureq::post(&url)
+                .set("content-type", "application/json")
+                .send_json(body.clone())
+            {
                 Ok(resp) => {
-                    return resp.into_json::<Value>().map_err(|e| LegError::Transport(e.to_string()))
+                    return resp
+                        .into_json::<Value>()
+                        .map_err(|e| LegError::Transport(e.to_string()))
                 }
                 Err(e) => last = Some(e.to_string()),
             }
         }
-        Err(LegError::Transport(last.unwrap_or_else(|| "no endpoints".into())))
+        Err(LegError::Transport(
+            last.unwrap_or_else(|| "no endpoints".into()),
+        ))
     }
 
     /// Head block number + blockID (hash) for the TAPoS ref-block fields.
@@ -41,7 +48,9 @@ impl TronHttp {
         let num = b["block_header"]["raw_data"]["number"]
             .as_i64()
             .ok_or_else(|| LegError::Transport("no block number".into()))?;
-        let id = b["blockID"].as_str().ok_or_else(|| LegError::Transport("no blockID".into()))?;
+        let id = b["blockID"]
+            .as_str()
+            .ok_or_else(|| LegError::Transport("no blockID".into()))?;
         Ok((num, id.to_string()))
     }
 
@@ -66,8 +75,10 @@ impl TronHttp {
 
     /// Broadcast signed protobuf bytes (hex). Returns the accepted txid.
     pub fn broadcast_hex(&self, signed_hex: &str, expected_txid: &str) -> Result<String> {
-        let resp = self
-            .post("/wallet/broadcasthex", &serde_json::json!({ "transaction": signed_hex }))?;
+        let resp = self.post(
+            "/wallet/broadcasthex",
+            &serde_json::json!({ "transaction": signed_hex }),
+        )?;
         if resp.get("result").and_then(Value::as_bool) != Some(true) {
             return Err(LegError::Rejected(resp.to_string()));
         }
@@ -83,8 +94,10 @@ impl TronHttp {
 
     /// Transaction info (receipt) by id, or `None` until it is mined.
     pub fn tx_info(&self, txid_hex: &str) -> Result<Option<Value>> {
-        let info =
-            self.post("/wallet/gettransactioninfobyid", &serde_json::json!({ "value": txid_hex }))?;
+        let info = self.post(
+            "/wallet/gettransactioninfobyid",
+            &serde_json::json!({ "value": txid_hex }),
+        )?;
         if info.get("blockNumber").is_some() {
             Ok(Some(info))
         } else {
@@ -145,8 +158,10 @@ impl TronHttp {
 
     /// TRX balance (sun) of an account by base58 address.
     pub fn balance_sun(&self, addr_b58: &str) -> Result<i64> {
-        let v = self
-            .post("/wallet/getaccount", &serde_json::json!({ "address": addr_b58, "visible": true }))?;
+        let v = self.post(
+            "/wallet/getaccount",
+            &serde_json::json!({ "address": addr_b58, "visible": true }),
+        )?;
         Ok(v["balance"].as_i64().unwrap_or(0))
     }
 
@@ -182,7 +197,9 @@ impl TronHttp {
                 Ok(r) => r,
                 Err(_) => continue,
             };
-            let v: Value = resp.into_json().map_err(|e| LegError::Transport(e.to_string()))?;
+            let v: Value = resp
+                .into_json()
+                .map_err(|e| LegError::Transport(e.to_string()))?;
             if let Some(items) = v["data"].as_array() {
                 for it in items {
                     let r = &it["result"];

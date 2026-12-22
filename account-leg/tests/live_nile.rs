@@ -27,12 +27,20 @@ fn grid_url() -> String {
 }
 fn key_file() -> String {
     std::env::var("TRON_KEY_FILE").unwrap_or_else(|_| {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../spike/usdt-tron/.nile-key.json").to_string()
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../spike/usdt-tron/.nile-key.json"
+        )
+        .to_string()
     })
 }
 fn state_file() -> String {
     std::env::var("TRON_STATE_FILE").unwrap_or_else(|_| {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../spike/usdt-tron/.nile-state.json").to_string()
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../spike/usdt-tron/.nile-state.json"
+        )
+        .to_string()
     })
 }
 const H_HEX: &str = "78445fd4582c78526f83ecaeee3631ad4cb6dd429b3d0b29b0fa56289ebf5991";
@@ -51,7 +59,10 @@ fn a20_from_hex41(h: &str) -> [u8; 20] {
     o
 }
 fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
 }
 
 fn load() -> (TvmLeg, [u8; 20], [u8; 20]) {
@@ -72,7 +83,10 @@ fn load() -> (TvmLeg, [u8; 20], [u8; 20]) {
 
 fn ephemeral_receiver() -> [u8; 20] {
     use sha2::{Digest, Sha256};
-    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let n = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
     let d: [u8; 32] = Sha256::digest(n.to_le_bytes()).into();
     let mut o = [0u8; 20];
     o.copy_from_slice(&d[..20]);
@@ -81,7 +95,10 @@ fn ephemeral_receiver() -> [u8; 20] {
 
 fn mint(leg: &TvmLeg, token20: [u8; 20], to20: [u8; 20], amount: u128) {
     use account_leg::abi;
-    let data = abi::encode_call("mint(address,uint256)", &[abi::addr(to20), abi::u256(amount)]);
+    let data = abi::encode_call(
+        "mint(address,uint256)",
+        &[abi::addr(to20), abi::u256(amount)],
+    );
     leg.send_call(token20, data).expect("mint");
 }
 
@@ -117,8 +134,15 @@ fn claim_path_through_the_trait() {
     let before = leg.token_balance(receiver).unwrap();
     let settle = leg.claim(&terms, &h32(S_HEX)).expect("claim");
     let after = leg.token_balance(receiver).unwrap();
-    assert_eq!(after - before, AMOUNT, "claim must move exactly AMOUNT to receiver");
-    println!("claimed, receiver {before} -> {after}, settle tx {}", settle.txid_hex());
+    assert_eq!(
+        after - before,
+        AMOUNT,
+        "claim must move exactly AMOUNT to receiver"
+    );
+    println!(
+        "claimed, receiver {before} -> {after}, settle tx {}",
+        settle.txid_hex()
+    );
 
     // The revealed preimage is the cross-chain signal. The confirmed-event
     // indexer can lag the claim by a minute; poll, and accept lag without
@@ -169,7 +193,10 @@ fn refund_path_through_the_trait() {
 
     let settle = leg.refund(&terms).expect("refund");
     let after = leg.token_balance(funder).unwrap();
-    assert_eq!(after, before, "refund must return AMOUNT to funder (net zero over lock+refund)");
+    assert_eq!(
+        after, before,
+        "refund must return AMOUNT to funder (net zero over lock+refund)"
+    );
 
     let fin = leg.settlement_final(&settle).expect("settlement_final");
     assert!(matches!(fin, Finality::Pending | Finality::Final));

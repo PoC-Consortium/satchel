@@ -188,7 +188,9 @@ locktime_skew_secs = 120
 pub fn builtin_account_coins() -> &'static [AccountCoin] {
     use std::sync::OnceLock;
     static CELL: OnceLock<Vec<AccountCoin>> = OnceLock::new();
-    CELL.get_or_init(|| vec![parse_account_pack(BUILTIN_USDT_TRON).expect("builtin usdt-tron pack")])
+    CELL.get_or_init(
+        || vec![parse_account_pack(BUILTIN_USDT_TRON).expect("builtin usdt-tron pack")],
+    )
 }
 
 /// Is `coin_id` an account (contract-settled) coin rather than a UTXO coin?
@@ -328,10 +330,13 @@ locktime_skew_secs = 120
     #[test]
     fn rejects_bad_account_packs() {
         assert!(parse_account_pack(&USDT_TRON.replace("tron-trc20", "wut")).is_err());
-        assert!(parse_account_pack(&USDT_TRON.replace("pack_version = 1", "pack_version = 2")).is_err());
-        assert!(parse_account_pack(
-            &USDT_TRON.replace("token_contract = \"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t\"", "token_contract = \"\"")
-        )
+        assert!(
+            parse_account_pack(&USDT_TRON.replace("pack_version = 1", "pack_version = 2")).is_err()
+        );
+        assert!(parse_account_pack(&USDT_TRON.replace(
+            "token_contract = \"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t\"",
+            "token_contract = \"\""
+        ))
         .is_err());
         // no networks
         let none = "pack_version=1\nkind=\"tron-trc20\"\ncoin_id=\"x\"\ndisplay_name=\"X\"\nsymbol=\"X\"\ndecimals=6\nbip32_coin_type=195\n";
@@ -349,27 +354,50 @@ locktime_skew_secs = 120
 
         // Local policy / presentation does NOT change it.
         for (from, to) in [
-            ("display_name = \"Tether USD (TRON)\"", "display_name = \"USDT on TRON\""),
+            (
+                "display_name = \"Tether USD (TRON)\"",
+                "display_name = \"USDT on TRON\"",
+            ),
             ("symbol = \"USDT\"", "symbol = \"USDT.trx\""),
             ("bip32_coin_type = 195", "bip32_coin_type = 1"),
             ("icon = \"icon.svg\"", "icon = \"other.png\""),
         ] {
             let c = parse_account_pack(&USDT_TRON.replace(from, to)).unwrap();
-            assert_eq!(c.fingerprint(Network::Mainnet).unwrap(), fp, "changed by {from}");
+            assert_eq!(
+                c.fingerprint(Network::Mainnet).unwrap(),
+                fp,
+                "changed by {from}"
+            );
         }
 
         // Every consensus-relevant fact DOES change it.
         for (from, to) in [
             ("decimals = 6", "decimals = 18"),
-            ("token_contract = \"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t\"", "token_contract = \"TOtherTokenAddr000000000000000000000000\""),
-            ("htlc_contract = \"TPactHtlcMainnetDeployedAddrPlaceholder1\"", "htlc_contract = \"TMaliciousHtlcAddr0000000000000000000000\""),
+            (
+                "token_contract = \"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t\"",
+                "token_contract = \"TOtherTokenAddr000000000000000000000000\"",
+            ),
+            (
+                "htlc_contract = \"TPactHtlcMainnetDeployedAddrPlaceholder1\"",
+                "htlc_contract = \"TMaliciousHtlcAddr0000000000000000000000\"",
+            ),
             ("chain_id = \"0x2b6653dc\"", "chain_id = \"0xdeadbeef\""),
-            ("finality_rule = \"solid-block\"\nlocktime_skew_secs = 120\n\n[testnet]", "finality_rule = \"confs:19\"\nlocktime_skew_secs = 120\n\n[testnet]"),
-            ("locktime_skew_secs = 120\n\n[testnet]", "locktime_skew_secs = 300\n\n[testnet]"),
+            (
+                "finality_rule = \"solid-block\"\nlocktime_skew_secs = 120\n\n[testnet]",
+                "finality_rule = \"confs:19\"\nlocktime_skew_secs = 120\n\n[testnet]",
+            ),
+            (
+                "locktime_skew_secs = 120\n\n[testnet]",
+                "locktime_skew_secs = 300\n\n[testnet]",
+            ),
         ] {
             assert!(USDT_TRON.contains(from), "test precondition: {from}");
             let c = parse_account_pack(&USDT_TRON.replace(from, to)).unwrap();
-            assert_ne!(c.fingerprint(Network::Mainnet).unwrap(), fp, "NOT changed by {from}");
+            assert_ne!(
+                c.fingerprint(Network::Mainnet).unwrap(),
+                fp,
+                "NOT changed by {from}"
+            );
         }
     }
 
@@ -396,7 +424,13 @@ locktime_skew_secs = 120
         // Part of the wire contract — a change here cuts this build off from
         // peers on the old definition (treat like a network upgrade).
         let c = parse_account_pack(USDT_TRON).unwrap();
-        assert_eq!(c.fingerprint(Network::Mainnet).unwrap(), "72f2e5c5f4d315c22a06f1a5c0b3de83");
-        assert_eq!(c.fingerprint(Network::Testnet).unwrap(), "fff59e807d8d1bf4fd6a113fc6048268");
+        assert_eq!(
+            c.fingerprint(Network::Mainnet).unwrap(),
+            "72f2e5c5f4d315c22a06f1a5c0b3de83"
+        );
+        assert_eq!(
+            c.fingerprint(Network::Testnet).unwrap(),
+            "fff59e807d8d1bf4fd6a113fc6048268"
+        );
     }
 }

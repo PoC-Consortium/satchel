@@ -9,7 +9,7 @@
 
 use crate::abi;
 use crate::http::TronHttp;
-use crate::{AccountLeg, FundingRef, Finality, LegError, LegTerms, Preimage, Result, Settlement};
+use crate::{AccountLeg, Finality, FundingRef, LegError, LegTerms, Preimage, Result, Settlement};
 use anychain_core::{Address as _, Transaction as _};
 use anychain_tron::{TronAddress, TronFormat, TronTransaction, TronTransactionParameters};
 use libsecp256k1::{Message, SecretKey};
@@ -40,8 +40,19 @@ pub struct TvmLeg {
 }
 
 impl TvmLeg {
-    pub fn new(coin_id: String, endpoints: Vec<String>, token20: [u8; 20], htlc20: [u8; 20]) -> Self {
-        TvmLeg { coin_id, http: TronHttp::new(endpoints), token20, htlc20, signing_key: None }
+    pub fn new(
+        coin_id: String,
+        endpoints: Vec<String>,
+        token20: [u8; 20],
+        htlc20: [u8; 20],
+    ) -> Self {
+        TvmLeg {
+            coin_id,
+            http: TronHttp::new(endpoints),
+            token20,
+            htlc20,
+            signing_key: None,
+        }
     }
 
     /// Build from base58check (`T...`) contract addresses — the form the coin
@@ -53,7 +64,12 @@ impl TvmLeg {
         token_b58: &str,
         htlc_b58: &str,
     ) -> Result<Self> {
-        Ok(Self::new(coin_id, endpoints, addr20_from_base58(token_b58)?, addr20_from_base58(htlc_b58)?))
+        Ok(Self::new(
+            coin_id,
+            endpoints,
+            addr20_from_base58(token_b58)?,
+            addr20_from_base58(htlc_b58)?,
+        ))
     }
 
     /// Attach the signing key (the engine wires this from the wallet/seed; the
@@ -79,7 +95,9 @@ impl TvmLeg {
     }
 
     fn secret(&self) -> Result<SecretKey> {
-        let k = self.signing_key.ok_or_else(|| LegError::Bad("no signing key for a write verb".into()))?;
+        let k = self
+            .signing_key
+            .ok_or_else(|| LegError::Bad("no signing key for a write verb".into()))?;
         SecretKey::parse_slice(&k).map_err(|e| LegError::Bad(format!("bad key: {e}")))
     }
 
@@ -135,11 +153,15 @@ impl TvmLeg {
         for _ in 0..RECEIPT_TRIES {
             if let Some(info) = self.http.tx_info(&txid_hex)? {
                 let result = info["receipt"]["result"].as_str().unwrap_or("");
-                let ok = info.get("resMessage").is_none() && (result.is_empty() || result == "SUCCESS");
+                let ok =
+                    info.get("resMessage").is_none() && (result.is_empty() || result == "SUCCESS");
                 if ok {
                     return Ok(digest);
                 }
-                return Err(LegError::TxFailed { txid: txid_hex, detail: info.to_string() });
+                return Err(LegError::TxFailed {
+                    txid: txid_hex,
+                    detail: info.to_string(),
+                });
             }
             std::thread::sleep(Duration::from_secs(RECEIPT_SLEEP_SECS));
         }
@@ -151,7 +173,9 @@ impl TvmLeg {
         let param = hex::encode(abi::word_addr(who20));
         let owner = Self::hex41(who20);
         let token = Self::hex41(self.token20);
-        let ret = self.http.constant_call(&owner, &token, abi::SIG_BALANCE_OF, &param, false)?;
+        let ret = self
+            .http
+            .constant_call(&owner, &token, abi::SIG_BALANCE_OF, &param, false)?;
         Ok(u128::from_str_radix(ret.trim_start_matches("0x"), 16).unwrap_or(0))
     }
 
@@ -165,7 +189,9 @@ impl TvmLeg {
 
     fn id_for(&self, t: &LegTerms) -> Result<[u8; 32]> {
         let (funder, receiver) = Self::parties(t)?;
-        Ok(abi::swap_id(t.hashlock, funder, receiver, t.amount, t.locktime))
+        Ok(abi::swap_id(
+            t.hashlock, funder, receiver, t.amount, t.locktime,
+        ))
     }
 }
 
@@ -200,14 +226,22 @@ impl AccountLeg for TvmLeg {
         let (funder, receiver) = Self::parties(t)?;
         // We must be the funder (msg.sender) on the leg we fund.
         if self.funder_addr20()? != funder {
-            return Err(LegError::Bad("our key is not the funder of these terms".into()));
+            return Err(LegError::Bad(
+                "our key is not the funder of these terms".into(),
+            ));
         }
         // 1. approve the HTLC to pull exactly `amount`.
         self.send_call(self.token20, abi::calldata_approve(self.htlc20, t.amount))?;
         // 2. lock it under the hashlock.
-        self.send_call(self.htlc20, abi::calldata_new_swap(t.hashlock, receiver, t.amount, t.locktime))?;
+        self.send_call(
+            self.htlc20,
+            abi::calldata_new_swap(t.hashlock, receiver, t.amount, t.locktime),
+        )?;
         let id = abi::swap_id(t.hashlock, funder, receiver, t.amount, t.locktime);
-        Ok(FundingRef::Contract { contract: self.htlc20, id })
+        Ok(FundingRef::Contract {
+            contract: self.htlc20,
+            id,
+        })
     }
 
     fn read_lock(&self, t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
@@ -217,8 +251,12 @@ impl AccountLeg for TvmLeg {
         let owner = Self::hex41(funder);
         let htlc = Self::hex41(self.htlc20);
 
-        let ret = self.http.constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, false)?;
-        let lock = match abi::decode_lock(&hex::decode(ret.trim_start_matches("0x")).unwrap_or_default()) {
+        let ret = self
+            .http
+            .constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, false)?;
+        let lock = match abi::decode_lock(
+            &hex::decode(ret.trim_start_matches("0x")).unwrap_or_default(),
+        ) {
             Some(l) if l.amount != 0 => l,
             _ => return Ok((None, Finality::Absent)),
         };
@@ -236,12 +274,25 @@ impl AccountLeg for TvmLeg {
         }
 
         // Finality: is the same lock visible in solidified state?
-        let solid = self.http.constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, true)?;
-        let final_ = abi::decode_lock(&hex::decode(solid.trim_start_matches("0x")).unwrap_or_default())
-            .map(|l| l.amount != 0)
-            .unwrap_or(false);
-        let fin = if final_ { Finality::Final } else { Finality::Pending };
-        Ok((Some(FundingRef::Contract { contract: self.htlc20, id }), fin))
+        let solid = self
+            .http
+            .constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, true)?;
+        let final_ =
+            abi::decode_lock(&hex::decode(solid.trim_start_matches("0x")).unwrap_or_default())
+                .map(|l| l.amount != 0)
+                .unwrap_or(false);
+        let fin = if final_ {
+            Finality::Final
+        } else {
+            Finality::Pending
+        };
+        Ok((
+            Some(FundingRef::Contract {
+                contract: self.htlc20,
+                id,
+            }),
+            fin,
+        ))
     }
 
     fn claim(&self, t: &LegTerms, s: &Preimage) -> Result<Settlement> {
@@ -252,7 +303,9 @@ impl AccountLeg for TvmLeg {
         let (funder, receiver) = Self::parties(t)?;
         let data = abi::calldata_claim(t.hashlock, funder, receiver, t.amount, t.locktime, *s);
         let txid = self.send_call(self.htlc20, data)?;
-        Ok(Settlement { txid: txid.to_vec() })
+        Ok(Settlement {
+            txid: txid.to_vec(),
+        })
     }
 
     fn read_revealed_preimage(&self, t: &LegTerms) -> Result<Option<Preimage>> {
@@ -278,12 +331,17 @@ impl AccountLeg for TvmLeg {
         // the contract still enforces the same bound on-chain.
         let now = self.http.now_block_time_secs()?;
         if now < t.locktime {
-            return Err(LegError::TooEarly { now, locktime: t.locktime });
+            return Err(LegError::TooEarly {
+                now,
+                locktime: t.locktime,
+            });
         }
         let (funder, receiver) = Self::parties(t)?;
         let data = abi::calldata_refund(t.hashlock, funder, receiver, t.amount, t.locktime);
         let txid = self.send_call(self.htlc20, data)?;
-        Ok(Settlement { txid: txid.to_vec() })
+        Ok(Settlement {
+            txid: txid.to_vec(),
+        })
     }
 
     fn settlement_final(&self, s: &Settlement) -> Result<Finality> {
@@ -293,7 +351,11 @@ impl AccountLeg for TvmLeg {
             Some(info) => {
                 let block = info["blockNumber"].as_i64().unwrap_or(i64::MAX);
                 let solid = self.http.solid_block()?;
-                Ok(if block <= solid { Finality::Final } else { Finality::Pending })
+                Ok(if block <= solid {
+                    Finality::Final
+                } else {
+                    Finality::Pending
+                })
             }
         }
     }
@@ -322,7 +384,8 @@ pub fn addr20_from_pubkey(pubkey: &[u8]) -> Result<[u8; 20]> {
 /// Decode a base58check TRON address (`T...`) to its 20-byte account identity.
 pub fn addr20_from_base58(s: &str) -> Result<[u8; 20]> {
     use std::str::FromStr;
-    let a = TronAddress::from_str(s).map_err(|e| LegError::Bad(format!("bad TRON address {s:?}: {e}")))?;
+    let a = TronAddress::from_str(s)
+        .map_err(|e| LegError::Bad(format!("bad TRON address {s:?}: {e}")))?;
     let mut o = [0u8; 20];
     o.copy_from_slice(&a.as_bytes()[1..]);
     Ok(o)
@@ -334,7 +397,10 @@ fn sha256(data: &[u8]) -> [u8; 32] {
     h.finalize().into()
 }
 fn now_millis() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64
 }
 
 #[cfg(test)]
@@ -373,7 +439,12 @@ mod tests {
 
     #[test]
     fn write_verbs_need_a_key() {
-        let leg = TvmLeg::new("usdt-tron".into(), vec!["https://nile.trongrid.io".into()], [1u8; 20], [2u8; 20]);
+        let leg = TvmLeg::new(
+            "usdt-tron".into(),
+            vec!["https://nile.trongrid.io".into()],
+            [1u8; 20],
+            [2u8; 20],
+        );
         assert!(leg.funder_addr20().is_err(), "no key => no funder address");
     }
 }
