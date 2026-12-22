@@ -255,7 +255,11 @@ pub(crate) fn sample_account_record_side(
             Role::Participant
         },
         state: State::Created,
-        created_at: 1_700_000_000,
+        // A live handshake: inside the pre-funding window.
+        created_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
         swap_index,
         chain_a: ChainRef {
             coin_id: coin_a.into(),

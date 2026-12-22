@@ -253,16 +253,26 @@ fn offer_coins_match(body: &OfferBody) -> bool {
     ]
     .into_iter()
     .all(|(coin, fp)| {
-        crate::registry::get(coin).is_none()
-            || crate::registry::check_fingerprint(coin, network, fp.as_deref()).is_ok()
+        let chain = crate::messages::ChainRef {
+            coin_id: coin.clone(),
+            network,
+        };
+        // A coin this build does not know at all stays listed (taking it is
+        // refused with a clear message); a known one must match.
+        (crate::registry::get(coin).is_none() && !crate::engine::is_account_chain(&chain))
+            || crate::engine::check_leg_fingerprint(&chain, fp.as_deref()).is_ok()
     })
 }
 
 impl OfferBody {
     /// Refuse the offer unless the maker defines both coins as we do.
     pub fn ensure_coins_match(&self, network: crate::params::Network) -> Result<()> {
-        crate::registry::check_fingerprint(&self.give_asset, network, self.give_fp.as_deref())?;
-        crate::registry::check_fingerprint(&self.get_asset, network, self.get_fp.as_deref())
+        let chain = |coin: &str| crate::messages::ChainRef {
+            coin_id: coin.to_string(),
+            network,
+        };
+        crate::engine::check_leg_fingerprint(&chain(&self.give_asset), self.give_fp.as_deref())?;
+        crate::engine::check_leg_fingerprint(&chain(&self.get_asset), self.get_fp.as_deref())
     }
 }
 

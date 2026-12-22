@@ -1342,6 +1342,9 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                     },
                 }));
             }
+            // Account coins (e.g. USDT on TRON) follow the UTXO registry; none
+            // in a build that cannot swap them.
+            coins.extend(blocking(app, move |e| Ok(e.account_coins_view(net))).await?);
             Ok(json!({ "network": format!("{net:?}").to_lowercase(), "coins": coins }))
         }
         "serverstatus" => {
@@ -1356,7 +1359,15 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             // Derived availability for the current setup (no curated list).
             let configured = blocking(app, |e| Ok(e.configured_coins())).await?;
             let refs: Vec<&str> = configured.iter().map(String::as_str).collect();
-            let pairs = libswap::registry::derive_pairs(&refs);
+            let mut pairs = libswap::registry::derive_pairs(&refs);
+            let conf = configured.clone();
+            pairs.extend(
+                blocking(app, move |e| {
+                    let refs: Vec<&str> = conf.iter().map(String::as_str).collect();
+                    Ok(e.account_pairs(net, &refs))
+                })
+                .await?,
+            );
             Ok(json!({
                 "network": format!("{net:?}").to_lowercase(),
                 "pairs": serde_json::to_value(&pairs)?,

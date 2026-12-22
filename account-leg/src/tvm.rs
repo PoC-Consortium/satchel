@@ -9,7 +9,9 @@
 
 use crate::abi;
 use crate::http::TronHttp;
-use crate::{AccountLeg, Finality, FundingRef, LegError, LegTerms, Preimage, Result, Settlement};
+use crate::{
+    AccountLeg, Finality, FundingRef, LegError, LegTerms, LockStatus, Preimage, Result, Settlement,
+};
 use anychain_core::{Address as _, Transaction as _};
 use anychain_tron::{TronAddress, TronFormat, TronTransaction, TronTransactionParameters};
 use libsecp256k1::{Message, SecretKey};
@@ -185,6 +187,28 @@ impl TvmLeg {
         Ok(u64::try_from(sun).unwrap_or(0))
     }
 
+    /// The gas admission check for OUR account, independent of any one swap's
+    /// terms: enough energy, or TRX to burn for it, to pay for a claim AND a
+    /// refund. Fails closed. (`preflight_gas` is this, per leg.)
+    pub fn ensure_gas_reserve(&self) -> Result<()> {
+        let b58 = self.funder_b58()?;
+        let energy = self.http.energy_available(&b58)?;
+        if energy >= GAS_RESERVE_ENERGY {
+            return Ok(());
+        }
+        // Fall back to burning TRX for the shortfall (fail closed on the ceiling).
+        let shortfall = GAS_RESERVE_ENERGY - energy;
+        let need_sun = (shortfall as i64).saturating_mul(SUN_PER_ENERGY_CEIL as i64);
+        let have = self.http.balance_sun(&b58)?;
+        if have >= need_sun {
+            Ok(())
+        } else {
+            Err(LegError::GasReserve(format!(
+                "need ~{need_sun} sun (or {GAS_RESERVE_ENERGY} energy) to cover claim+refund; have {have} sun, {energy} energy"
+            )))
+        }
+    }
+
     // --- shared term projection ---------------------------------------------
 
     fn parties(t: &LegTerms) -> Result<([u8; 20], [u8; 20])> {
@@ -210,22 +234,7 @@ impl AccountLeg for TvmLeg {
     }
 
     fn preflight_gas(&self, _t: &LegTerms) -> Result<()> {
-        let b58 = self.funder_b58()?;
-        let energy = self.http.energy_available(&b58)?;
-        if energy >= GAS_RESERVE_ENERGY {
-            return Ok(());
-        }
-        // Fall back to burning TRX for the shortfall (fail closed on the ceiling).
-        let shortfall = GAS_RESERVE_ENERGY - energy;
-        let need_sun = (shortfall as i64).saturating_mul(SUN_PER_ENERGY_CEIL as i64);
-        let have = self.http.balance_sun(&b58)?;
-        if have >= need_sun {
-            Ok(())
-        } else {
-            Err(LegError::GasReserve(format!(
-                "need ~{need_sun} sun (or {GAS_RESERVE_ENERGY} energy) to cover claim+refund; have {have} sun, {energy} energy"
-            )))
-        }
+        self.ensure_gas_reserve()
     }
 
     fn fund(&self, t: &LegTerms) -> Result<FundingRef> {
@@ -251,6 +260,21 @@ impl AccountLeg for TvmLeg {
     }
 
     fn read_lock(&self, t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
+        // Only an unsettled lock holds funds. A claimed or refunded entry
+        // stays in contract storage for ever, and must never read as funded.
+        match self.read_lock_status(t)? {
+            LockStatus::Locked(finality) => Ok((
+                Some(FundingRef::Contract {
+                    contract: self.htlc20,
+                    id: self.id_for(t)?,
+                }),
+                finality,
+            )),
+            _ => Ok((None, Finality::Absent)),
+        }
+    }
+
+    fn read_lock_status(&self, t: &LegTerms) -> Result<LockStatus> {
         let (funder, receiver) = Self::parties(t)?;
         let id = self.id_for(t)?;
         let param = hex::encode(id);
@@ -264,7 +288,7 @@ impl AccountLeg for TvmLeg {
             &hex::decode(ret.trim_start_matches("0x")).unwrap_or_default(),
         ) {
             Some(l) if l.amount != 0 => l,
-            _ => return Ok((None, Finality::Absent)),
+            _ => return Ok(LockStatus::Absent),
         };
 
         // Re-verify EVERY agreed term before reporting a lock present (fail closed).
@@ -279,26 +303,27 @@ impl AccountLeg for TvmLeg {
             )));
         }
 
-        // Finality: is the same lock visible in solidified state?
+        // Finality: is the same state visible in solidified state?
         let solid = self
             .http
             .constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, true)?;
-        let final_ =
+        let solid =
             abi::decode_lock(&hex::decode(solid.trim_start_matches("0x")).unwrap_or_default())
-                .map(|l| l.amount != 0)
-                .unwrap_or(false);
-        let fin = if final_ {
-            Finality::Final
-        } else {
-            Finality::Pending
+                .filter(|l| l.amount != 0);
+        let finality = |reached: bool| {
+            if reached {
+                Finality::Final
+            } else {
+                Finality::Pending
+            }
         };
-        Ok((
-            Some(FundingRef::Contract {
-                contract: self.htlc20,
-                id,
-            }),
-            fin,
-        ))
+        Ok(if lock.claimed {
+            LockStatus::Claimed(finality(solid.is_some_and(|l| l.claimed)))
+        } else if lock.refunded {
+            LockStatus::Refunded(finality(solid.is_some_and(|l| l.refunded)))
+        } else {
+            LockStatus::Locked(finality(solid.is_some()))
+        })
     }
 
     fn claim(&self, t: &LegTerms, s: &Preimage) -> Result<Settlement> {

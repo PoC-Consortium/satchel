@@ -158,6 +158,15 @@ fn claim_path_through_the_trait() {
         settle.txid_hex()
     );
 
+    // A claimed lock holds nothing: it no longer reads as funded, and its
+    // history says so.
+    let (lock, _) = leg.read_lock(&terms).expect("read_lock after claim");
+    assert!(lock.is_none(), "a claimed lock must not read as funded");
+    assert!(matches!(
+        leg.read_lock_status(&terms).expect("status"),
+        account_leg::LockStatus::Claimed(_)
+    ));
+
     // The revealed preimage is the cross-chain signal. The confirmed-event
     // indexer can lag the claim by a minute; poll, and accept lag without
     // failing (correctness of equality is still asserted when it appears).
@@ -235,6 +244,13 @@ fn refund_path_through_the_trait() {
         after, before,
         "refund must return AMOUNT to funder (net zero over lock+refund)"
     );
+
+    let (lock, _) = leg.read_lock(&terms).expect("read_lock after refund");
+    assert!(lock.is_none(), "a refunded lock must not read as funded");
+    assert!(matches!(
+        leg.read_lock_status(&terms).expect("status"),
+        account_leg::LockStatus::Refunded(_)
+    ));
 
     let fin = leg.settlement_final(&settle).expect("settlement_final");
     assert!(matches!(fin, Finality::Pending | Finality::Final));

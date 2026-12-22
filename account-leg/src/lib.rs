@@ -103,6 +103,21 @@ pub enum Finality {
     Final,
 }
 
+/// What the chain says about a contract lock, start to finish. A settled lock
+/// (claimed or refunded) holds no funds: it is NOT "funded", and nothing may
+/// be committed against it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LockStatus {
+    /// No lock under these terms has ever existed.
+    Absent,
+    /// The funds are locked, unsettled.
+    Locked(Finality),
+    /// Paid out to the receiver with the preimage.
+    Claimed(Finality),
+    /// Returned to the funder after the timelock.
+    Refunded(Finality),
+}
+
 /// In-flight settlement (claim or refund) the engine nurses to confirmation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settlement {
@@ -121,7 +136,17 @@ pub trait SwapLeg {
     fn coin_id(&self) -> &str;
     fn preflight(&self, terms: &LegTerms) -> Result<()>;
     fn fund(&self, terms: &LegTerms) -> Result<FundingRef>;
+    /// The leg's funding, while it is locked and unsettled. A lock that was
+    /// already claimed or refunded reads as not funded.
     fn verify_funding(&self, terms: &LegTerms) -> Result<(Option<FundingRef>, Finality)>;
+    /// The leg's whole history: never locked, locked, claimed or refunded.
+    /// The default knows only what `verify_funding` tells.
+    fn lock_status(&self, terms: &LegTerms) -> Result<LockStatus> {
+        Ok(match self.verify_funding(terms)? {
+            (Some(_), finality) => LockStatus::Locked(finality),
+            (None, _) => LockStatus::Absent,
+        })
+    }
     fn claim(&self, terms: &LegTerms, s: &Preimage) -> Result<Settlement>;
     fn watch_for_reveal(&self, terms: &LegTerms) -> Result<Option<Preimage>>;
     fn refund(&self, terms: &LegTerms) -> Result<Settlement>;
@@ -143,7 +168,11 @@ pub trait AccountLeg {
     /// refund, else the leg is a trap (`protocol-tron.md` §6). Fails closed.
     fn preflight_gas(&self, terms: &LegTerms) -> Result<()>;
     fn fund(&self, terms: &LegTerms) -> Result<FundingRef>;
+    /// The lock, while it holds funds (unsettled); `None` once claimed or
+    /// refunded.
     fn read_lock(&self, terms: &LegTerms) -> Result<(Option<FundingRef>, Finality)>;
+    /// The lock entry's full status, settled states included.
+    fn read_lock_status(&self, terms: &LegTerms) -> Result<LockStatus>;
     fn claim(&self, terms: &LegTerms, s: &Preimage) -> Result<Settlement>;
     fn read_revealed_preimage(&self, terms: &LegTerms) -> Result<Option<Preimage>>;
     fn refund(&self, terms: &LegTerms) -> Result<Settlement>;
@@ -169,6 +198,9 @@ impl<A: AccountLeg> SwapLeg for AccountSwapLeg<A> {
     }
     fn verify_funding(&self, t: &LegTerms) -> Result<(Option<FundingRef>, Finality)> {
         self.0.read_lock(t)
+    }
+    fn lock_status(&self, t: &LegTerms) -> Result<LockStatus> {
+        self.0.read_lock_status(t)
     }
     fn claim(&self, t: &LegTerms, s: &Preimage) -> Result<Settlement> {
         self.0.claim(t, s)

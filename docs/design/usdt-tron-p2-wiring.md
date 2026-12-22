@@ -405,12 +405,60 @@ it reads live state, an e2e scenario):
 - a gas gate before funding the UTXO leg, for the party that will CLAIM the
   account leg.
 
+**Still open:** see Increment 8.
+
+## Increment 8 — the offer book, settled locks, the second machine (2026-12-22)
+
+**The board path.** Posting and taking an offer (board and private slip) now
+know account coins: leg values (an account leg only has to be non-zero — its
+fees are gas), the pair rule (HTLC only, against an HTLC-capable UTXO chain),
+the deployment fingerprint in the offer, and the board clock (an account
+chain's head-block time). The funds gate for an account coin checks the token
+balance — for a new offer, on top of what live offers already commit — and the
+chain gate checks that the node answers and that the account holds the gas
+reserve. Both sides of every swap pay gas on the account chain (fund + refund,
+or claim), so the gas check gates posting and taking alike.
+`listcoins` and `listpairs` list the account coins (`"kind": "account"`, with
+the wallet account's address, token balance and gas balance). Two e2e
+scenarios run a swap from a board offer over a live Nostr relay, one per
+orientation.
+
+**Found by the board e2e.**
+- The `accept` handler tried to fund a mixed swap through the whole-swap
+  `fund()` (which cannot build it), logged a retry, then failed permanently
+  because the scheduler had funded in between. It now leaves a mixed swap to
+  its driver.
+- A mixed swap had no pre-funding timeout: a handshake that stalled before any
+  funding stayed "active" for ever. It now aborts after the same window as an
+  all-UTXO swap. Past the window nothing new is funded (a stale record may
+  belong to a swap long over); a lock of ours already on chain is adopted, and
+  the participant looks once more for leg A before giving up.
+
+**A settled lock is not a funded lock.** The contract keeps a lock's entry for
+ever, with `claimed` / `refunded` flags; `read_lock` reported any entry as
+funded. Nothing reachable relied on it — the §7.4 deadlines close each window
+before the other party can refund — but it was a fail-open read under the
+checks that commit money (the participant's leg-A re-verify) and the secret
+(the initiator's reveal). `verify_funding` now reports only an unsettled lock;
+the new `lock_status` verb gives the whole history (absent, locked, claimed,
+refunded, each with finality).
+
+**The second machine.**
+- Double-fund guard: the "was this leg already spent?" history check before
+  funding is now leg-local (`classify_v1_utxo_leg`), so it also covers the UTXO
+  leg of a mixed swap. An account leg cannot be funded twice (the contract
+  refuses a second lock under the same terms).
+- Follow: a followed mixed swap was never evaluated and stayed in the list for
+  ever. `follow_mixed_one` observes the UTXO leg as a v1 leg and the account
+  leg through `lock_status`, and feeds both into the same terminal decision as
+  every followed swap (purge only on a fresh re-read, deep on our own leg).
+
 **Still open:**
-- Leg-aware `classify_v1_legs`: resume / reconcile / takeover / follow of a
-  mixed swap on a second machine (`LegClass` is UTXO-shaped, five callers).
-- The board path: posting and taking a USDT offer (`ensure_can_fund`,
-  `init_matches_offer`, the offer book) — only the direct offer/accept
-  handshake is account-aware so far.
+- Takeover of a mixed swap: `take_over_swap` adopts the record without the
+  chain fast-forward an all-UTXO swap gets (`fast_forward_v1` cannot classify
+  it), so the driver starts from the follower's display state. Needs a mixed
+  fast-forward (rewind a terminal display state while our leg is still locked,
+  adopt a settlement another machine made) and takeover e2e scenarios.
 - The mixed driver funds from the scheduler whatever `--auto-fund` says, and
   the manual `fund` / `redeem` / `refund` RPCs do not route a mixed swap.
   Satchel always auto-funds, so only CLI-manual use is affected.

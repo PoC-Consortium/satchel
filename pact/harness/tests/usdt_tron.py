@@ -29,9 +29,10 @@ sys.path.insert(0, os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
 
 from framework.daemon import Party  # noqa: E402
+from framework.services import NostrRelay  # noqa: E402
 from framework.testbase import PactTestFramework, run_scenarios  # noqa: E402
 from framework.tron import COIN_ID, TronNode  # noqa: E402
-from framework.util import msg, swap_id_from  # noqa: E402
+from framework.util import msg, swap_id_from, wait_until  # noqa: E402
 
 USDT = "25"               # the USDT leg, whole tokens …
 USDT_UNITS = 25_000_000   # … and in base units (6 decimals)
@@ -42,12 +43,12 @@ EMPTY_BTC_WALLET = "alice_btc"
 START_TRX = 500                   # gas money for each party's TRON account
 
 
-def tron_party(name, h, tron, btc_wallet, trx=START_TRX):
+def tron_party(name, h, tron, btc_wallet, trx=START_TRX, **kwargs):
     """A party with BTC and USDT-TRON attached. Its TRON account is funded with
     gas (TRX) only; USDT goes to whoever sells it."""
     pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
     party = Party(name, h, h.workdir, pocx_wallet, btc_wallet,
-                  extra_coins=[tron.coin()], extra_env=tron.env()).start()
+                  extra_coins=[tron.coin()], extra_env=tron.env(), **kwargs).start()
     party.tron_address = party.rpc("getnewaddress", COIN_ID)["address"]
     if trx:
         tron.fund(party.tron_address, trx=trx)
@@ -234,6 +235,70 @@ def test_refunds_usdt_leg_a(h):
         bob.stop()
 
 
+def board_swap(h, give, get, maker_btc, taker_btc, usdt_to, label):
+    """A swap started the way the app starts one: the maker posts an offer to
+    the board (a live Nostr relay), the taker takes it, and the handshake and
+    every later step run from the two schedulers."""
+    tron = TronNode(h.workdir).start()
+    relay = NostrRelay(h.workdir)
+    relay.start()
+    maker = tron_party("maker", h, tron, maker_btc,
+                       nostr_relays=relay.ws_url, auto_fund=True)
+    taker = tron_party("taker", h, tron, taker_btc,
+                       nostr_relays=relay.ws_url, auto_fund=True)
+    try:
+        seller = maker if usdt_to == "taker" else taker
+        buyer = taker if usdt_to == "taker" else maker
+        tron.fund(seller.tron_address, usdt_units=USDT_UNITS)
+        # The coin and its pair are listed, as the app's screens need them.
+        coin = next(c for c in maker.rpc("listcoins")["coins"] if c["id"] == COIN_ID)
+        assert coin["kind"] == "account" and coin["status"] == "ok", coin
+        assert coin["address"] == maker.tron_address, coin
+        assert any({p["coin_a"], p["coin_b"]} == {"btc", COIN_ID} and p["available"]
+                   for p in maker.rpc("listpairs")["pairs"])
+        offer_id = maker.rpc("boardpostoffer", give, get, 4 * 3600, 2 * 3600,
+                             "pact-htlc-v1")["offer_id"]
+
+        def offer_seen():
+            maker.rpc("tick")
+            taker.rpc("tick")
+            return any(o["swap_id"] == offer_id
+                       for o in taker.rpc("boardlistoffers")["offers"])
+
+        wait_until(offer_seen, timeout=60, poll=0.25,
+                   what="offer propagation over the Nostr relay")
+        taker.rpc("boardtake", offer_id)
+
+        def completed():
+            for party in (maker, taker):
+                party.tick()
+            h.btc.generate(1, FUNDED_BTC_WALLET)
+            tron.mine()
+            return all(any(s["state"] == "completed" for s in p.rpc("listswaps"))
+                       for p in (maker, taker))
+
+        wait_until(completed, timeout=180, poll=0.25, what=f"{label} completion")
+        assert usdt_balance(seller) == 0, usdt_balance(seller)
+        assert usdt_balance(buyer) == USDT_UNITS, usdt_balance(buyer)
+        print(f"[e2e] {label} OK")
+    finally:
+        maker.stop()
+        taker.stop()
+        relay.stop()
+
+
+def test_board_usdt_for_btc(h):
+    """The maker offers USDT for BTC on the board (USDT-TRON is leg A)."""
+    board_swap(h, f"{COIN_ID}:{USDT}", f"btc:{BTC}", EMPTY_BTC_WALLET,
+               FUNDED_BTC_WALLET, "taker", "board swap, maker sells USDT")
+
+
+def test_board_btc_for_usdt(h):
+    """The maker offers BTC for USDT on the board (USDT-TRON is leg B)."""
+    board_swap(h, f"btc:{BTC}", f"{COIN_ID}:{USDT}", FUNDED_BTC_WALLET,
+               EMPTY_BTC_WALLET, "maker", "board swap, maker sells BTC")
+
+
 def test_late_funder_aborts(h):
     """BTC is leg A, USDT-TRON is leg B. Alice locks her bitcoin, then Bob falls
     asleep past T2 — the deadline for his own lock. When he wakes up he must not
@@ -326,8 +391,18 @@ class LateFunderAborts(TronScenario):
         test_late_funder_aborts(self.h)
 
 
-SCENARIOS = [UsdtForBtc, BtcForUsdt, NoGasNoLock, LateFunderAborts,
-             RefundUsdtLegB, RefundUsdtLegA]
+class BoardUsdtForBtc(TronScenario):
+    def run_test(self):
+        test_board_usdt_for_btc(self.h)
+
+
+class BoardBtcForUsdt(TronScenario):
+    def run_test(self):
+        test_board_btc_for_usdt(self.h)
+
+
+SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
+             NoGasNoLock, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
 
 if __name__ == "__main__":
     run_scenarios(SCENARIOS)
