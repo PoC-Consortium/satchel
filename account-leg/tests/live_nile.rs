@@ -184,16 +184,14 @@ fn refund_path_through_the_trait() {
     let (leg, token20, _htlc20) = load();
     let funder = leg.funder_addr20().expect("funder");
     let receiver = ephemeral_receiver();
-    // Base the lock on the CHAIN clock, not the host wall-clock: a local
-    // tronbox/tre node's `block.timestamp` runs on its own block-paced timeline
-    // (behind wall-clock), so a wall-based lock may never mature within a
-    // bounded wait. `now_secs()` here is the adapter's head-block clock.
+    // Base the lock on the CHAIN clock (the adapter's head-block time), not the
+    // host wall-clock.
     let chain_now = leg.now_secs().expect("chain clock");
     let terms = LegTerms {
         coin_id: "usdt-tron".into(),
         hashlock: h32(H_HEX),
         amount: AMOUNT,
-        locktime: chain_now + 30,
+        locktime: chain_now + 15,
         claimant: Party::Account20(receiver),
         refunder: Party::Account20(funder),
     };
@@ -204,9 +202,14 @@ fn refund_path_through_the_trait() {
     let before = leg.token_balance(funder).unwrap();
     leg.fund(&terms).expect("fund");
 
-    // Poll the chain clock until the lock matures (bounded), rather than sleeping
-    // a fixed wall-clock duration — the adapter's own `refund` pre-check uses the
-    // same head-block clock, returning `TooEarly` until then.
+    // Advance the chain clock to the lock, then refund. A local tronbox/tre node
+    // produces blocks ON DEMAND (no empty-block timer), so `block.timestamp`
+    // stays frozen while idle — we POKE the chain with a cheap, unique tx (a
+    // 1-unit mint to a fresh address each iteration, so the dup-tx guard never
+    // trips) to mint a fresh block and move its timestamp forward. On a
+    // time-driven chain (Nile) this is simply a harmless extra mint while we
+    // wait. The adapter's own `refund` pre-check reads the same head-block clock,
+    // returning `TooEarly` until maturity.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(240);
     loop {
         let now = leg.now_secs().expect("chain clock");
@@ -219,10 +222,11 @@ fn refund_path_through_the_trait() {
             terms.locktime
         );
         println!(
-            "waiting: block.timestamp {now} < locktime {} ...",
+            "poking chain: block.timestamp {now} < locktime {} ...",
             terms.locktime
         );
-        std::thread::sleep(std::time::Duration::from_secs(3));
+        mint(&leg, token20, ephemeral_receiver(), 1); // fresh block, unique tx
+        std::thread::sleep(std::time::Duration::from_secs(1));
     }
 
     let settle = leg.refund(&terms).expect("refund");
