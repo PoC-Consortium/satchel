@@ -1293,7 +1293,7 @@ impl Engine {
                 if crate::account::is_account_leg(rec, 'a') {
                     self.refund_account_leg(rec, 'a')
                 } else {
-                    hold("UTXO leg-A refund (timeout) pending (4b-3e)".into())
+                    self.refund_utxo_leg_of_mixed(rec, 'a')
                 }
             }
             // A broadcast account refund nurses to solid-block finality, then
@@ -1307,7 +1307,10 @@ impl Engine {
                 {
                     Some("a") => self.nurse_account_refund(rec, 'a'),
                     Some("b") => self.nurse_account_refund(rec, 'b'),
-                    _ => hold("UTXO-leg refund finality pending (4b-3e)".into()),
+                    // No account-refund flag ⇒ the UTXO leg was reclaimed
+                    // (`refund_utxo_leg_of_mixed`): bury it through the shared
+                    // refund-finality path, the same as the whole-swap tick.
+                    _ => self.bury_refunded_leg(rec),
                 }
             }
             _ => hold(format!(
@@ -1752,6 +1755,58 @@ impl Engine {
                 updated
                     .final_txid
                     .map(|t| format!(" (redeem {t})"))
+                    .unwrap_or_default()
+            ),
+        }))
+    }
+
+    /// Reclaim the UTXO leg of a mixed swap once its on-chain timelock (T1 for
+    /// the initiator's leg A, T2 for the participant's leg B) has matured,
+    /// through the shared hardened [`Self::refund_utxo_leg_body`] — the UTXO
+    /// counterpart of [`Self::refund_account_leg`]. Selects the per-leg
+    /// `(chain, htlc, outpoint, amount, locktime)` the way `refund` does but by
+    /// leg, building the leg-local `Htlc` via [`Self::utxo_leg_htlc`] (no
+    /// `swap_params`). The §5 drive belt and the M6/M7 readiness + race backstops
+    /// live in the shared body: before maturity it returns the body's benign
+    /// "refund not yet valid" MTP error (the UTXO analogue of the account leg's
+    /// gas-free `TooEarly` hold), so attempting every tick is safe.
+    #[cfg(feature = "account-coins")]
+    fn refund_utxo_leg_of_mixed(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        let htlc = Self::utxo_leg_htlc(rec, leg)?;
+        let (chain, amount, txid, vout, locktime) = match leg {
+            'a' => (
+                rec.chain_a.clone(),
+                rec.amount_a,
+                rec.htlc_a_txid.as_deref(),
+                rec.htlc_a_vout,
+                rec.t1,
+            ),
+            _ => (
+                rec.chain_b.clone(),
+                rec.amount_b,
+                rec.htlc_b_txid.as_deref(),
+                rec.htlc_b_vout,
+                rec.t2,
+            ),
+        };
+        let outpoint = OutPoint {
+            txid: bitcoin::Txid::from_str(txid.context("nothing funded")?)?,
+            vout: vout.context("nothing funded")?,
+        };
+        let updated =
+            self.refund_utxo_leg_body(rec.clone(), chain, htlc, outpoint, amount, locktime)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "utxo-refund".into(),
+            detail: format!(
+                "refunded UTXO leg '{leg}' of {}{}",
+                match leg {
+                    'a' => &rec.chain_a.coin_id,
+                    _ => &rec.chain_b.coin_id,
+                },
+                updated
+                    .final_txid
+                    .map(|t| format!(" ({t})"))
                     .unwrap_or_default()
             ),
         }))
@@ -6213,6 +6268,28 @@ impl Engine {
         self.nurse_settlement(rec, backend_b)
     }
 
+    /// Bury a broadcast refund to the leg's depth, nursing (fee-bumping) it while
+    /// unconfirmed; once it is at least 1-deep, retire the watch via
+    /// [`Self::latch_settled_v1`]. The refunding leg is our OWN leg — leg A for
+    /// the initiator (T1), leg B for the participant (T2) — so the chain + depth
+    /// are picked from the role. Verbatim lift out of the `(role, Refunded)` tick
+    /// arm; in a mixed swap the refunded leg is the UTXO one (the account-leg
+    /// refund nurses through [`Self::nurse_account_refund`] instead), so the
+    /// account driver reuses this for its UTXO-leg refund finality.
+    fn bury_refunded_leg(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let (chain, depth) = match rec.role {
+            Role::Initiator => (&rec.chain_a, rec.n_a),
+            Role::Participant => (&rec.chain_b, rec.n_b),
+        };
+        let backend = self.backend(chain)?;
+        let txid = rec.final_txid.as_deref().context("no refund txid")?;
+        let confs = backend.tx_confirmations_min(txid, spend_spk(rec).as_ref())?;
+        if confs >= 1 {
+            return self.latch_settled_v1(rec, txid, confs, depth);
+        }
+        self.nurse_settlement(rec, &backend)
+    }
+
     /// The leg-local body of the participant's leg-A redeem (spec §9.4): having
     /// learned `s`, spend our claim on leg A. Takes the already-learned preimage
     /// and the per-leg `Htlc` instead of deriving both from `swap_params` (a
@@ -6285,9 +6362,8 @@ impl Engine {
 
     /// §9.5: reclaim our own HTLC once the chain's MTP reaches its T.
     pub fn refund(&self, swap: &str) -> Result<SwapRecord> {
-        let mut rec = self.store.get(swap)?;
+        let rec = self.store.get(swap)?;
         let params = self.swap_params(&rec)?;
-        let seed = self.store.seed()?;
 
         let (chain, htlc, outpoint, amount, locktime) = match rec.role {
             Role::Initiator => (
@@ -6316,6 +6392,31 @@ impl Engine {
             ),
         };
 
+        self.refund_utxo_leg_body(rec, chain, htlc, outpoint, amount, locktime)
+    }
+
+    /// The leg-local body of [`Self::refund`] (spec §9.5): the M6 refund-
+    /// readiness MTP gate, the spent + M7 mempool-race backstops, the signed-
+    /// at-funding-time (§6.3) refund tx preferred over the seed rebuild, the §5
+    /// drive belt, the losing-reveal proof preservation, and the write-ahead
+    /// broadcast → `Refunded` + tombstone — all of it leg-local once the
+    /// `(chain, htlc, outpoint, amount, locktime)` have been selected for the
+    /// refunding leg. Takes them as parameters instead of deriving `htlc` from
+    /// `swap_params` (a mixed swap's sibling account leg has no `ChainParams`),
+    /// so the whole-swap entrypoint and the account driver reclaim a UTXO leg
+    /// through the SAME code — the account-leg counterpart is
+    /// [`Self::refund_account_leg`]. Verbatim lift; no logic change.
+    #[allow(clippy::too_many_arguments)]
+    fn refund_utxo_leg_body(
+        &self,
+        mut rec: SwapRecord,
+        chain: ChainRef,
+        htlc: crate::htlc::Htlc,
+        outpoint: OutPoint,
+        amount: u64,
+        locktime: u32,
+    ) -> Result<SwapRecord> {
+        let seed = self.store.seed()?;
         let backend = self.backend(&chain)?;
         // Refund readiness uses the *least*-advanced backend MTP (M6): only
         // broadcast once every backend — including the node that will mine —
@@ -10121,19 +10222,7 @@ impl Engine {
             }
             // A refund that has not confirmed yet: keep it moving; once it is
             // buried to the leg's depth, retire the watch (`latch_settled_v1`).
-            (role, State::Refunded) => {
-                let (chain, depth) = match role {
-                    Role::Initiator => (&rec.chain_a, rec.n_a),
-                    Role::Participant => (&rec.chain_b, rec.n_b),
-                };
-                let backend = self.backend(chain)?;
-                let txid = rec.final_txid.as_deref().context("no refund txid")?;
-                let confs = backend.tx_confirmations_min(txid, spend_spk(rec).as_ref())?;
-                if confs >= 1 {
-                    return self.latch_settled_v1(rec, txid, confs, depth);
-                }
-                self.nurse_settlement(rec, &backend)
-            }
+            (_, State::Refunded) => self.bury_refunded_leg(rec),
             // Bob with both legs funded: watch chain B for Alice's reveal;
             // redeem chain A when it appears, refund chain B after T2.
             // `RedeemedB` matches here too: no driven writer produces it for a
@@ -14615,6 +14704,80 @@ mod tests {
         assert_eq!(
             engine.store.get(&rec.swap_id).unwrap().state,
             State::RedeemedB
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_a_refund_to_the_shared_body() {
+        // Initiator at FundedA: leg A = btc (UTXO), leg B = usdt-tron (account).
+        // Her T1 timeout fallback reclaims the UTXO leg A through the SHARED
+        // `refund_utxo_leg_body` (the M6 readiness + M7 race backstops + drive
+        // belt). The driver routes there — building the leg-local HTLC and
+        // reaching the real backend() lookup that fails only for lack of btc
+        // chain-data — NOT the account refund and NOT a hold. The account mock is
+        // never consulted and nothing advances.
+        let (engine, dir) = engine_with("acct-utxo-refund-a-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // leg A btc
+        rec.state = State::FundedA;
+        rec.htlc_a_txid = Some("44".repeat(32));
+        rec.htlc_a_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO refund must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_refund_burial_to_the_shared_body() {
+        // A mixed swap whose UTXO leg was reclaimed reaches `Refunded` with NO
+        // `account_refund` meta flag (that flag marks an account-leg refund). The
+        // driver must bury it through the SHARED `bury_refunded_leg` — reaching
+        // the real backend() lookup that fails only for lack of btc chain-data —
+        // NOT treat it as an account refund and NOT hold.
+        let (engine, dir) = engine_with("acct-utxo-refund-bury-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // leg A btc
+        rec.state = State::Refunded;
+        rec.final_txid = Some("55".repeat(32));
+        engine.store.put(&rec).unwrap();
+        // No `account_refund:{id}` meta flag ⇒ the UTXO leg was the one refunded.
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO refund burial must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Refunded
         );
 
         super::clear_account_leg_hook();
