@@ -584,10 +584,17 @@ fn with_source<T: serde::Serialize>(
 /// (lowercase) id.
 fn parse_coin(name: &str) -> Result<String> {
     let id = name.to_ascii_lowercase();
-    if libswap::registry::get(&id).is_none() {
-        bail!("unknown coin {name:?} (not in the shipped registry)");
+    if libswap::registry::get(&id).is_some() {
+        return Ok(id);
     }
-    Ok(id)
+    // Account-chain coins (e.g. usdt-tron) are not in the UTXO registry; accept
+    // them only when this binary was built to swap them, so a default build
+    // keeps rejecting an id it cannot actually drive.
+    #[cfg(feature = "account-coins")]
+    if libswap::is_account_coin(&id) {
+        return Ok(id);
+    }
+    bail!("unknown coin {name:?} (not in the shipped registry)");
 }
 
 /// Parse a `--coin coin_id=url[,url...]` launch argument into
@@ -2821,5 +2828,31 @@ mod tests {
             coins_from_args(&args_with(vec!["btcx=http://old:1", "btcx=http://new:9"])).unwrap();
         assert_eq!(dup.get("btcx").unwrap(), "http://new:9");
         assert_eq!(dup.len(), 1);
+    }
+
+    #[test]
+    fn unknown_coin_is_rejected() {
+        // An id in neither the UTXO registry nor (on this build) the account
+        // catalog is refused — a launch-time typo guard.
+        assert!(coins_from_args(&args_with(vec!["nosuchcoin=http://x:1"])).is_err());
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn account_coin_is_accepted_under_the_feature() {
+        // Built to swap account coins: `--coin usdt-tron=<tron-grid-url>` lands in
+        // the engine's coins map like any UTXO coin (the url is the TRON grid
+        // endpoint the adapter will use).
+        let coins =
+            coins_from_args(&args_with(vec!["usdt-tron=https://nile.trongrid.io"])).unwrap();
+        assert_eq!(coins.get("usdt-tron").unwrap(), "https://nile.trongrid.io");
+    }
+
+    #[cfg(not(feature = "account-coins"))]
+    #[test]
+    fn account_coin_is_rejected_without_the_feature() {
+        // A default build cannot drive an account coin, so it refuses to
+        // configure one rather than appear to accept it.
+        assert!(coins_from_args(&args_with(vec!["usdt-tron=https://nile.trongrid.io"])).is_err());
     }
 }

@@ -54,6 +54,14 @@ pub use pact_coins::coin_packs;
 pub use pact_coins::pack;
 pub use pact_coins::params;
 
+/// Is `coin_id` a shipped account-chain coin (e.g. `usdt-tron`)? A pure catalog
+/// lookup, always available (independent of the `account-coins` feature), so a
+/// launcher can recognize an account coin id while gating whether it *accepts*
+/// one on whether this binary was built to swap it.
+pub fn is_account_coin(coin_id: &str) -> bool {
+    pact_coins::account::is_account_coin(coin_id)
+}
+
 pub use fee_policy::FeeBumpPolicy;
 pub use pact_proto::PROTOCOL_VERSION;
 

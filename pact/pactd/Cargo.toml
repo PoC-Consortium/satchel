@@ -5,6 +5,13 @@ edition.workspace = true
 license.workspace = true
 description = "Pact daemon: local JSON-RPC over libswap, SQLite persistence, automatic refund scheduling. Bitcoin-Core-shaped (cookie / pact.conf auth)."
 
+[features]
+default = []
+# Surfaces libswap's account-chain support (USDT-TRON first): lets `--coin
+# usdt-tron=<tron-grid-url>` configure an account coin. Off by default, so the
+# shipping binary is unchanged until the account path is complete and audited.
+account-coins = ["libswap/account-coins"]
+
 [dependencies]
 libswap = { workspace = true }
 pact-nostr = { path = "../../pact-nostr" }
