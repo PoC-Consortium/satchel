@@ -1735,12 +1735,26 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                     }
                 });
             }
-            let events = blocking(app, |e| {
+            let (events, unsent) = blocking(app, |e| {
                 let mut ev = e.sync_board();
                 ev.extend(e.tick());
-                Ok(ev)
+                // Anything this pass queued for the relays (handshake replies,
+                // the Signed snapshot, …) that is still unpublished.
+                let unsent = !e.store.nostr_outbox_pending()?.is_empty();
+                Ok((ev, unsent))
             })
             .await?;
+            // Publish what THIS pass queued. The `kick_nostr` above is spawned,
+            // so it races the engine pass for the engine lock: when it reads
+            // the outbox first, the messages this pass produced would wait for
+            // the NEXT tick — and with `--tick-secs 0` (harness/CLI) there is
+            // no background pass, so a daemon that is never ticked again
+            // strands them forever (the "relay artifacts never landed"
+            // takeover-suite flake). The outbox claim makes a second pass safe:
+            // a row an in-flight pass already claimed is not re-sent.
+            if unsent {
+                flush_nostr(app);
+            }
             Ok(json!({ "events": serde_json::to_value(&events)? }))
         }
         // Test-only (regtest): inject the market feerate (sat/vB) so the harness

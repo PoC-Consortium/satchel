@@ -492,12 +492,16 @@ def scenario_taker_committed_takeover_v2(h, ep, eb):
         # without testing anything real. Hold the kill until BOTH artifacts
         # provably landed: the maker assembled (partials delivered) and the
         # standby's followed record carries the adaptor material (snapshot
-        # delivered + refreshed). The taker stays ALIVE (its relay service
-        # drains the outbox on its own) but is never ticked, and nothing is
-        # mined — leg B stays shallow under the maker's btc=3 gate, so the
-        # committed window this cell exists to test stays open. Time-bounded
-        # (not tick-bounded): the taker's flush is asynchronous, and on a fast
-        # runner 60 back-to-back ticks finish before it has published.
+        # delivered + refreshed). The taker stays ALIVE but is never ticked
+        # again, and nothing is mined — leg B stays shallow under the maker's
+        # btc=3 gate, so the committed window this cell exists to test stays
+        # open. What publishes the taker's last messages is the outbox flush
+        # its FINAL `tick` RPC spawns after the engine pass (pactd runs
+        # `--tick-secs 0` here: no background relay pass exists, so without
+        # that post-pass flush they were stranded whenever the tick's
+        # pre-pass relay round won the engine lock — the long-standing
+        # "relay artifacts never landed" flake). Time-bounded (not
+        # tick-bounded): that flush is asynchronous.
         settled = False
         for _ in range(60):
             tick_all("settle", maker)
@@ -868,10 +872,10 @@ def scenario_taker_post_reveal_takeover_v2(h, ep, eb):
         # Deflake (artifact gate, twin of the committed cell): before wedging,
         # wait until the taker's partial_sigs reached the maker (state signed)
         # and its Signed snapshot reached the standby (adaptor material
-        # present) — the taker's relay service drains its outbox without
-        # ticks, and NO mining here keeps leg B shallow so the maker cannot
-        # reveal while we wait. Time-bounded, not tick-bounded (see the
-        # committed cell).
+        # present) — published by the post-pass outbox flush of the taker's
+        # final `tick` RPC, no further ticks needed. NO mining here keeps leg
+        # B shallow so the maker cannot reveal while we wait. Time-bounded,
+        # not tick-bounded (see the committed cell).
         settled = False
         for _ in range(60):
             tick_all("settle", maker)
