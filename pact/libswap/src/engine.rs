@@ -1308,18 +1308,14 @@ impl Engine {
                     self.redeem_utxo_leg_a_of_mixed_participant(rec)
                 }
             }
-            // Alice funded leg A and is waiting on Bob (the FundedA → FundedB
-            // verify is 4b-3f). Her timeout fallback: once leg A's timelock
-            // (T1) matures she reclaims it. Account leg A only; the UTXO
-            // leg-A refund lands in 4b-3e. The adapter's `refund` holds (gas
-            // free) until T1, so attempting every tick is safe.
-            (Role::Initiator, State::FundedA) => {
-                if crate::account::is_account_leg(rec, 'a') {
-                    self.refund_account_leg(rec, 'a')
-                } else {
-                    self.refund_utxo_leg_of_mixed(rec, 'a')
-                }
-            }
+            // Bob at Accepted: detect Alice's leg-A funding and advance to
+            // FundedA (the next tick funds his leg B). Nothing is locked on his
+            // side yet, so a not-yet-funded leg A is a quiet wait.
+            (Role::Participant, State::Accepted) => self.tick_mixed_participant_accepted(rec),
+            // Alice funded leg A and is waiting on Bob: watch his leg-B funding
+            // to FundedB (then she reveals), else reclaim her own leg A once T1
+            // matures — a quiet hold until then.
+            (Role::Initiator, State::FundedA) => self.tick_mixed_initiator_funded_a(rec),
             // A broadcast account refund nurses to solid-block finality, then
             // the watch is retired. The meta flag records which leg we
             // refunded so a mixed swap's UTXO-leg refund (4b-3e) is left alone.
@@ -1510,10 +1506,168 @@ impl Engine {
                 if crate::account::is_account_leg(rec, 'a') {
                     self.refund_account_leg(rec, 'a')
                 } else {
-                    self.refund_utxo_leg_of_mixed(rec, 'a')
+                    self.try_refund_utxo_leg_of_mixed(rec, 'a')
                 }
             }
             other => other,
+        }
+    }
+
+    /// Reclaim the UTXO leg of a mixed swap only once its timelock has matured,
+    /// holding QUIETLY (no tick error) before then — the leg-local counterpart
+    /// of [`Self::try_refund_due`], and the UTXO analogue of
+    /// [`Self::refund_account_leg`]'s gas-free `TooEarly` hold. Used where the
+    /// refund is a fallback that is attempted every tick while the swap waits on
+    /// something else (the leg-B reveal watch, the leg-B funding verify): the
+    /// shared [`Self::refund_utxo_leg_body`] would otherwise surface a benign
+    /// "refund not yet valid" MTP error every tick. (Pointer-RBF self-healing
+    /// stays in the full `try_refund_due`; a mixed swap's UTXO funding pointer is
+    /// written once by the fund body and not RBF-bumped in this path.)
+    #[cfg(feature = "account-coins")]
+    fn try_refund_utxo_leg_of_mixed(
+        &self,
+        rec: &SwapRecord,
+        leg: char,
+    ) -> Result<Option<TickEvent>> {
+        let (chain, locktime) = match leg {
+            'a' => (&rec.chain_a, rec.t1),
+            _ => (&rec.chain_b, rec.t2),
+        };
+        // Conservative (min) MTP for refund readiness (M6), matching refund().
+        if self.backend(chain)?.tip_median_time_min()? < u64::from(locktime) {
+            return Ok(None); // not due yet — quiet hold
+        }
+        self.refund_utxo_leg_of_mixed(rec, leg)
+    }
+
+    /// Bob's `(Participant, Accepted)` step of a mixed swap: detect Alice's
+    /// leg-A funding and advance to `FundedA` (the next tick funds his leg B).
+    /// Leg A account → `verify_funding` must report the lock present AND
+    /// solid-block-final; leg A UTXO → `locate_funding_leg` must find the HTLC at
+    /// n_a depth, persisting the discovered pointer (parity with the whole-swap
+    /// `(Participant, Accepted)` arm). Nothing is locked on Bob's side here, so a
+    /// not-yet-funded leg A is just a quiet wait (the fund-deadline abort is a
+    /// 4b-3f refinement). Every chain read is a hint the funding step re-verifies.
+    #[cfg(feature = "account-coins")]
+    fn tick_mixed_participant_accepted(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        if crate::account::is_account_leg(rec, 'a') {
+            let terms = crate::account::account_leg_terms(rec, 'a')?;
+            let adapter = self.account_swap_leg(rec, 'a')?;
+            let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+            let (funded, finality) = adapter.verify_funding(&terms).map_err(to_anyhow)?;
+            if funded.is_some() && finality == account_leg::Finality::Final {
+                let mut updated = rec.clone();
+                updated.state = State::FundedA;
+                self.store.put(&updated)?;
+                return Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "funded-a".into(),
+                    detail: format!(
+                        "account leg A of {} confirmed; ready to fund leg B",
+                        adapter.coin_id()
+                    ),
+                }));
+            }
+            return Ok(None);
+        }
+        let htlc = Self::utxo_leg_htlc(rec, 'a')?;
+        if let Some((outpoint, confs)) = self.locate_funding_leg(rec, "a", &htlc)? {
+            if confs >= u64::from(rec.n_a) {
+                let mut updated = rec.clone();
+                updated.htlc_a_txid = Some(outpoint.txid.to_string());
+                updated.htlc_a_vout = Some(outpoint.vout);
+                updated.htlc_a_height = Some(
+                    self.backend(&rec.chain_a)?
+                        .tip_height()?
+                        .saturating_sub(confs),
+                );
+                updated.state = State::FundedA;
+                self.store.put(&updated)?;
+                return Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "funded-a".into(),
+                    detail: format!(
+                        "UTXO leg A of {} confirmed; ready to fund leg B",
+                        rec.chain_a.coin_id
+                    ),
+                }));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Alice's `(Initiator, FundedA)` step of a mixed swap: watch Bob's leg-B
+    /// funding and advance to `FundedB` (the next tick reveals `s`), else reclaim
+    /// her own leg A once T1 matures. Leg B account → `verify_funding` present +
+    /// final; leg B UTXO → `locate_funding_leg` at n_b depth, persisting the
+    /// pointer. The refund fallback holds QUIETLY until T1 (account via the
+    /// gas-free `TooEarly`, UTXO via the MTP pre-check). Mirrors the whole-swap
+    /// `(Initiator, FundedA)` arm (watch leg B → FundedB, else `refund_after`).
+    ///
+    /// Deferred to a later 4b-3f step: the chain-A reorg re-verify the whole-swap
+    /// `fund`/arm runs before trusting leg B (here leg A may be the account leg).
+    #[cfg(feature = "account-coins")]
+    fn tick_mixed_initiator_funded_a(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        // Watching Bob's leg B must NEVER suppress our due leg-A refund — a
+        // chain-B (or account-B) outage is isolated (security review 2026-09-09
+        // #9): on any error we fall through to the refund below, which has its
+        // own maturity gate. The closure advances to FundedB (persisting) only on
+        // a confirmed-final leg-B funding.
+        let advanced = (|| -> Result<Option<TickEvent>> {
+            let detail = if crate::account::is_account_leg(rec, 'b') {
+                let terms = crate::account::account_leg_terms(rec, 'b')?;
+                let adapter = self.account_swap_leg(rec, 'b')?;
+                let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+                let (funded, finality) = adapter.verify_funding(&terms).map_err(to_anyhow)?;
+                if funded.is_some() && finality == account_leg::Finality::Final {
+                    let mut updated = rec.clone();
+                    updated.state = State::FundedB;
+                    self.store.put(&updated)?;
+                    Some(format!(
+                        "account leg B of {} confirmed; ready to redeem",
+                        adapter.coin_id()
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                let htlc = Self::utxo_leg_htlc(rec, 'b')?;
+                match self.locate_funding_leg(rec, "b", &htlc)? {
+                    Some((outpoint, confs)) if confs >= u64::from(rec.n_b) => {
+                        let mut updated = rec.clone();
+                        updated.htlc_b_txid = Some(outpoint.txid.to_string());
+                        updated.htlc_b_vout = Some(outpoint.vout);
+                        updated.htlc_b_height = Some(
+                            self.backend(&rec.chain_b)?
+                                .tip_height()?
+                                .saturating_sub(confs),
+                        );
+                        updated.state = State::FundedB;
+                        self.store.put(&updated)?;
+                        Some(format!(
+                            "UTXO leg B of {} confirmed; ready to redeem",
+                            rec.chain_b.coin_id
+                        ))
+                    }
+                    _ => None,
+                }
+            };
+            Ok(detail.map(|detail| TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "funded-b".into(),
+                detail,
+            }))
+        })();
+        if let Ok(Some(ev)) = advanced {
+            return Ok(Some(ev));
+        }
+        // Leg B not funded yet (or its chain could not be read) — reclaim our own
+        // leg A once T1 matures (quiet hold until then), the §9.5 timeout
+        // fallback that a chain-B outage must not block.
+        if crate::account::is_account_leg(rec, 'a') {
+            self.refund_account_leg(rec, 'a')
+        } else {
+            self.try_refund_utxo_leg_of_mixed(rec, 'a')
         }
     }
 
@@ -1707,8 +1861,9 @@ impl Engine {
             self.request_reconcile(&rec.swap_id);
             return Ok(None);
         }
-        // No reveal yet — reclaim our own UTXO leg B once its timelock matures.
-        self.refund_utxo_leg_of_mixed(rec, 'b')
+        // No reveal yet — reclaim our own UTXO leg B once its timelock matures
+        // (quiet hold until T2).
+        self.try_refund_utxo_leg_of_mixed(rec, 'b')
     }
 
     /// Bob claims the account leg A with the `s` he extracted from the UTXO leg
@@ -14659,14 +14814,18 @@ mod tests {
     #[cfg(feature = "account-coins")]
     #[test]
     fn initiator_refunds_account_leg_a_after_t1() {
-        // Alice stuck in FundedA (Bob never progressed, the FundedA → FundedB
-        // verify is 4b-3f), leg A = account: she holds until T1, then reclaims.
+        // Alice stuck in FundedA, leg A = account, leg B = btc (UTXO). Bob never
+        // funds leg B, and its chain is unreadable in this test — which must NOT
+        // suppress her due leg-A refund (the leg-B verify is isolated): she holds
+        // until T1, then reclaims leg A.
         let (engine, dir) = engine_with("acct-refund-a", None);
         let mock = SharedMock::install(1_000); // below T1
         let t1 = 1_900_000_001u64;
 
         let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // initiator
         rec.state = State::FundedA;
+        rec.htlc_b_txid = Some("11".repeat(32)); // a leg-B pointer so the verify reaches backend
+        rec.htlc_b_vout = Some(0);
         engine.store.put(&rec).unwrap();
 
         // Immature: a gas-free hold, state unchanged.
@@ -14932,12 +15091,12 @@ mod tests {
     #[test]
     fn mixed_swap_routes_its_utxo_leg_a_refund_to_the_shared_body() {
         // Initiator at FundedA: leg A = btc (UTXO), leg B = usdt-tron (account).
-        // Her T1 timeout fallback reclaims the UTXO leg A through the SHARED
-        // `refund_utxo_leg_body` (the M6 readiness + M7 race backstops + drive
-        // belt). The driver routes there — building the leg-local HTLC and
-        // reaching the real backend() lookup that fails only for lack of btc
-        // chain-data — NOT the account refund and NOT a hold. The account mock is
-        // never consulted and nothing advances.
+        // She first checks Bob's account leg B (verify_funding on the mock →
+        // Absent, not final), then — not funded — falls back to reclaiming her
+        // UTXO leg A through the SHARED refund path, reaching the real backend()
+        // lookup that fails only for lack of btc chain-data. So the account mock
+        // sees ONLY the leg-B verify, the leg-A refund is the UTXO path, and
+        // nothing advances.
         let (engine, dir) = engine_with("acct-utxo-refund-a-route", None);
         let mock = SharedMock::install(1_000);
 
@@ -14950,13 +15109,11 @@ mod tests {
         let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
         assert!(
             err.contains("btc") && err.contains("backend"),
-            "expected a btc backend-lookup error, got: {err}"
+            "expected a btc backend-lookup error from the leg-A refund, got: {err}"
         );
-        assert!(
-            mock.calls().is_empty(),
-            "the UTXO refund must not build the account leg, calls: {:?}",
-            mock.calls()
-        );
+        // The only account-leg call is the leg-B funding verify; the leg-A refund
+        // never builds the account leg.
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
         assert_eq!(
             engine.store.get(&rec.swap_id).unwrap().state,
             State::FundedA
@@ -15178,6 +15335,96 @@ mod tests {
         assert!(done.settled);
         // Only the reveal probe ran — no claim, no nurse.
         assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3f-2: counterparty-funding verify advances the mixed swap --------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_accepted_advances_to_funded_a_when_account_leg_a_is_final() {
+        // Bob at Accepted, leg A = usdt-tron (account): once Alice's account leg A
+        // is present AND solid-block-final he advances to FundedA (the next tick
+        // funds his leg B). A single verify_funding probe, no funds moved.
+        let (engine, dir) = engine_with("acct-accepted-verify-a", None);
+        let mock = SharedMock::install(1_000);
+        {
+            let mut st = mock.st.borrow_mut();
+            st.funded = Some(account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: [7u8; 32],
+            });
+            st.funding_final = true;
+        }
+
+        let mut rec = crate::account::sample_account_record_side(None, 'a'); // participant, leg A account
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "funded-a");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_accepted_holds_while_account_leg_a_not_final() {
+        // Absent (or present-but-not-final) leg A keeps Bob at Accepted — nothing
+        // locked on his side, so it is a quiet wait, not an advance.
+        let (engine, dir) = engine_with("acct-accepted-hold-a", None);
+        let mock = SharedMock::install(1_000); // funded = None ⇒ Absent
+
+        let mut rec = crate::account::sample_account_record_side(None, 'a');
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        assert!(engine.tick_one_inner(&rec).unwrap().is_none());
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Accepted
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_funded_a_advances_to_funded_b_when_account_leg_b_is_final() {
+        // Alice at FundedA, leg B = usdt-tron (account): once Bob's account leg B
+        // is present AND final she advances to FundedB (the next tick reveals s).
+        // The verify probe short-circuits before the leg-A refund fallback.
+        let (engine, dir) = engine_with("acct-fundeda-verify-b", None);
+        let mock = SharedMock::install(1_000);
+        {
+            let mut st = mock.st.borrow_mut();
+            st.funded = Some(account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: [7u8; 32],
+            });
+            st.funding_final = true;
+        }
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // initiator, leg B account
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "funded-b");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();
