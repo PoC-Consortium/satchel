@@ -71,19 +71,27 @@ swapId (bytes32 hashlock, address funder, address receiver, uint256 amount,
 ## 3. Keys and identity
 
 - A TRON account key is **secp256k1** — the same curve as the Pact seed
-  (`protocol.md` §4). The TRON leg derives its account under the Pact tree at
-  `coin(c)` = SLIP-44 **195**.
+  (`protocol.md` §4).
+- **One wallet account per seed.** A party uses a single TRON account for every
+  swap: the chain's standard first address `m/44'/195'/0'/0/0` (SLIP-44 **195**,
+  on every network). It funds every USDT leg the party locks and receives every
+  claim. There is no per-swap TRON key: a fresh address per swap would have to
+  be topped up with USDT and TRX before the swap and swept after it — two extra
+  token transfers and an account activation each time. The account is seed-
+  global, so every machine on the seed shares it.
 - **Address.** `0x41 ‖ keccak256(uncompressed_pubkey[1:])[12:]`, base58check
   (`T…`). The 20-byte body is the identity the contract stores as `address`; the
   base58check form is display only. The two encodings are interconvertible
   (reference: `spike/usdt-tron/src/tron.mjs`).
-- **Handshake carries a TRON address, not a per-swap redeem/refund pubkey.** On
-  the Bitcoin leg each party contributes per-swap pubkeys that go into the
-  script (`protocol.md` §4.2); on the TRON leg authorization is the preimage, and
-  the contract stores account *addresses*. So where a Bitcoin leg's `init`/
-  `accept` body carries a pubkey, a TRON leg carries the party's 20-byte TRON
-  address (as `0x`-hex or base58check; a receiver MUST accept either and compare
-  by the 20-byte body).
+- **Handshake carries the wallet account's pubkey.** On the Bitcoin leg each
+  party contributes per-swap pubkeys that go into the script (`protocol.md`
+  §4.2); on the TRON leg authorization is the preimage, and the contract stores
+  account *addresses*. The `init`/`accept` bodies are unchanged: in the pubkey
+  slot of a TRON leg a party puts the compressed pubkey of its wallet account,
+  and the receiver derives the 20-byte address from it (above). Both parties'
+  accounts on a leg MUST differ — a wallet cannot swap with itself.
+- **Depth.** A TRON leg has no confirmation depth to negotiate; its `n` slot
+  carries `1` and finality is the chain's rule (§4).
 - **Amounts** are counted in the token's own base units (USDT: **6 decimals**),
   per the coin definition's `decimals` — never a hardcoded 1e8.
 

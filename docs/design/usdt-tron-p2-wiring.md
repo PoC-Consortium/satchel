@@ -111,8 +111,9 @@ the identical existing path. Arm-by-arm mapping (from the dispatch map):
   (pinned to the private-key-1 address).
 - 4b-1: `MockLeg` (in-memory contract HTLC) + a choreography test driving the
   account verb order (claim path + refund path) with no TRON node.
-- 4b-2: `Engine::account_swap_leg(rec, leg) -> Box<dyn SwapLeg>` (role-aware key
-  from the seed, via `account::build_tvm_leg_for_record`), + `is_account_leg` /
+- 4b-2: `Engine::account_swap_leg(rec, leg) -> Box<dyn SwapLeg>` (keyed from
+  the seed via `account::build_tvm_leg_for_record` — originally a role-aware
+  per-swap key, since Increment 7 the one wallet account), + `is_account_leg` /
   `record_has_account_leg`. Additive; not yet called from the tick.
 
 **Decision for 4b-3 — route-away, do NOT branch the existing arms.**
@@ -343,6 +344,62 @@ is tested; only the Docker/tre orchestration is unproven until it runs. Remainin
 for a full CROSS-CHAIN mixed-swap e2e (BTC-regtest ↔ tre, driving pactd with both
 nodes): a TRON node wrapper in `pact/harness/framework/` + a mixed scenario — the
 natural home for the deferred 4b-3f-3 reorg/deadline/classify hardening.
+
+## Increment 7 — swap creation, the wallet account, cross-chain e2e (2026-12-22)
+
+Writing the cross-chain e2e against a local `tronbox/tre` node surfaced two gaps
+the mocked driver tests could not: no mixed swap could be *created*, and the
+key model had no way to get funds onto the swap's TRON address.
+
+**Key model (owner decision): one wallet account per seed.** The driver signed
+an account leg with a per-swap key (counter-based for the initiator, anchored
+for the participant), so each swap funded and received USDT on a fresh address
+— and nothing moved USDT or TRX onto it or swept proceeds off it. Now a party
+uses ONE account, the chain's standard `m/44'/195'/0'/0/0`
+(`PactSeed::account_wallet_secret_key`): it funds every leg and receives every
+claim. Its compressed pubkey rides in the account leg's handshake slot; the UTXO
+leg keeps its per-swap keys. No wire or schema change. Same path on every
+network, so the seed opens the same account in any TRON wallet. Cost: a user's
+swaps are linkable on one address (normal on an account chain).
+
+**Handshake.** `offer` / `accept` / the `accept` handler take an account leg
+through the account catalog: `ensure_mixed_pair_supported` (exactly one account
+leg, the other an HTLC-capable UTXO chain), the token fingerprint in `fp_a/fp_b`
+(mandatory for an account leg), nominal depth 1, the catalog's lock-time skew,
+and `ensure_legs_constructible` (the account lock needs two distinct accounts).
+`wallet_address` / `wallet_balance(s)` answer for an account coin, and amounts
+parse in the token's decimals. All behind `account-coins`.
+
+**Regtest catalog.** A private chain's contracts are deployed per run, so
+`PACT_REGTEST_ACCOUNT_DEPLOYMENTS` names a TOML file that adds the *regtest*
+network of a built-in account coin (only regtest; mainnet/testnet stay
+compiled in).
+
+**Cross-chain e2e — green locally and in CI** (`pact/harness/tests/usdt_tron.py`,
+`framework/tron.py`, the `tron-swaps` job in `tron-e2e.yml`). Bitcoin regtest ↔
+tre, each party on its own pactd, scheduler-driven with no `funded` messages:
+- `UsdtForBtc`, `BtcForUsdt` — a complete swap in each orientation;
+- `RefundUsdtLegA` — both legs funded, no reveal, both refunds;
+- `RefundUsdtLegB` — the same, plus the initiator waking after T2 and REFUSING
+  to claim (the contract claim has no upper bound; only the engine's §7.4 guard
+  stops it). The refusal is now a visible `reveal-refused` tick event.
+
+tre has no mocktime and its clock is the wall clock, so the harness can run the
+BTC node on the wall clock (`btc_wall_clock`) and the refund scenarios wait out
+real ~1 minute timelocks. `tre_mine` (POST `/tre`) makes blocks on demand.
+
+**Still open after this increment:**
+- 4b-3f-3 hardening, now testable in this harness: chain-A reorg re-verify
+  before the participant funds leg B; the participant's fund-deadline abort;
+  leg-aware `classify_v1_legs` (resume / reconcile / takeover / follow of a
+  mixed swap).
+- The board path: posting and taking a USDT offer (`ensure_can_fund`,
+  `init_matches_offer`, the offer book) — only the direct offer/accept
+  handshake is account-aware so far.
+- A pre-swap gas gate for the party that will *claim* the account leg (today
+  only the funder is checked, at fund time).
+- Sending USDT/TRX out of the wallet account, and the Satchel UI for all of it.
+- Mainnet: deploy + audit `PactHtlcTrc20`, then add the mainnet catalog entry.
 
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all
