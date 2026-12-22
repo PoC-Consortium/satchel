@@ -39,6 +39,7 @@ class PactTestFramework:
     with_ltc = False
     pocx_rest = False
     btc_rest = False
+    btc_wall_clock = False   # BTC node on the wall clock (see Harness)
 
     @property
     def name(self):
@@ -66,7 +67,8 @@ class PactTestFramework:
                 # Harness (which would otherwise also try to delete it).
                 with Harness(workdir=self.workdir, keep=True, use_cache=True,
                              with_ltc=self.with_ltc, pocx_rest=self.pocx_rest,
-                             btc_rest=self.btc_rest) as h:
+                             btc_rest=self.btc_rest,
+                             btc_wall_clock=self.btc_wall_clock) as h:
                     self.h = h
                     self.run_test()
             else:

@@ -15,13 +15,15 @@ It is therefore NOT part of the default sweep (test_runner.py); run it directly:
 
   python tests/usdt_tron.py --no-build [--filter SUBSTR] [--keep]
 
-Clocks: the BTC node runs on the harness mock clock, the TRON chain on the wall
-clock (it has no mocktime). Timelocks are absolute and shared by both legs, so
-every scenario places them after BOTH clocks.
+Clocks: the TRON chain runs on the wall clock (it has no mocktime), so these
+scenarios put the BTC node on the wall clock too (`btc_wall_clock`) — timelocks
+are absolute and shared by both legs. A timelock therefore matures only by
+really waiting: the refund scenarios use timelocks about a minute away.
 """
 
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
@@ -80,7 +82,8 @@ def handshake(h, initiator, participant, give, get, t1, t2, prefix):
 
 
 def drive(h, tron, parties, done, what, rounds=40):
-    """Tick every party, then let both chains move one block, until done()."""
+    """Tick the given parties (a party left out is asleep), then let both chains
+    move one block, until done()."""
     for _ in range(rounds):
         for party in parties:
             party.tick()
@@ -91,6 +94,16 @@ def drive(h, tron, parties, done, what, rounds=40):
     raise AssertionError(
         f"{what}: not reached after {rounds} rounds "
         f"({', '.join(f'{p.name}={state(p)}' for p in parties)})")
+
+
+def wait_past(h, tron, unix_time):
+    """Really wait until BOTH chains' clocks are past `unix_time`: the TRON
+    block time, and Bitcoin's median time (12 blocks stamped at the wall clock
+    carry the median there)."""
+    tron.wait_until_time(unix_time)
+    h.btc.set_mocktime(int(time.time()))
+    h.btc.generate(12, FUNDED_BTC_WALLET)
+    assert h.btc.median_time() > unix_time and tron.now() > unix_time
 
 
 def test_usdt_for_btc(h):
@@ -147,17 +160,104 @@ def test_btc_for_usdt(h):
         bob.stop()
 
 
-class UsdtForBtc(PactTestFramework):
+def test_refunds_usdt_leg_b(h):
+    """BTC is leg A, USDT-TRON is leg B. Both legs are funded, then Alice (who
+    would reveal the secret by claiming the USDT) falls asleep past T2.
+
+    The contract's claim has NO upper time bound, so nothing on-chain stops a
+    late claim — only the engine does. A claim after T2 would reveal the secret
+    while Bob can already take his USDT back, handing him both legs. So when
+    Alice wakes up she must refuse to claim; Bob reclaims his USDT, and Alice
+    her BTC once T1 passes."""
+    tron = TronNode(h.workdir).start()
+    alice = tron_party("alice", h, tron, FUNDED_BTC_WALLET)  # sells BTC for USDT
+    bob = tron_party("bob", h, tron, EMPTY_BTC_WALLET)       # sells USDT for BTC
+    try:
+        tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
+        t2, t1 = timelocks(h, tron, t2_in=90, gap=60)
+        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "rb")
+        # Bob funds last in a round, so Alice has not yet seen his lock.
+        drive(h, tron, (alice, bob), lambda: state(bob) == "funded_b", "both legs funded")
+        assert usdt_balance(bob) == 0, "Bob's USDT is locked in the contract"
+        assert time.time() < t2, "setup overran T2 — the scenario proves nothing"
+
+        wait_past(h, tron, t2)
+        # Alice wakes up late: she sees the lock but must not reveal.
+        refusals = 0
+        for _ in range(4):
+            events = alice.tick()
+            assert not any("redeem" in e["action"] for e in events), events
+            refusals += sum(e["action"] == "reveal-refused" for e in events)
+        assert refusals, "Alice held back without saying why (no reveal-refused event)"
+        assert state(alice) not in ("redeemed_b", "completed"), state(alice)
+        assert usdt_balance(alice) == 0, "Alice claimed after the reveal deadline"
+
+        drive(h, tron, (bob,),
+              lambda: state(bob) == "refunded" and usdt_balance(bob) == USDT_UNITS,
+              "Bob's USDT refund")
+        wait_past(h, tron, t1)
+        drive(h, tron, (alice,), lambda: state(alice) == "refunded", "Alice's BTC refund")
+        assert usdt_balance(alice) == 0 and usdt_balance(bob) == USDT_UNITS
+        print("[e2e] late-reveal refusal + both refunds (USDT leg B) OK")
+    finally:
+        alice.stop()
+        bob.stop()
+
+
+def test_refunds_usdt_leg_a(h):
+    """USDT-TRON is leg A, BTC is leg B. Both legs are funded, then Alice never
+    reveals. Bob reclaims his BTC after T2, Alice her USDT after T1 — the
+    contract refund, on the TRON chain's own clock."""
+    tron = TronNode(h.workdir).start()
+    alice = tron_party("alice", h, tron, EMPTY_BTC_WALLET)   # sells USDT for BTC
+    bob = tron_party("bob", h, tron, FUNDED_BTC_WALLET)      # sells BTC for USDT
+    try:
+        tron.fund(alice.tron_address, usdt_units=USDT_UNITS)
+        t2, t1 = timelocks(h, tron, t2_in=90, gap=60)
+        handshake(h, alice, bob, f"{COIN_ID}:{USDT}", f"btc:{BTC}", t1, t2, "ra")
+        drive(h, tron, (alice, bob), lambda: state(bob) == "funded_b", "both legs funded")
+        assert usdt_balance(alice) == 0, "Alice's USDT is locked in the contract"
+        assert time.time() < t2, "setup overran T2 — the scenario proves nothing"
+
+        wait_past(h, tron, t2)
+        drive(h, tron, (bob,), lambda: state(bob) == "refunded", "Bob's BTC refund")
+        assert usdt_balance(alice) == 0, "Alice's USDT refund is not due before T1"
+        wait_past(h, tron, t1)
+        drive(h, tron, (alice,),
+              lambda: state(alice) == "refunded" and usdt_balance(alice) == USDT_UNITS,
+              "Alice's USDT refund")
+        assert usdt_balance(bob) == 0
+        print("[e2e] both refunds (USDT leg A) OK")
+    finally:
+        alice.stop()
+        bob.stop()
+
+
+class TronScenario(PactTestFramework):
+    btc_wall_clock = True
+
+
+class UsdtForBtc(TronScenario):
     def run_test(self):
         test_usdt_for_btc(self.h)
 
 
-class BtcForUsdt(PactTestFramework):
+class BtcForUsdt(TronScenario):
     def run_test(self):
         test_btc_for_usdt(self.h)
 
 
-SCENARIOS = [UsdtForBtc, BtcForUsdt]
+class RefundUsdtLegB(TronScenario):
+    def run_test(self):
+        test_refunds_usdt_leg_b(self.h)
+
+
+class RefundUsdtLegA(TronScenario):
+    def run_test(self):
+        test_refunds_usdt_leg_a(self.h)
+
+
+SCENARIOS = [UsdtForBtc, BtcForUsdt, RefundUsdtLegB, RefundUsdtLegA]
 
 if __name__ == "__main__":
     run_scenarios(SCENARIOS)

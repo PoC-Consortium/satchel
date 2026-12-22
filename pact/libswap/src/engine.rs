@@ -1671,11 +1671,22 @@ impl Engine {
         };
         match reveal {
             Err(e) if e.downcast_ref::<RevealDeadlinePassed>().is_some() => {
-                if crate::account::is_account_leg(rec, 'a') {
+                let refund = if crate::account::is_account_leg(rec, 'a') {
                     self.refund_account_leg(rec, 'a')
                 } else {
                     self.try_refund_utxo_leg_of_mixed(rec, 'a')
-                }
+                }?;
+                // A broadcast refund reports itself. While leg A is still
+                // locked (T1 not reached) say WHY nothing moves: both legs are
+                // funded and we are deliberately not claiming.
+                Ok(Some(match refund {
+                    Some(ev) if ev.action != "account-leg" => ev,
+                    _ => TickEvent {
+                        swap_id: rec.swap_id.clone(),
+                        action: "reveal-refused".into(),
+                        detail: format!("{e}; leg A is reclaimed once T1 passes"),
+                    },
+                }))
             }
             other => other,
         }
