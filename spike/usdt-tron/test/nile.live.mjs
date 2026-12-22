@@ -29,6 +29,9 @@ const STATEF = join(root, ".nile-state.json");
 const S = "0x38d731c33bc1fd35538f6dac765528d412dd0c9acccbe387cf977a0650160569";
 const H = "0x78445fd4582c78526f83ecaeee3631ad4cb6dd429b3d0b29b0fa56289ebf5991";
 const AMOUNT = 100_000000n; // 100 USDT at 6 decimals
+// Deploy/call fee cap. Nile allows a generous cap; a local tronbox/tre node
+// rejects feeLimit > 1_000_000_000 (1000 TRX). Override for tre via env.
+const FEE_LIMIT = Number(process.env.TRON_FEE_LIMIT) || 2_000_000_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function loadOrCreateKey() {
@@ -78,12 +81,12 @@ async function main() {
   // deploy token + HTLC once; reuse across re-runs to save energy
   if (!state.usdt) {
     console.log("deploying MockUSDT…");
-    const c = await tw.contract().new({ abi: usdt.abi, bytecode: usdt.bytecode, feeLimit: 2_000_000_000, parameters: [] });
+    const c = await tw.contract().new({ abi: usdt.abi, bytecode: usdt.bytecode, feeLimit: FEE_LIMIT, parameters: [] });
     state.usdt = c.address; writeFileSync(STATEF, JSON.stringify(state, null, 2));
   }
   if (!state.htlc) {
     console.log("deploying PactHtlcTrc20 (pinned to the token)…");
-    const c = await tw.contract().new({ abi: htlc.abi, bytecode: htlc.bytecode, feeLimit: 2_000_000_000,
+    const c = await tw.contract().new({ abi: htlc.abi, bytecode: htlc.bytecode, feeLimit: FEE_LIMIT,
       parameters: [tw.address.toHex(state.usdt)] });
     state.htlc = c.address; writeFileSync(STATEF, JSON.stringify(state, null, 2));
   }

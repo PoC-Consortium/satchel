@@ -52,6 +52,9 @@ jobs:
     env:
       TRON_HOST: http://127.0.0.1:9090
       TRON_GRID_URL: http://127.0.0.1:9090
+      # tronbox/tre rejects feeLimit > 1_000_000_000 (1000 TRX); the spike
+      # deployer defaults to Nile's higher cap, so pin it to tre's max here.
+      TRON_FEE_LIMIT: "1000000000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
