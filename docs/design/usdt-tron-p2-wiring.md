@@ -331,6 +331,19 @@ run" CI sequencing. Caveat: java-tron block production is not frozen-clock like
 `bitcoind -regtest` mocktime, so TRON-leg timelock-maturity tests pace to real
 block time (tre blocks are fast) — fine for e2e, just not instant.
 
+**Scaffolded (`4e4384e`):** `.github/workflows/tron-e2e.yml` runs `tronbox/tre:dev`,
+deploys the contracts via the spike's `nile.live.mjs`, and runs the account-leg
+live trait tests against tre (`account-leg/tests/live_nile.rs`, now endpoint-
+parameterized by env — Nile defaults unchanged). CI gap also fixed: the `engine`
+job now clippy+tests `--features account-coins` and the `account-leg` crate (kept
+out of the fmt job). The workflow is FIRST-RUN-PENDING — authored without a local
+Docker run; the pre-funded-key source and image tag are the two bits to confirm
+on the first CI run (marked in-file). Everything it drives on the Rust/spike side
+is tested; only the Docker/tre orchestration is unproven until it runs. Remaining
+for a full CROSS-CHAIN mixed-swap e2e (BTC-regtest ↔ tre, driving pactd with both
+nodes): a TRON node wrapper in `pact/harness/framework/` + a mixed scenario — the
+natural home for the deferred 4b-3f-3 reorg/deadline/classify hardening.
+
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all
   terms; `watch_for_reveal` re-checks `sha256(s)==H`).
