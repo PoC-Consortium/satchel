@@ -2158,6 +2158,20 @@ impl Engine {
     /// `fund`/arm runs before trusting leg B (here leg A may be the account leg).
     #[cfg(feature = "account-coins")]
     fn tick_mixed_initiator_funded_a(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        // Our own UTXO funding of leg A: heal a stale pointer, then fee-bump
+        // it while unconfirmed (the whole-swap arm does the same). Best
+        // effort — a chain-A hiccup here must not stop the leg-B watch or the
+        // refund below.
+        if !crate::account::is_account_leg(rec, 'a') && self.drives(rec.derive_scope, rec.adopted) {
+            if let Ok(backend_a) = self.backend(&rec.chain_a) {
+                if let Ok(Some(ev)) = self.maybe_resync_funding_v1(rec, "a", &backend_a) {
+                    return Ok(Some(ev));
+                }
+                if let Ok(Some(ev)) = self.maybe_bump_funding_v1(rec, "a", &backend_a) {
+                    return Ok(Some(ev));
+                }
+            }
+        }
         // Watching Bob's leg B must NEVER suppress our due leg-A refund — a
         // chain-B (or account-B) outage is isolated (security review 2026-09-09
         // #9): on any error we fall through to the refund below, which has its
@@ -2427,6 +2441,18 @@ impl Engine {
     #[cfg(feature = "account-coins")]
     fn watch_utxo_leg_b_participant(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
         let backend_b = self.backend(&rec.chain_b)?;
+        // As in the whole-swap arm: heal a stale leg-B pointer first (the
+        // reveal watch below pins the outpoint), then nurse our own funding
+        // while it is unconfirmed.
+        // Best effort: a nurse error must not stop the reveal watch.
+        if self.drives(rec.derive_scope, rec.adopted) {
+            if let Ok(Some(ev)) = self.maybe_resync_funding_v1(rec, "b", &backend_b) {
+                return Ok(Some(ev));
+            }
+            if let Ok(Some(ev)) = self.maybe_bump_funding_v1(rec, "b", &backend_b) {
+                return Ok(Some(ev));
+            }
+        }
         let htlc = Self::utxo_leg_htlc(rec, 'b')?;
         let outpoint_b = OutPoint {
             txid: bitcoin::Txid::from_str(rec.htlc_b_txid.as_deref().context("no HTLC B")?)?,
@@ -7586,11 +7612,7 @@ impl Engine {
     /// HTLC, or None if none is visible yet. The value+script match makes a
     /// wrong pointer or a stray same-address payment harmless.
     fn locate_funding(&self, rec: &SwapRecord, leg: &str) -> Result<Option<(OutPoint, u64)>> {
-        let params = self.swap_params(rec)?;
-        let htlc = match leg {
-            "a" => params.htlc_a()?,
-            _ => params.htlc_b()?,
-        };
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
         self.locate_funding_leg(rec, leg, &htlc)
     }
 
@@ -12237,11 +12259,11 @@ impl Engine {
         }
     }
 
-    /// The HTLC of the leg a settlement of ours spends. An all-UTXO swap
+    /// The HTLC of one UTXO leg, for the nurses that work on a single leg
+    /// (funding resync and fee bump, settlement fee bump). An all-UTXO swap
     /// builds it from the whole-swap parameters, as ever; a swap with an
-    /// account leg has none, so its UTXO leg is built leg-locally (the
-    /// settlement nurse must work for it too: an unconfirmed claim or refund
-    /// is fee-bumped the same way).
+    /// account leg has none, so its UTXO leg is built leg-locally — the
+    /// nurses must work for it too.
     fn settlement_leg_htlc(&self, rec: &SwapRecord, leg: char) -> Result<crate::htlc::Htlc> {
         #[cfg(feature = "account-coins")]
         if crate::account::record_has_account_leg(rec) {
@@ -12347,19 +12369,17 @@ impl Engine {
         leg: &str,
         backend: &MultiBackend,
     ) -> Result<Option<TickEvent>> {
-        let params = self.swap_params(rec)?;
-        let (chain, amount, htlc, txid, vout) = match leg {
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
+        let (chain, amount, txid, vout) = match leg {
             "a" => (
                 &rec.chain_a,
                 rec.amount_a,
-                params.htlc_a()?,
                 rec.htlc_a_txid.as_deref(),
                 rec.htlc_a_vout,
             ),
             _ => (
                 &rec.chain_b,
                 rec.amount_b,
-                params.htlc_b()?,
                 rec.htlc_b_txid.as_deref(),
                 rec.htlc_b_vout,
             ),
@@ -12495,10 +12515,10 @@ impl Engine {
         outpoint: OutPoint,
         height: Option<u64>,
     ) -> Result<()> {
-        let params = self.swap_params(rec)?;
-        let (chain, amount, htlc) = match leg {
-            "a" => (&rec.chain_a, rec.amount_a, params.htlc_a()?),
-            _ => (&rec.chain_b, rec.amount_b, params.htlc_b()?),
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
+        let (chain, amount) = match leg {
+            "a" => (&rec.chain_a, rec.amount_a),
+            _ => (&rec.chain_b, rec.amount_b),
         };
         let seed = self.store.seed()?;
         let key = v1_swap_key(&seed, rec, coin_of(chain)?)?;
@@ -12556,18 +12576,10 @@ impl Engine {
         leg: &str,
         backend: &MultiBackend,
     ) -> Result<Option<TickEvent>> {
-        let params = self.swap_params(rec)?;
-        let (htlc, txid, vout) = match leg {
-            "a" => (
-                params.htlc_a()?,
-                rec.htlc_a_txid.as_deref(),
-                rec.htlc_a_vout,
-            ),
-            _ => (
-                params.htlc_b()?,
-                rec.htlc_b_txid.as_deref(),
-                rec.htlc_b_vout,
-            ),
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
+        let (txid, vout) = match leg {
+            "a" => (rec.htlc_a_txid.as_deref(), rec.htlc_a_vout),
+            _ => (rec.htlc_b_txid.as_deref(), rec.htlc_b_vout),
         };
         let (Some(txid), Some(vout)) = (txid, vout) else {
             return Ok(None); // our leg isn't funded yet — nothing to heal

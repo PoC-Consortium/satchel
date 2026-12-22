@@ -476,10 +476,15 @@ participant's `Completed` arm (keep the UTXO claim confirming, then retire the
 watch), the refund of leg A after a reveal that outlives T1, and completion of
 an adopted account reveal that has no transaction id to nurse.
 
+The funding nurses had the same dependency and were not called for a mixed
+swap at all: its own UTXO funding was never fee-bumped while unconfirmed, nor
+re-pointed after a replacement. `maybe_bump_funding_v1`,
+`maybe_resync_funding_v1`, `repoint_funding_v1` and `locate_funding` now build
+the leg the same way, and the mixed driver runs them where the whole-swap
+arms do (initiator waiting on leg B, participant watching for the reveal) —
+best effort there, so a nurse error never stops the watch or a due refund.
+
 **Still open:**
-- Funding nurses for the UTXO leg of a mixed swap (`maybe_bump_funding_v1`,
-  `maybe_resync_funding_v1` still need whole-swap parameters). Liveness only:
-  a funding that never confirms ends in an abort or a refund.
 - Takeover on a backend without address history, when the UTXO leg is already
   spent by the counterparty: refused today (see above).
 - The mixed driver funds from the scheduler whatever `--auto-fund` says, and
