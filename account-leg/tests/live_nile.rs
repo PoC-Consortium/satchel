@@ -14,6 +14,27 @@ use account_leg::{AccountLeg, Finality, FundingRef, LegTerms, Party, TvmLeg};
 
 const NILE: &str = "https://nile.trongrid.io";
 const S_HEX: &str = "38d731c33bc1fd35538f6dac765528d412dd0c9acccbe387cf977a0650160569";
+
+/// The TVM endpoint + key/state files, overridable by env so the SAME proven
+/// trait-level tests run against a local `tronbox/tre` node in CI (Increment 6)
+/// as against Nile. Defaults reproduce the historical Nile behaviour exactly, so
+/// `--ignored` with no env set is unchanged.
+///   TRON_GRID_URL   — FullNode HTTP base (default Nile)
+///   TRON_KEY_FILE   — JSON `{ "privateKey": "0x…" }` for the funded key
+///   TRON_STATE_FILE — JSON `{ "usdt": "41…", "htlc": "41…" }` deploy addresses
+fn grid_url() -> String {
+    std::env::var("TRON_GRID_URL").unwrap_or_else(|_| NILE.to_string())
+}
+fn key_file() -> String {
+    std::env::var("TRON_KEY_FILE").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../spike/usdt-tron/.nile-key.json").to_string()
+    })
+}
+fn state_file() -> String {
+    std::env::var("TRON_STATE_FILE").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../spike/usdt-tron/.nile-state.json").to_string()
+    })
+}
 const H_HEX: &str = "78445fd4582c78526f83ecaeee3631ad4cb6dd429b3d0b29b0fa56289ebf5991";
 const AMOUNT: u128 = 100_000_000; // 100 USDT @ 6dp
 
@@ -34,12 +55,10 @@ fn now_secs() -> u64 {
 }
 
 fn load() -> (TvmLeg, [u8; 20], [u8; 20]) {
-    let keyf = concat!(env!("CARGO_MANIFEST_DIR"), "/../spike/usdt-tron/.nile-key.json");
-    let statef = concat!(env!("CARGO_MANIFEST_DIR"), "/../spike/usdt-tron/.nile-state.json");
     let key: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(keyf).expect("key")).unwrap();
+        serde_json::from_str(&std::fs::read_to_string(key_file()).expect("key")).unwrap();
     let state: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(statef).expect("state")).unwrap();
+        serde_json::from_str(&std::fs::read_to_string(state_file()).expect("state")).unwrap();
 
     let priv_hex = key["privateKey"].as_str().unwrap().trim_start_matches("0x");
     let mut k = [0u8; 32];
@@ -47,7 +66,7 @@ fn load() -> (TvmLeg, [u8; 20], [u8; 20]) {
     let token20 = a20_from_hex41(state["usdt"].as_str().unwrap());
     let htlc20 = a20_from_hex41(state["htlc"].as_str().unwrap());
 
-    let leg = TvmLeg::new("usdt-tron".into(), vec![NILE.into()], token20, htlc20).with_key(k);
+    let leg = TvmLeg::new("usdt-tron".into(), vec![grid_url()], token20, htlc20).with_key(k);
     (leg, token20, htlc20)
 }
 

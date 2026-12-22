@@ -1,0 +1,117 @@
+# TRON account-leg e2e (Increment 6) — drives the real AccountLeg trait methods
+# (fund → read_lock → claim → read_revealed_preimage → refund → settlement_final)
+# against a LOCAL java-tron node, so the USDT-TRON adapter is validated on a real
+# TVM in CI — not just mocked.
+#
+# The node is `tronbox/tre` (TRON Runtime Environment): a single java-tron with
+# P2P disabled, producing blocks locally from a genesis witness, with pre-funded
+# accounts and the FullNode/Solidity HTTP on :9090. The same image runs locally
+# (`docker run -p 9090:9090 tronbox/tre:dev`) — the 1:1 property the design calls
+# for.
+#
+# Flow: start tre → wait for the HTTP API → take a pre-funded key → deploy
+# PactHtlcTrc20 + MockUsdt via the spike's deployer (it reads TRON_HOST and
+# writes spike/usdt-tron/.nile-state.json) → run the account-leg live tests with
+# `--ignored`, pointed at tre via TRON_GRID_URL. The live tests read the key +
+# state files the deploy step wrote.
+#
+# ⚠ FIRST-RUN VALIDATION PENDING: authored without a local Docker run (the dev
+# shell had no Docker). Two things to confirm on the first CI run and adjust:
+#   1. the pre-funded-key source — tre/quickstart serves funded accounts at
+#      /admin/accounts-json on some versions; this workflow tries that and falls
+#      back to the documented quickstart key. Confirm which your image uses.
+#   2. the image tag `tronbox/tre:dev` and the ~time to first block.
+# Everything the Rust side needs (TRON_GRID_URL / TRON_KEY_FILE / TRON_STATE_FILE
+# overrides) is already wired in account-leg/tests/live_nile.rs.
+
+name: TRON e2e
+
+on:
+  # Manual + PR to master. It is a slower job than the fast CI gate, so it is a
+  # separate workflow (keep it off the required set until it is green once).
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    paths:
+      - "account-leg/**"
+      - "pact/libswap/src/account.rs"
+      - "spike/usdt-tron/**"
+      - ".github/workflows/tron-e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tron-account-leg:
+    name: account-leg live trait tests (local tre node)
+    runs-on: ubuntu-latest
+    env:
+      TRON_HOST: http://127.0.0.1:9090
+      TRON_GRID_URL: http://127.0.0.1:9090
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start a local TRON node (tronbox/tre)
+        run: |
+          docker run -d --name tre -p 9090:9090 tronbox/tre:dev
+          echo "waiting for the FullNode HTTP API on :9090 …"
+          for i in $(seq 1 60); do
+            if curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null 2>&1; then
+              echo "node up after ${i}s"; break
+            fi
+            sleep 2
+          done
+          curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null
+
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+
+      - name: Install the spike deployer deps
+        working-directory: spike/usdt-tron
+        run: npm ci || npm install
+
+      - name: Take a pre-funded key from the node
+        shell: bash
+        run: |
+          # The quickstart/tre images expose their pre-funded test accounts. Try
+          # the admin endpoint; fall back to the documented throwaway quickstart
+          # key (a PUBLISHED private-net key — not a secret, never used on
+          # mainnet). Confirm against your image on the first run.
+          PK=$(curl -fsS http://127.0.0.1:9090/admin/accounts-json 2>/dev/null \
+               | python3 -c 'import sys,json; d=json.load(sys.stdin); print((d.get("privateKeys") or d.get("more",{}).get("privateKeys") or [""])[0])' 2>/dev/null || true)
+          if [ -z "$PK" ]; then
+            PK=da146374a75310b9666e834ee4ad0866d6f4035967bfc76217c5a495fff9f0d0
+            echo "admin accounts endpoint not available; using the documented quickstart key"
+          fi
+          printf '{"privateKey":"0x%s"}\n' "${PK#0x}" > spike/usdt-tron/.nile-key.json
+          echo "wrote spike/usdt-tron/.nile-key.json (funded key)"
+
+      - name: Deploy PactHtlcTrc20 + MockUsdt and run the JS swap
+        working-directory: spike/usdt-tron
+        # Reads TRON_HOST + .nile-key.json, compiles TVM-safe (istanbul),
+        # deploys, writes .nile-state.json {usdt, htlc}, and exercises the
+        # approve → newSwap → claim JS path as a first e2e signal.
+        run: node test/nile.live.mjs
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: account-leg
+
+      - name: Run the account-leg live trait tests against tre
+        # The same tests that run against Nile (now endpoint-parameterized):
+        # fund / claim / refund through the SwapLeg trait on a real TVM.
+        run: cargo test --locked --manifest-path account-leg/Cargo.toml --test live_nile -- --ignored --nocapture
+
+      - name: Node logs on failure
+        if: failure()
+        run: docker logs tre || true
+
+      - name: Stop the node
+        if: always()
+        run: docker rm -f tre || true
