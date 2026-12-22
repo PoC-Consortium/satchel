@@ -15,14 +15,12 @@
 # `--ignored`, pointed at tre via TRON_GRID_URL. The live tests read the key +
 # state files the deploy step wrote.
 #
-# ⚠ FIRST-RUN VALIDATION PENDING: authored without a local Docker run (the dev
-# shell had no Docker). Two things to confirm on the first CI run and adjust:
-#   1. the pre-funded-key source — tre/quickstart serves funded accounts at
-#      /admin/accounts-json on some versions; this workflow tries that and falls
-#      back to the documented quickstart key. Confirm which your image uses.
-#   2. the image tag `tronbox/tre:dev` and the ~time to first block.
 # Everything the Rust side needs (TRON_GRID_URL / TRON_KEY_FILE / TRON_STATE_FILE
 # overrides) is already wired in account-leg/tests/live_nile.rs.
+#
+# A second job runs the CROSS-CHAIN scenarios (pact/harness/tests/usdt_tron.py):
+# complete v1 swaps and refunds between a Bitcoin regtest node and the same tre
+# node, each party on its own pactd built with `account-coins`.
 
 name: TRON e2e
 
@@ -34,7 +32,7 @@ on:
     branches: [master]
     paths:
       - "account-leg/**"
-      - "pact/libswap/src/account.rs"
+      - "pact/**"
       - "spike/usdt-tron/**"
       - ".github/workflows/tron-e2e.yml"
 
@@ -118,6 +116,82 @@ jobs:
         if: failure()
         run: docker logs tre || true
 
+      - name: Stop the node
+        if: always()
+        run: docker rm -f tre || true
+
+  tron-swaps:
+    name: BTC <-> USDT-TRON swaps (regtest + local tre node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: pact
+          key: account-coins
+
+      # The harness brings up its usual Bitcoin + PoCX regtest nodes. Same
+      # binaries, script and cache keys as the main e2e job (ci.yml), so a warm
+      # cache from there is reused and nothing is built here.
+      - name: System deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake pkgconf libevent-dev libboost-dev \
+            libsqlite3-dev libssl-dev protobuf-compiler
+      - name: Cache harness binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pact/harness/bin
+          key: harness-bins-${{ runner.os }}-${{ hashFiles('pact/harness/ci/fetch-binaries.sh') }}
+      - name: Fetch/build harness binaries
+        run: bash pact/harness/ci/fetch-binaries.sh
+      - name: Cache funded datadirs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pact/harness/cache
+          key: harness-datadirs-${{ runner.os }}-${{ hashFiles('pact/harness/ci/fetch-binaries.sh') }}
+
+      - name: Start a local TRON node (tronbox/tre)
+        run: |
+          docker run -d --name tre -p 9090:9090 tronbox/tre:dev
+          for i in $(seq 1 60); do
+            if curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null 2>&1; then
+              echo "node up after ${i} tries"; break
+            fi
+            sleep 2
+          done
+          curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null
+
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+      - name: Install the contract deploy helper's deps
+        working-directory: spike/usdt-tron
+        run: npm ci || npm install
+
+      - name: Build pactd + pact-cli with the account leg
+        run: cargo build --locked --manifest-path pact/Cargo.toml -p pactd -p pact-cli --features pactd/account-coins
+
+      - name: Run the BTC <-> USDT-TRON scenarios
+        working-directory: pact/harness
+        env:
+          TMPDIR: ${{ runner.temp }}   # failed-scenario workdirs (pact-*) land here
+          PACT_TRON_URL: http://127.0.0.1:9090
+        run: python3 tests/usdt_tron.py --no-build
+
+      - name: Upload failure workdirs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tron-e2e-failure-workdirs
+          path: ${{ runner.temp }}/pact-*
+          if-no-files-found: ignore
+      - name: Node logs on failure
+        if: failure()
+        run: docker logs --tail 300 tre || true
       - name: Stop the node
         if: always()
         run: docker rm -f tre || true

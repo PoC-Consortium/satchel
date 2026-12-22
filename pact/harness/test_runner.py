@@ -43,16 +43,25 @@ TEST_LIST = [
     "upgrade.py",
 ]
 
+# Suites this sweep does NOT run: each needs infrastructure the sweep does not
+# have and runs in its own CI job. They are named here, with the reason, so the
+# cross-check below still accounts for every file under tests/.
+RUN_SEPARATELY = {
+    "usdt_tron.py": "needs a TRON node (Docker) and a pactd built with "
+                    "account-coins - the 'TRON e2e' workflow runs it",
+}
+
 
 def crosscheck():
     on_disk = {f for f in os.listdir(TESTS_DIR)
                if f.endswith(".py") and not f.startswith("_")}
-    listed = set(TEST_LIST)
+    listed = set(TEST_LIST) | set(RUN_SEPARATELY)
     unlisted = sorted(on_disk - listed)
     ghosts = sorted(listed - on_disk)
     if unlisted:
         sys.exit(f"test_runner: tests/ contains files missing from TEST_LIST "
-                 f"(add them so they cannot be silently skipped): {unlisted}")
+                 f"(add them so they cannot be silently skipped; a suite with "
+                 f"its own CI job goes in RUN_SEPARATELY): {unlisted}")
     if ghosts:
         sys.exit(f"test_runner: TEST_LIST names files that do not exist: {ghosts}")
 
