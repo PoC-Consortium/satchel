@@ -183,14 +183,61 @@ finality_rule = "solid-block"
 locktime_skew_secs = 120
 "#;
 
+/// Environment variable naming a TOML file of **regtest** deployments, read once
+/// at first catalog use. A private chain's contracts are deployed fresh per
+/// run, so their addresses cannot be compiled in. Format — one table per
+/// built-in coin id, holding that coin's `[regtest]` network table:
+///
+/// ```toml
+/// [usdt-tron]
+/// chain_id = "0x1"
+/// token_contract = "T..."
+/// htlc_contract = "T..."
+/// finality_rule = "solid-block"
+/// locktime_skew_secs = 0
+/// ```
+///
+/// It can only ADD the regtest network of a coin this build already knows:
+/// mainnet and testnet definitions are compiled in and cannot be overridden,
+/// so this is no way to point real funds at another contract.
+pub const REGTEST_ACCOUNT_DEPLOYMENTS_ENV: &str = "PACT_REGTEST_ACCOUNT_DEPLOYMENTS";
+
+/// Merge a regtest-deployments document (see
+/// [`REGTEST_ACCOUNT_DEPLOYMENTS_ENV`]) into `coins`. Unknown coin ids are an
+/// error: a typo must not silently leave the coin without its regtest network.
+fn apply_regtest_deployments(coins: &mut [AccountCoin], toml_str: &str) -> Result<()> {
+    let doc: std::collections::BTreeMap<String, AccountNet> =
+        toml::from_str(toml_str).context("parsing regtest account deployments")?;
+    for (coin_id, net) in doc {
+        let coin = coins
+            .iter_mut()
+            .find(|c| c.id == coin_id)
+            .with_context(|| format!("regtest deployment for unknown account coin {coin_id:?}"))?;
+        coin.regtest = Some(validate_net(net)?);
+    }
+    Ok(())
+}
+
 /// The account coins this build knows (parsed once). See the note above:
-/// testnet-only until mainnet is deployed + audited.
+/// testnet-only until mainnet is deployed + audited; a regtest network is
+/// added from [`REGTEST_ACCOUNT_DEPLOYMENTS_ENV`] when set.
 pub fn builtin_account_coins() -> &'static [AccountCoin] {
     use std::sync::OnceLock;
     static CELL: OnceLock<Vec<AccountCoin>> = OnceLock::new();
-    CELL.get_or_init(
-        || vec![parse_account_pack(BUILTIN_USDT_TRON).expect("builtin usdt-tron pack")],
-    )
+    CELL.get_or_init(|| {
+        let mut coins =
+            vec![parse_account_pack(BUILTIN_USDT_TRON).expect("builtin usdt-tron pack")];
+        if let Some(path) = std::env::var_os(REGTEST_ACCOUNT_DEPLOYMENTS_ENV) {
+            // Fail loudly: a daemon asked to run against a private chain must
+            // not come up silently without it.
+            let doc = std::fs::read_to_string(&path).unwrap_or_else(|e| {
+                panic!("{REGTEST_ACCOUNT_DEPLOYMENTS_ENV}={path:?} is not readable: {e}")
+            });
+            apply_regtest_deployments(&mut coins, &doc)
+                .unwrap_or_else(|e| panic!("{REGTEST_ACCOUNT_DEPLOYMENTS_ENV}={path:?}: {e:#}"));
+        }
+        coins
+    })
 }
 
 /// Is `coin_id` an account (contract-settled) coin rather than a UTXO coin?
@@ -211,6 +258,35 @@ pub fn account_lookup(
     network: crate::params::Network,
 ) -> Option<&'static AccountParams> {
     account_coin(coin_id).and_then(|c| c.params(network))
+}
+
+/// Validate one `[<network>]` table into owned [`AccountParams`].
+fn validate_net(n: AccountNet) -> Result<AccountParams> {
+    ensure!(!n.chain_id.trim().is_empty(), "chain_id must not be empty");
+    ensure!(
+        !n.token_contract.trim().is_empty(),
+        "token_contract must not be empty"
+    );
+    ensure!(
+        !n.htlc_contract.trim().is_empty(),
+        "htlc_contract must not be empty"
+    );
+    ensure!(
+        !n.finality_rule.trim().is_empty(),
+        "finality_rule must not be empty"
+    );
+    ensure!(
+        n.locktime_skew_secs <= 86_400,
+        "locktime_skew_secs {} exceeds one day",
+        n.locktime_skew_secs
+    );
+    Ok(AccountParams {
+        chain_id: n.chain_id,
+        token_contract: n.token_contract,
+        htlc_contract: n.htlc_contract,
+        finality_rule: n.finality_rule,
+        locktime_skew_secs: n.locktime_skew_secs,
+    })
 }
 
 /// Parse + validate one account `coin.toml` into an [`AccountCoin`].
@@ -236,32 +312,7 @@ pub fn parse_account_pack(toml_str: &str) -> Result<AccountCoin> {
     ensure!(c.decimals <= 30, "implausible decimals {}", c.decimals);
 
     let build = |n: Option<AccountNet>| -> Result<Option<AccountParams>> {
-        let Some(n) = n else { return Ok(None) };
-        ensure!(!n.chain_id.trim().is_empty(), "chain_id must not be empty");
-        ensure!(
-            !n.token_contract.trim().is_empty(),
-            "token_contract must not be empty"
-        );
-        ensure!(
-            !n.htlc_contract.trim().is_empty(),
-            "htlc_contract must not be empty"
-        );
-        ensure!(
-            !n.finality_rule.trim().is_empty(),
-            "finality_rule must not be empty"
-        );
-        ensure!(
-            n.locktime_skew_secs <= 86_400,
-            "locktime_skew_secs {} exceeds one day",
-            n.locktime_skew_secs
-        );
-        Ok(Some(AccountParams {
-            chain_id: n.chain_id,
-            token_contract: n.token_contract,
-            htlc_contract: n.htlc_contract,
-            finality_rule: n.finality_rule,
-            locktime_skew_secs: n.locktime_skew_secs,
-        }))
+        n.map(validate_net).transpose()
     };
     let coin = AccountCoin {
         id: c.coin_id,
@@ -312,6 +363,43 @@ htlc_contract = "TPactHtlcNileDeployedAddrPlaceholder00000"
 finality_rule = "solid-block"
 locktime_skew_secs = 120
 "#;
+
+    #[test]
+    fn regtest_deployments_add_only_the_regtest_network() {
+        let mut coins = vec![parse_account_pack(USDT_TRON).unwrap()];
+        let before = coins[0].fingerprint(Network::Mainnet);
+        apply_regtest_deployments(
+            &mut coins,
+            r#"
+[usdt-tron]
+chain_id = "0x1"
+token_contract = "TTokenOnThePrivateChain"
+htlc_contract = "THtlcOnThePrivateChain"
+finality_rule = "solid-block"
+"#,
+        )
+        .unwrap();
+        let r = coins[0].regtest.as_ref().expect("regtest network added");
+        assert_eq!(r.htlc_contract, "THtlcOnThePrivateChain");
+        assert_eq!(r.locktime_skew_secs, 0);
+        // Mainnet and testnet are untouched.
+        assert_eq!(coins[0].fingerprint(Network::Mainnet), before);
+        assert!(coins[0].fingerprint(Network::Regtest).is_some());
+    }
+
+    #[test]
+    fn regtest_deployments_reject_unknown_coins_and_other_networks() {
+        let mut coins = vec![parse_account_pack(USDT_TRON).unwrap()];
+        let net = r#"chain_id = "0x1"
+token_contract = "T1"
+htlc_contract = "T2"
+finality_rule = "solid-block"
+"#;
+        assert!(apply_regtest_deployments(&mut coins, &format!("[usdt-tr0n]\n{net}")).is_err());
+        // A network table is not a coin id: there is no way to name mainnet.
+        assert!(apply_regtest_deployments(&mut coins, &format!("[mainnet]\n{net}")).is_err());
+        assert!(coins[0].regtest.is_none());
+    }
 
     #[test]
     fn parses_an_account_pack() {
