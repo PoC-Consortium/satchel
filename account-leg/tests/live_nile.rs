@@ -184,11 +184,16 @@ fn refund_path_through_the_trait() {
     let (leg, token20, _htlc20) = load();
     let funder = leg.funder_addr20().expect("funder");
     let receiver = ephemeral_receiver();
+    // Base the lock on the CHAIN clock, not the host wall-clock: a local
+    // tronbox/tre node's `block.timestamp` runs on its own block-paced timeline
+    // (behind wall-clock), so a wall-based lock may never mature within a
+    // bounded wait. `now_secs()` here is the adapter's head-block clock.
+    let chain_now = leg.now_secs().expect("chain clock");
     let terms = LegTerms {
         coin_id: "usdt-tron".into(),
         hashlock: h32(H_HEX),
         amount: AMOUNT,
-        locktime: now_secs() + 35,
+        locktime: chain_now + 30,
         claimant: Party::Account20(receiver),
         refunder: Party::Account20(funder),
     };
@@ -199,10 +204,25 @@ fn refund_path_through_the_trait() {
     let before = leg.token_balance(funder).unwrap();
     leg.fund(&terms).expect("fund");
 
-    let wait = (terms.locktime as i64) - (now_secs() as i64) + 8;
-    if wait > 0 {
-        println!("waiting {wait}s for block.timestamp >= timelock ...");
-        std::thread::sleep(std::time::Duration::from_secs(wait as u64));
+    // Poll the chain clock until the lock matures (bounded), rather than sleeping
+    // a fixed wall-clock duration — the adapter's own `refund` pre-check uses the
+    // same head-block clock, returning `TooEarly` until then.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(240);
+    loop {
+        let now = leg.now_secs().expect("chain clock");
+        if now >= terms.locktime {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out: block.timestamp {now} never reached locktime {}",
+            terms.locktime
+        );
+        println!(
+            "waiting: block.timestamp {now} < locktime {} ...",
+            terms.locktime
+        );
+        std::thread::sleep(std::time::Duration::from_secs(3));
     }
 
     let settle = leg.refund(&terms).expect("refund");
