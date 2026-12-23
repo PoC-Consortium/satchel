@@ -322,6 +322,21 @@ fn mixed_takeover_target(
     }
 }
 
+/// How far along a swap with an account leg is — the order in which
+/// [`Engine::reconcile_driven_mixed`] lets the chain move a driven record:
+/// forward only. Every way a swap ends shares the top rank.
+#[cfg(feature = "account-coins")]
+fn mixed_progress_rank(state: State) -> u8 {
+    match state {
+        State::Created => 0,
+        State::Accepted => 1,
+        State::FundedA => 2,
+        State::FundedB => 3,
+        State::RedeemedB => 4,
+        State::Completed | State::Refunded | State::Aborted => 5,
+    }
+}
+
 /// The wallet account of an account coin ([`Engine::account_wallet_view`]).
 #[cfg(feature = "account-coins")]
 #[derive(Debug, Clone)]
@@ -10436,6 +10451,10 @@ impl Engine {
     /// demands before ITS terminal decision, so no second read is needed.
     fn reconcile_driven_v1(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
         use crate::reconstruct::{LegClass, SpendKind};
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            return self.reconcile_driven_mixed(rec);
+        }
         if rec.settled || rec.state == State::Aborted {
             self.mark_reconciled(&rec.swap_id);
             return Ok(None);
@@ -10553,6 +10572,41 @@ impl Engine {
             swap_id: rec.swap_id.clone(),
             action: "reconciled".into(),
             detail: format!("chain truth → {state:?}: {detail}"),
+        }))
+    }
+
+    /// [`Engine::reconcile_driven_v1`] for a swap with an account leg: a driven
+    /// record that fell behind the chain (a same-seed machine took the swap
+    /// over and moved it on while this one was down) is brought forward by the
+    /// same chain reading a takeover uses. It only ever moves a record
+    /// FORWARD — a record that is ahead of the confirmed chain (its own
+    /// settlement still unconfirmed) is left to its driver. Reads the chain,
+    /// writes the record, broadcasts nothing.
+    #[cfg(feature = "account-coins")]
+    fn reconcile_driven_mixed(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let rank = mixed_progress_rank;
+        if rec.settled || rank(rec.state) == 5 {
+            self.mark_reconciled(&rec.swap_id);
+            return Ok(None);
+        }
+        let mut updated = rec.clone();
+        // Unreadable chain (or a leg this backend cannot show): try again
+        // next tick; the driver goes on from the record meanwhile.
+        let Ok(note) = self.fast_forward_mixed(&mut updated) else {
+            return Ok(None);
+        };
+        self.mark_reconciled(&rec.swap_id);
+        let Some(detail) = note else {
+            return Ok(None);
+        };
+        if rank(updated.state) <= rank(rec.state) {
+            return Ok(None);
+        }
+        self.store.put(&updated)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "reconciled".into(),
+            detail,
         }))
     }
 
@@ -10875,8 +10929,10 @@ impl Engine {
         let class = match self.classify_v1_utxo_leg(rec, utxo, &htlc) {
             Some(class) => class,
             None if utxo_is_ours => bail!(
-                "the {utxo_coin} leg of swap {} could not be read from the chain — \
-                 check the coin is reachable and try again",
+                "this backend cannot show our {utxo_coin} lock of swap {} (it has no \
+                 address history, or {utxo_coin} is unreachable). If this wallet never \
+                 locked {utxo_coin} for the swap there is nothing to recover; otherwise \
+                 attach a server with address history for {utxo_coin} and try again",
                 rec.swap_id
             ),
             None => {
@@ -16318,6 +16374,29 @@ mod tests {
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn a_reconcile_only_moves_a_mixed_swap_forward() {
+        use super::mixed_progress_rank as rank;
+        let order = [
+            State::Created,
+            State::Accepted,
+            State::FundedA,
+            State::FundedB,
+            State::RedeemedB,
+            State::Completed,
+        ];
+        for pair in order.windows(2) {
+            assert!(rank(pair[0]) < rank(pair[1]), "{pair:?}");
+        }
+        // A claim still in the mempool reads as "both legs locked" on chain:
+        // that is behind the record, and must not pull it back.
+        assert!(rank(State::FundedB) < rank(State::RedeemedB));
+        // No ending is ahead of another; a finished record is never rewritten.
+        assert_eq!(rank(State::Completed), rank(State::Refunded));
+        assert_eq!(rank(State::Completed), rank(State::Aborted));
     }
 
     #[cfg(feature = "account-coins")]

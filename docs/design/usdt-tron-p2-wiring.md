@@ -495,9 +495,44 @@ is claimable from a lock that is not live). Still refused: our OWN lock
 unreadable, and "the counterparty claimed our lock" on a blind read (nothing
 of ours is locked then). e2e `StandbyReclaimsUsdt`, on a plain node.
 
+A machine that comes BACK after its standby moved the swap on now notices.
+The all-Bitcoin reconcile-on-resume pass did not cover a swap with an account
+leg: the returned owner sat at its old state for good (and would have tried to
+refund a spent lock once its timelock passed). `reconcile_driven_mixed` runs
+the takeover's own chain reading once per process start and writes the result
+only when it is AHEAD of the record (`mixed_progress_rank`) — a record whose
+own claim is still unconfirmed reads as "both legs locked" on chain and is left
+alone. It broadcasts nothing; an unreadable chain is retried next tick.
+
+**The second-machine matrix for a USDT swap** (`tests/usdt_tron.py`, all on a
+plain Bitcoin node, the worst backend):
+
+| The dead machine | Where the swap stood | The standby must | Scenario |
+|---|---|---|---|
+| taker, pays BTC | both legs locked | claim the USDT on the original lock | `SecondMachines` |
+| maker, sells USDT / sells BTC | both legs locked, nothing revealed | reveal and complete; the returned owner sends nothing | `MakerStandbySellsUsdt`, `MakerStandbySellsBtc` |
+| taker | maker has claimed (secret public) | read the secret off Bitcoin / off the contract and claim | `TakerStandbyClaimsUsdt`, `TakerStandbyClaimsBtc` |
+| maker, sells USDT | handshake done, nothing locked | lock once and complete (the contract proves "never locked") | `PrefundingTakeoverSellsUsdt` |
+| maker, sells BTC | handshake done, nothing locked | lock nothing: "never locked" is unprovable there, the takeover is refused | `PrefundingTakeoverSellsBtc` |
+| maker, sells USDT | own USDT locked, taker gone | refund the USDT after T1 | `StandbyReclaimsUsdt` |
+| taker, sells USDT | both locked, then the maker refunded its BTC | refund the USDT — watching standby (display reads "refunded") and late standby (never saw the BTC lock); the returned owner finds it refunded | `WatchingStandbyReclaimsUsdt`, `LateStandbyReclaimsUsdt` |
+
+Because the catch-up pass runs on every start, `RestartsUsdtLegA` /
+`RestartsUsdtLegB` restart BOTH machines after every step of a healthy swap —
+including with a Bitcoin claim still unconfirmed — and require exactly one
+lock and one claim per side.
+
+The fee nurses of the Bitcoin leg have their scenarios too (`FeeBumpsUsdtLegA`,
+`FeeBumpsUsdtLegB`): the lock and the claim of it are each replaced at a
+higher fee while held out of a block, and the swap completes on the
+replacements.
+
 **Still open:**
-- Takeover on a backend without address history, when the UTXO leg is already
-  spent by the counterparty: refused today (see above).
+- A takeover is refused when our OWN Bitcoin lock cannot be shown (pruned node
+  or another wallet), and when the counterparty claimed our lock but the
+  Bitcoin leg reads blind. A pre-funding takeover by a Bitcoin seller on a
+  plain node is refused the same way; nothing is locked there, and the taker's
+  side times out by itself.
 - The mixed driver funds from the scheduler whatever `--auto-fund` says, and
   the manual `fund` / `redeem` / `refund` RPCs do not route a mixed swap.
   Satchel always auto-funds, so only CLI-manual use is affected.
