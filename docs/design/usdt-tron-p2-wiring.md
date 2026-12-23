@@ -531,6 +531,16 @@ replacements.
 but a unit short or refundable early, do not make the secret's holder move —
 the contract keys a lock by ALL its terms, so only the agreed one is ever seen.
 
+**Seed-only rescue** (`Rescue*`, eight scenarios): a party's data directory
+is destroyed mid-swap and a fresh install gets only the seed. It finds the
+swap on the relay, shows it read-only (`rescuestatus` warns, nothing is
+adopted, `restorefromrelay` does not adopt either), and after the explicit
+takeover finishes on the original locks — maker and taker, with only the
+maker's lock out, with both legs locked, and after the reveal, in both
+directions. No engine change was needed: the rescued record goes through the
+same takeover reading as a standby's. With Electrum-only parties the wallet
+itself is rebuilt from the seed.
+
 **The other coin and the backend are switches** of the same suite:
 `PACT_USDT_PAIR=btc|btcx` and `PACT_USDT_BACKEND=node|electrum` (Electrum-only
 parties whose wallet comes from the seed — what Satchel ships with). All four

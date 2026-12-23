@@ -30,6 +30,7 @@ coming back) — every one on a plain Bitcoin node without an address index.
 """
 
 import os
+import shutil
 import sys
 import time
 
@@ -1306,6 +1307,99 @@ def test_gates_refuse_unpayable_swaps(h):
         desk.close()
 
 
+def rescue_from_seed(h, victim, stage, maker_sells_usdt):
+    """Seed-only rescue: one party's machine is gone for good mid-swap — its
+    data directory is DESTROYED — and a fresh install gets nothing but the
+    seed. It must find the swap on the relay, show it without touching it,
+    and only after the explicit takeover finish it on the ORIGINAL locks.
+
+    `stage` is where the swap stood at the wipe:
+      own_lock  the maker has locked, the taker not yet (maker only)
+      locked    both legs locked, nothing revealed
+      revealed  the maker has claimed; the taker's claim is still owed (taker only)
+    """
+    desk = Desk(h)
+    give, get, maker_btc, taker_btc = _usdt_pair(maker_sells_usdt)
+    start = 2 * USDT_UNITS      # a second USDT lock would show in the balance
+    try:
+        maker = desk.party("maker", maker_btc,
+                           usdt_units=start if maker_sells_usdt else 0)
+        taker = desk.party("taker", taker_btc,
+                           usdt_units=0 if maker_sells_usdt else start)
+        gone, gone_btc = (maker, maker_btc) if victim == "maker" else (taker, taker_btc)
+        btc_before = btc_balance_sat(h, EMPTY_BTC_WALLET)
+
+        sid = desk.open(maker, taker, give, get)
+        maker_locked, taker_locked = _lock_checks(
+            desk, maker, taker, sid, maker_sells_usdt, start)
+        if stage == "own_lock":
+            desk.run((maker,), maker_locked, "the maker's lock")
+            maker.rpc("tick")
+            time.sleep(1)
+        else:
+            desk.lock_both(maker, taker, maker_locked, taker_locked)
+        own_leg = "a" if victim == "maker" else "b"
+        pointer = (desk.swap(gone, sid) or {}).get(f"htlc_{own_leg}_txid")
+
+        print(f"[e2e] {victim} at `{stage}` - destroying its data directory")
+        gone.stop()
+        for attempt in range(10):   # Windows releases the dead process's handles late
+            try:
+                shutil.rmtree(gone.data_dir)
+                break
+            except PermissionError:
+                if attempt == 9:
+                    raise
+                time.sleep(0.5)
+        if stage == "revealed":
+            desk.run((maker,),
+                     lambda: desk.swap(maker, sid)["state"] == "completed",
+                     "the maker's claim")
+
+        # A fresh install on the same seed.
+        fresh = desk.party(gone.name, gone_btc, gone.mnemonic)
+        assert fresh.data_dir == gone.data_dir and fresh.tron_address == gone.tron_address
+        status = {}
+
+        def offered():
+            status.update(fresh.rpc("rescuestatus"))
+            return status["pending"] > 0
+
+        wait_until(offered, timeout=30, poll=0.5, what="the rescue being offered")
+        assert status.get("warning"), f"a pending rescue must warn about two machines: {status}"
+        rec = desk.follow(fresh, sid)       # shown, read-only
+        assert fresh.rpc("restorefromrelay")["restored"] == 0
+        assert desk.swap(fresh, sid).get("source") == "foreign", "a restore must not adopt"
+        idle = [ev["action"] for ev in fresh.tick()]
+        assert not any(a in Desk.ACTIONS for a in idle), f"acted before the takeover: {idle}"
+        del rec
+
+        desk.take_over(fresh, sid)
+        other = taker if victim == "maker" else maker
+        seen = desk.run(
+            (fresh, other),
+            lambda: all((desk.swap(p, sid) or {}).get("state") == "completed"
+                        for p in (fresh, other)),
+            "completion after the rescue")
+        assert "account-fund" not in seen[fresh.name] \
+            and "utxo-fund" not in seen[fresh.name], \
+            f"the rescued machine locked again: {seen[fresh.name]}"
+        if pointer:
+            assert desk.swap(fresh, sid).get(f"htlc_{own_leg}_txid") == pointer, \
+                "the rescued machine's own lock moved"
+        live_maker = fresh if victim == "maker" else maker
+        live_taker = fresh if victim == "taker" else taker
+        seller, buyer = ((live_maker, live_taker) if maker_sells_usdt
+                         else (live_taker, live_maker))
+        assert usdt_balance(seller) == start - USDT_UNITS, usdt_balance(seller)
+        assert usdt_balance(buyer) == USDT_UNITS, usdt_balance(buyer)
+        expect_gain(h, btc_before, "the USDT seller")
+        print(f"[e2e] rescued from the seed alone: {victim} at `{stage}`, "
+              f"{'sells' if (victim == 'maker') == maker_sells_usdt else 'buys'} USDT")
+    finally:
+        desk.close()
+
+
 def test_late_funder_aborts(h):
     """BTC is leg A, USDT-TRON is leg B. Alice locks her bitcoin, then Bob falls
     asleep past T2 — the deadline for his own lock. When he wakes up he must not
@@ -1517,20 +1611,62 @@ class GatesRefuseUnpayableSwaps(TronScenario):
         test_gates_refuse_unpayable_swaps(self.h)
 
 
+class RescueMakerOwnLockSellsUsdt(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "maker", "own_lock", True)
+
+
+class RescueMakerOwnLockSellsBtc(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "maker", "own_lock", False)
+
+
+class RescueMakerLockedSellsUsdt(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "maker", "locked", True)
+
+
+class RescueMakerLockedSellsBtc(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "maker", "locked", False)
+
+
+class RescueTakerLockedPaysBtc(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "taker", "locked", True)
+
+
+class RescueTakerLockedPaysUsdt(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "taker", "locked", False)
+
+
+class RescueTakerRevealedClaimsUsdt(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "taker", "revealed", True)
+
+
+class RescueTakerRevealedClaimsBtc(TronScenario):
+    def body(self):
+        rescue_from_seed(self.h, "taker", "revealed", False)
+
+
 SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
              SecondMachines, MakerStandbySellsUsdt, MakerStandbySellsBtc,
              TakerStandbyClaimsUsdt, TakerStandbyClaimsBtc,
              PrefundingTakeoverSellsUsdt, PrefundingTakeoverSellsBtc,
              StandbyReclaimsUsdt, WatchingStandbyReclaimsUsdt, LateStandbyReclaimsUsdt,
+             RescueMakerOwnLockSellsUsdt, RescueMakerOwnLockSellsBtc, RescueMakerLockedSellsUsdt, RescueMakerLockedSellsBtc,
+             RescueTakerLockedPaysBtc, RescueTakerLockedPaysUsdt, RescueTakerRevealedClaimsUsdt, RescueTakerRevealedClaimsBtc,
              FeeBumpsUsdtLegA, FeeBumpsUsdtLegB, RestartsUsdtLegA, RestartsUsdtLegB,
              NoGasNoLock, GatesRefuseUnpayableSwaps, WrongLocksIgnored, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
 
 # PACT_USDT_SET=smoke: one of each kind — a swap each way, the board, a
-# takeover on each side, a refund. What a pull request runs on the variants
+# takeover on each side, a rescue on each side, a refund. What a pull request runs on the variants
 # whose full suite runs nightly.
 SMOKE = [UsdtForBtc, BtcForUsdt, BoardBtcForUsdt, MakerStandbySellsBtc,
          TakerStandbyClaimsUsdt, PrefundingTakeoverSellsBtc, FeeBumpsUsdtLegA,
-         RefundUsdtLegB]
+         RescueMakerLockedSellsBtc, RescueTakerRevealedClaimsUsdt, RefundUsdtLegB]
 if os.environ.get("PACT_USDT_SET", "all") == "smoke":
     SCENARIOS = SMOKE
 if PAIR == "btcx":
