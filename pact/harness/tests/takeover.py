@@ -1187,6 +1187,163 @@ def scenario_owner_returns_after_takeover_v2(h, ep, eb):
         relay.stop()
 
 
+def _takeover_after_counterparty_refund(h, ep, eb, dead, protocol="pact-htlc-v1"):
+    """One leg already REFUNDED by the counterparty, ours still locked, and
+    only then the takeover. `dead` is the side whose machine fell out with
+    both legs funded: "maker" (its leg A stays locked while the taker reclaims
+    leg B after T2) or "taker" (its leg B stays locked while the maker, back
+    after T1, reclaims leg A).
+
+    The standby FOLLOWS the whole time, and a followed record shows `refunded`
+    as soon as EITHER leg is refunded. The takeover must still resume from the
+    chain — our own leg is locked and past its timelock — and reclaim it on
+    the original funding. An adopted record left at the display's `refunded`
+    has no refund of its own to watch and would never broadcast one."""
+    relay = NostrRelay(h.workdir)
+    maker_bx, maker_bt = multi_urls(h, ep, eb, "alice_btcx", "alice_btc")
+    taker_bx, taker_bt = multi_urls(h, ep, eb, "bob_btcx", "bob_btc")
+    dead_is_maker = dead == "maker"
+    v2 = protocol == "pact-htlc-v2"
+    tag = ("rm" if dead_is_maker else "rt") + ("2" if v2 else "")
+    ptr = "funding" if v2 else "htlc"  # the records' funding-pointer prefix
+    maker = Party(f"{tag}mk", h, h.workdir, "alice_btcx", "alice_btc",
+                  nostr_relays=relay.ws_url, auto_fund=True,
+                  auto_init=not dead_is_maker,
+                  pocx_url=maker_bx, btc_url=maker_bt)
+    taker = Party(f"{tag}tk", h, h.workdir, "bob_btcx", "bob_btc",
+                  nostr_relays=relay.ws_url, auto_fund=True,
+                  auto_init=dead_is_maker,
+                  pocx_url=taker_bx, btc_url=taker_bt)
+    if dead_is_maker:
+        standby = Party(f"{tag}sb", h, h.workdir, "alice_btcx", "alice_btc",
+                        nostr_relays=relay.ws_url, auto_fund=True, auto_init=False,
+                        pocx_url=maker_bx, btc_url=maker_bt)
+        victim, survivor = maker, taker
+    else:
+        standby = Party(f"{tag}sb", h, h.workdir, "bob_btcx", "bob_btc",
+                        nostr_relays=relay.ws_url, auto_fund=True, auto_init=False,
+                        pocx_url=taker_bx, btc_url=taker_bt)
+        victim, survivor = taker, maker
+    # Our own leg (the one the standby must reclaim) and the counterparty's.
+    own_leg, own_node = ("a", h.pocx) if dead_is_maker else ("b", h.btc)
+    try:
+        relay.start()
+        maker.start()
+        taker.start()
+        standby.start()
+        mnemonic = victim.setup_seed()
+        standby.setup_seed(mnemonic=mnemonic)
+
+        _relay_handshake(h, maker, taker, protocol, observers=(standby,))
+
+        def leg_b_on_wire():
+            t = swap_of(taker)
+            return (t is not None and t.get(f"{ptr}_b_txid") is not None
+                    and h.btc.rpc("gettxout", t[f"{ptr}_b_txid"],
+                                  t.get(f"{ptr}_b_vout") or 0) is not None)
+
+        def both_funded():
+            m = swap_of(maker)
+            return m is not None and m.get(f"{ptr}_a_txid") and leg_b_on_wire()
+
+        sid = None
+        for _ in range(60):
+            tick_all("drive", maker, taker)
+            tick_all("standby", standby)
+            if both_funded():
+                sid = swap_of(victim)["swap_id"]
+                break
+            # Mining stops once leg B is on the wire: held at 0-conf, the maker
+            # cannot claim it, so nothing is revealed before the kill.
+            if handshake_done(maker, taker) and not leg_b_on_wire():
+                mine_and_sync(h, ep, eb)
+        assert sid, "swap never reached both-legs-funded"
+        pre = swap_of(victim, sid)
+        own_txid = pre[f"{ptr}_{own_leg}_txid"]
+        own_vout = pre[f"{ptr}_{own_leg}_vout"]
+        # Leg B is still unmined: the maker has revealed nothing. Both the
+        # victim and (for a dead taker) the maker now go dark.
+        _await_follow(standby, sid, "import", others=(victim,))
+        print(f"[takeover-e2e] both legs funded — hard-killing the {dead} "
+              f"(own leg {own_leg.upper()} {own_txid[:16]})")
+        _kill(victim)
+
+        # The counterparty reclaims ITS leg: the taker after T2 (2h), the maker
+        # after T1 (4h; it was away, so it never revealed). Nobody drives ours.
+        h.advance_time((3 if dead_is_maker else 5) * 3600)
+        mine_and_sync(h, ep, eb)
+        reclaimed = False
+        for _ in range(40):
+            tick_all("counterparty-refund", survivor)
+            mine_and_sync(h, ep, eb)
+            c = swap_of(survivor, sid)
+            if c is not None and c["state"] == "refunded":
+                reclaimed = True
+                break
+        assert reclaimed, f"counterparty never refunded: {swap_of(survivor, sid)}"
+        mine_and_sync(h, ep, eb, n=3)
+        assert own_node.rpc("gettxout", own_txid, own_vout) is not None, \
+            "our leg must still be locked — nobody was driving it"
+
+        # The follower's display reaches `refunded` off the counterparty's leg.
+        shown = None
+        for _ in range(30):
+            tick_all("follow", standby)
+            shown = swap_of(standby, sid)
+            if shown is not None and shown["state"] == "refunded":
+                break
+            time.sleep(0.5)
+        assert shown is not None and shown["state"] == "refunded" \
+            and shown.get("source") == "foreign", \
+            f"follower should show refunded while still following: {shown}"
+
+        standby.rpc("takeover", sid)
+        assert swap_of(standby, sid).get("source") == "local", "takeover did not adopt"
+
+        # Past our own timelock too (T1 for the maker's leg A).
+        h.advance_time(2 * 3600)
+        events = []
+        done = False
+        for _ in range(40):
+            events += tick_all("reclaim", standby)
+            mine_and_sync(h, ep, eb)
+            s = swap_of(standby, sid)
+            spent = own_node.rpc("gettxout", own_txid, own_vout) is None
+            if (spent and s is not None and s["state"] == "refunded"
+                    and s.get(f"final_txid_{own_leg}" if v2 else "final_txid")):
+                done = True
+                break
+        assert done, (f"standby never reclaimed its own leg {own_leg.upper()} after "
+                      f"the takeover: {swap_of(standby, sid)} events={events[-12:]}")
+        assert swap_of(standby, sid)[f"{ptr}_{own_leg}_txid"] == own_txid, \
+            "standby re-funded its leg (double-fund!)"
+        print(f"[takeover-e2e] takeover after the counterparty's refund OK ({dead} "
+              f"side, {protocol}): own leg {own_leg.upper()} reclaimed on the original funding")
+    finally:
+        for p in (maker, taker, standby):
+            try:
+                p.stop()
+            except Exception:  # noqa: BLE001
+                pass
+        relay.stop()
+
+
+def scenario_maker_takeover_after_taker_refund_v1(h, ep, eb):
+    _takeover_after_counterparty_refund(h, ep, eb, "maker")
+
+
+def scenario_taker_takeover_after_maker_refund_v1(h, ep, eb):
+    _takeover_after_counterparty_refund(h, ep, eb, "taker")
+
+
+def scenario_maker_takeover_after_taker_refund_v2(h, ep, eb):
+    _takeover_after_counterparty_refund(h, ep, eb, "maker", "pact-htlc-v2")
+
+
+def scenario_taker_takeover_after_maker_refund_v2(h, ep, eb):
+    _takeover_after_counterparty_refund(h, ep, eb, "taker", "pact-htlc-v2")
+
+
 class RefundOnlyTakeoverV2(_FollowScenario):
     scenario = staticmethod(scenario_refund_only_takeover_v2)
 
@@ -1227,6 +1384,22 @@ class OwnerReturnsAfterTakeoverV2(_FollowScenario):
     scenario = staticmethod(scenario_owner_returns_after_takeover_v2)
 
 
+class MakerTakeoverAfterTakerRefundV1(_FollowScenario):
+    scenario = staticmethod(scenario_maker_takeover_after_taker_refund_v1)
+
+
+class TakerTakeoverAfterMakerRefundV1(_FollowScenario):
+    scenario = staticmethod(scenario_taker_takeover_after_maker_refund_v1)
+
+
+class MakerTakeoverAfterTakerRefundV2(_FollowScenario):
+    scenario = staticmethod(scenario_maker_takeover_after_taker_refund_v2)
+
+
+class TakerTakeoverAfterMakerRefundV2(_FollowScenario):
+    scenario = staticmethod(scenario_taker_takeover_after_maker_refund_v2)
+
+
 SCENARIOS = [
     RefundOnlyTakeoverV2,
     HotStandbyTakeoverV1,
@@ -1238,6 +1411,10 @@ SCENARIOS = [
     TakerPostRevealTakeoverV2,
     OwnerReturnsAfterTakeoverV1,
     OwnerReturnsAfterTakeoverV2,
+    MakerTakeoverAfterTakerRefundV1,
+    TakerTakeoverAfterMakerRefundV1,
+    MakerTakeoverAfterTakerRefundV2,
+    TakerTakeoverAfterMakerRefundV2,
 ]
 
 
