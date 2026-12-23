@@ -541,6 +541,25 @@ directions. No engine change was needed: the rescued record goes through the
 same takeover reading as a standby's. With Electrum-only parties the wallet
 itself is rebuilt from the seed.
 
+**On a public TRON test network** (`PACT_TRON_LIVE=1`, Nile by default;
+Bitcoin stays on regtest). The harness then uses the contracts already
+deployed there, pays TRX from one funded key only as far as an account is
+short, keeps the parties' seeds between runs (gitignored), and waits for real
+blocks. Three scenarios, run 2026-12-23, all passed:
+
+| Scenario | Result | TRX paid in fees |
+|---|---|---|
+| `LiveUsdtForBtc` (USDT is leg A) | completed in 152 s | lock 15.6, claim 4.8 |
+| `LiveBtcForUsdt` (USDT is leg B) | completed in 149 s | lock 15.9, claim 3.7 |
+| `LiveRefundUsdt` (buyer never locks) | refunded 18 s after T1 | lock + refund 21.0 |
+
+About a minute of each swap is solid-block finality of the USDT lock, and
+another minute that of the claim. Not run on every pull request: it needs a
+funded key and a public endpoint. The gas reserve the engine demands before a
+swap (about 150 TRX) is several times what a swap cost here; whether to lower
+it is a product decision for the UI work, and Nile's energy price is not
+mainnet's.
+
 **The other coin and the backend are switches** of the same suite:
 `PACT_USDT_PAIR=btc|btcx` and `PACT_USDT_BACKEND=node|electrum` (Electrum-only
 parties whose wallet comes from the seed — what Satchel ships with). All four

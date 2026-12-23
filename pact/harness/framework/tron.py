@@ -46,10 +46,29 @@ HELPER_DIR = os.path.join(binaries.REPO_DIR, "spike", "usdt-tron")
 HELPER = os.path.join(HELPER_DIR, "scripts", "regtest.mjs")
 
 
+# A PUBLIC test network instead of the local node (PACT_TRON_LIVE=1): the real
+# fee model (energy, bandwidth), real block times and real finality. There is
+# no admin API there — no instant blocks, no balance setting — so:
+#   * the contracts are the ones already deployed (defaults: the Nile
+#     deployment the engine's testnet catalog names),
+#   * TRX comes from ONE funded key (PACT_TRON_KEY_FILE, a JSON file with
+#     "privateKey"; default the spike's gitignored .nile-key.json), paid out
+#     only as far as an account is short,
+#   * mine() just waits for the network's next block.
+LIVE = os.environ.get("PACT_TRON_LIVE", "") not in ("", "0")
+LIVE_URL = "https://nile.trongrid.io"
+LIVE_CHAIN_ID = os.environ.get("PACT_TRON_CHAIN_ID", "0xcd8690dc")
+LIVE_USDT = os.environ.get("PACT_TRON_USDT", "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR")
+LIVE_HTLC = os.environ.get("PACT_TRON_HTLC", "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea")
+LIVE_BLOCK_SECS = 3
+
+
 class TronNode:
     def __init__(self, workdir, url=None):
         self.workdir = workdir
-        self.url = (url or os.environ.get("PACT_TRON_URL") or DEFAULT_URL).rstrip("/")
+        self.live = LIVE
+        self.url = (url or os.environ.get("PACT_TRON_URL")
+                    or (LIVE_URL if LIVE else DEFAULT_URL)).rstrip("/")
         self.usdt = None
         self.htlc = None
         self.deployments_file = None
@@ -79,6 +98,11 @@ class TronNode:
         return json.loads(result.stdout.strip().splitlines()[-1])
 
     def _funded_key(self):
+        if self._key is None and self.live:
+            path = os.environ.get("PACT_TRON_KEY_FILE") or os.path.join(
+                HELPER_DIR, ".nile-key.json")
+            with open(path, encoding="utf-8") as fh:
+                self._key = json.load(fh)["privateKey"]
         if self._key is None:
             with urllib.request.urlopen(self.url + "/admin/accounts-json", timeout=30) as resp:
                 self._key = json.loads(resp.read())["privateKeys"][0]
@@ -96,8 +120,18 @@ class TronNode:
         """Set an account's TRX balance outright (creating the account). The
         node's own faucet: nothing is transferred, so no pre-funded account can
         run dry however long the node lives."""
+        if self.live:
+            short = int(trx * 1_000_000) - self.trx_sun(address)
+            if short > 0:
+                self._helper("sendtrx", address, short)
+            return
         self._admin("tre_setAccountBalance", address, int(trx * 1_000_000))
         self.mine()
+
+    def trx_sun(self, address):
+        """An account's TRX balance in sun (0 for an account not yet on chain)."""
+        return self._post("/wallet/getaccount",
+                          {"address": address, "visible": True}).get("balance", 0)
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -116,23 +150,32 @@ class TronNode:
                         "`docker run -d --name tre -p 9090:9090 tronbox/tre:dev` "
                         "or point PACT_TRON_URL at it.") from e
                 time.sleep(2)
+        if self.live:
+            self.usdt, self.htlc = LIVE_USDT, LIVE_HTLC
+            self._write_deployments(LIVE_CHAIN_ID, skew=120)
+            print(f"[tron] LIVE network at {self.url}; USDT {self.usdt}, HTLC {self.htlc}; "
+                  f"funder holds {self.trx_sun(self._helper('address')['address']) / 1e6:.1f} TRX")
+            return self
         # The deployer pays for two contract creations per scenario; on a
         # long-lived node its genesis balance would not last. Top it up.
         deployer = self._helper("address")["address"]
         self.set_trx(deployer, DEPLOYER_TRX)
         deployed = self._helper("deploy")
         self.usdt, self.htlc = deployed["usdt"], deployed["htlc"]
+        self._write_deployments("tre-private", skew=0)
+        print(f"[tron] node at {self.url}; USDT {self.usdt}, HTLC {self.htlc}")
+        return self
+
+    def _write_deployments(self, chain_id, skew):
         self.deployments_file = os.path.join(self.workdir, "tron-deployments.toml")
         with open(self.deployments_file, "w", encoding="utf-8") as fh:
             fh.write(
                 f"[{COIN_ID}]\n"
-                'chain_id = "tre-private"\n'
+                f'chain_id = "{chain_id}"\n'
                 f'token_contract = "{self.usdt}"\n'
                 f'htlc_contract = "{self.htlc}"\n'
                 'finality_rule = "solid-block"\n'
-                "locktime_skew_secs = 0\n")
-        print(f"[tron] node at {self.url}; USDT {self.usdt}, HTLC {self.htlc}")
-        return self
+                f"locktime_skew_secs = {skew}\n")
 
     # -- what a party's pactd needs ----------------------------------------
 
@@ -155,7 +198,11 @@ class TronNode:
         return self.head()[1]
 
     def mine(self, blocks=1):
-        """Produce blocks now (stamped with the wall clock)."""
+        """Produce blocks now (stamped with the wall clock). On a public
+        network: wait for it to produce them."""
+        if self.live:
+            time.sleep(LIVE_BLOCK_SECS * blocks)
+            return
         self._admin("tre_mine", {"blocks": blocks})
 
     def wait_until_time(self, unix_time, slack=1):

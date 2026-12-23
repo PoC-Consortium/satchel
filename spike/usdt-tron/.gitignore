@@ -1,3 +1,4 @@
 node_modules/
 .nile-key.json
 .nile-state.json
+.nile-parties.json

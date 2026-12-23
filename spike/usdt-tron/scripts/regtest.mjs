@@ -11,8 +11,11 @@
 //   node scripts/regtest.mjs lock <host> <privkey> <usdt> <htlc> <hashlock-hex> <receiver> <usdt-units> <timelock>
 //       -> locks <usdt-units> from the key's OWN account under <hashlock-hex>,
 //          for scenarios where somebody places a lock that is not the agreed one
+//   node scripts/regtest.mjs sendtrx <host> <privkey> <to> <sun>
+//       -> pays <sun> from the key's account (a PUBLIC test network has no
+//          admin faucet; there the harness tops parties up from one funded key)
 //
-// TRX is not handled here: the harness sets balances through the node's own
+// TRX is not handled here on the private chain: the harness sets balances through the node's own
 // test-admin API (tre_setAccountBalance).
 //
 // The private key is a pre-funded account of the throwaway local node (it hands
@@ -55,7 +58,8 @@ function compile() {
 // Wait for a tx's receipt and turn an on-chain revert into a thrown error
 // (TRON's send() returns a txid at once and does not surface a revert).
 async function confirmed(tw, txid, label) {
-  for (let i = 0; i < 60; i++) {
+  // A public network answers this only some blocks later: allow two minutes.
+  for (let i = 0; i < 240; i++) {
     const info = await tw.trx.getTransactionInfo(txid).catch(() => null);
     if (info && info.blockNumber) {
       const res = info.receipt?.result;
@@ -103,9 +107,16 @@ async function lock(tw, usdtAddr, htlcAddr, hashlock, receiver, units, timelock)
   console.log(JSON.stringify({ txid, funder: me }));
 }
 
+async function sendtrx(tw, to, sun) {
+  const res = await tw.trx.sendTransaction(to, Number(sun));
+  if (!res?.result) throw new Error(`sendtrx failed: ${JSON.stringify(res)}`);
+  await confirmed(tw, res.txid ?? res.transaction?.txID, "sendtrx");
+  console.log(JSON.stringify({ to, sun: Number(sun) }));
+}
+
 const [cmd, host, pk, ...rest] = process.argv.slice(2);
 if (!cmd || !host || !pk) {
-  console.error("usage: regtest.mjs address|deploy|mint|lock <host> <privkey> …");
+  console.error("usage: regtest.mjs address|deploy|mint|lock|sendtrx <host> <privkey> …");
   process.exit(2);
 }
 const tw = new TronWeb({ fullHost: host, privateKey: pk.replace(/^0x/, "") });
@@ -114,6 +125,7 @@ try {
   else if (cmd === "deploy") await deploy(tw);
   else if (cmd === "mint") await mint(tw, ...rest);
   else if (cmd === "lock") await lock(tw, ...rest);
+  else if (cmd === "sendtrx") await sendtrx(tw, ...rest);
   else throw new Error(`unknown command ${cmd}`);
 } catch (e) {
   console.error(e?.stack || String(e));

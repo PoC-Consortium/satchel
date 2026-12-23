@@ -29,6 +29,7 @@ matrix (a standby following, taking over at every stage, and the dead machine
 coming back) — every one on a plain Bitcoin node without an address index.
 """
 
+import json
 import os
 import shutil
 import sys
@@ -43,7 +44,7 @@ from framework.node import (  # noqa: E402
     BTC_ELECTRS_ELECTRUM_PORT, BTC_ELECTRS_MONITORING_PORT, ElectrsServer)
 from framework.services import NostrRelay  # noqa: E402
 from framework.testbase import PactTestFramework, run_scenarios  # noqa: E402
-from framework.tron import COIN_ID, TronNode  # noqa: E402
+from framework.tron import COIN_ID, HELPER_DIR, LIVE, TronNode  # noqa: E402
 from framework.util import msg, swap_id_from, wait_until  # noqa: E402
 
 # Two switches pick what the USDT is swapped against and how the parties
@@ -1400,6 +1401,130 @@ def rescue_from_seed(h, victim, stage, maker_sells_usdt):
         desk.close()
 
 
+# --- a public TRON test network (PACT_TRON_LIVE=1) --------------------------
+# The same swaps against the real thing: energy and bandwidth fees, three-
+# second blocks, about a minute to finality. The parties keep their seeds
+# between runs (a gitignored file) so the TRX paid into their accounts is
+# reused, and every check is on what CHANGED, not on absolute balances.
+LIVE_PARTIES_FILE = os.path.join(HELPER_DIR, ".nile-parties.json")
+LIVE_TRX = 300          # what each party's account is topped up to
+
+
+def live_party(name, h, tron, btc_wallet):
+    seeds = {}
+    if os.path.exists(LIVE_PARTIES_FILE):
+        with open(LIVE_PARTIES_FILE, encoding="utf-8") as fh:
+            seeds = json.load(fh)
+    party = h.rig.party(name, btc_wallet, extra_coins=[tron.coin()],
+                        extra_env=tron.env(), auto_init=False).start()
+    mnemonic = party.setup_seed(mnemonic=seeds.get(name))
+    if seeds.get(name) != mnemonic:
+        seeds[name] = mnemonic
+        with open(LIVE_PARTIES_FILE, "w", encoding="utf-8") as fh:
+            json.dump(seeds, fh, indent=2)
+    h.rig.fund(party)
+    party.tron_address = party.rpc("getnewaddress", COIN_ID)["address"]
+    tron.fund(party.tron_address, trx=LIVE_TRX)
+    return party
+
+
+def live_swap(h, usdt_is_leg_a):
+    """One complete swap with the USDT leg on the public test network."""
+    assert LIVE, "set PACT_TRON_LIVE=1 (and see framework/tron.py) to run this"
+    tron = TronNode(h.workdir).start()
+    alice = live_party("live-usdt-seller" if usdt_is_leg_a else "live-usdt-buyer", h, tron,
+                       EMPTY_BTC_WALLET if usdt_is_leg_a else FUNDED_BTC_WALLET)
+    bob = live_party("live-usdt-buyer" if usdt_is_leg_a else "live-usdt-seller", h, tron,
+                     FUNDED_BTC_WALLET if usdt_is_leg_a else EMPTY_BTC_WALLET)
+    seller, buyer = (alice, bob) if usdt_is_leg_a else (bob, alice)
+    try:
+        had = usdt_balance(seller)
+        tron.fund(seller.tron_address, usdt_units=USDT_UNITS)
+        wait_until(lambda: usdt_balance(seller) >= had + USDT_UNITS, timeout=180, poll=3,
+                   what="the minted USDT showing in the seller's wallet")
+        usdt0 = {p.name: usdt_balance(p) for p in (seller, buyer)}
+        trx0 = {p.name: tron.trx_sun(p.tron_address) for p in (seller, buyer)}
+        btc_before = btc_balance_sat(h)
+
+        t2, t1 = timelocks(h, tron)
+        give, get = f"{COIN_ID}:{USDT}", OTHER
+        if not usdt_is_leg_a:
+            give, get = get, give
+        handshake(h, alice, bob, give, get, t1, t2, "live")
+
+        started = time.time()
+        states = None
+        while True:
+            for p in (alice, bob):
+                p.tick()
+            h.rig.mine()
+            tron.mine()
+            now = (state(alice), state(bob))
+            if now != states:
+                states = now
+                print(f"[live] +{time.time() - started:4.0f}s  alice={now[0]} bob={now[1]}")
+            if now == ("completed", "completed"):
+                break
+            assert time.time() - started < 25 * 60, f"no completion in 25 minutes: {now}"
+
+        took = time.time() - started
+        assert usdt_balance(seller) == usdt0[seller.name] - USDT_UNITS, usdt_balance(seller)
+        assert usdt_balance(buyer) == usdt0[buyer.name] + USDT_UNITS, usdt_balance(buyer)
+        expect_gain(h, btc_before, "the USDT seller")
+        spent = {p.name: (trx0[p.name] - tron.trx_sun(p.tron_address)) / 1e6
+                 for p in (seller, buyer)}
+        print(f"[live] swap completed in {took:.0f}s (USDT is leg "
+              f"{'A' if usdt_is_leg_a else 'B'}). TRX paid in network fees: "
+              f"seller (locks) {spent[seller.name]:.3f}, buyer (claims) {spent[buyer.name]:.3f}")
+    finally:
+        alice.stop()
+        bob.stop()
+
+
+def live_refund(h):
+    """The way out, on the public test network: the USDT seller locks, the
+    buyer never does, and after the timelock — on the network's own clock,
+    with real finality — the seller takes the USDT back from the contract."""
+    assert LIVE, "set PACT_TRON_LIVE=1 (and see framework/tron.py) to run this"
+    tron = TronNode(h.workdir).start()
+    seller = live_party("live-usdt-seller", h, tron, EMPTY_BTC_WALLET)
+    buyer = live_party("live-usdt-buyer", h, tron, FUNDED_BTC_WALLET)
+    try:
+        had = usdt_balance(seller)
+        tron.fund(seller.tron_address, usdt_units=USDT_UNITS)
+        wait_until(lambda: usdt_balance(seller) >= had + USDT_UNITS, timeout=180, poll=3,
+                   what="the minted USDT showing in the seller's wallet")
+        usdt0 = usdt_balance(seller)
+        trx0 = tron.trx_sun(seller.tron_address)
+
+        t2, t1 = timelocks(h, tron, t2_in=300, gap=240)
+        handshake(h, seller, buyer, f"{COIN_ID}:{USDT}", OTHER, t1, t2, "liverf")
+        started = time.time()
+
+        def locked():
+            seller.tick()
+            tron.mine()
+            return usdt_balance(seller) == usdt0 - USDT_UNITS
+
+        wait_until(locked, timeout=240, poll=1, what="the seller's USDT lock")
+        print(f"[live] +{time.time() - started:4.0f}s  USDT locked; the buyer stays away; "
+              f"waiting for T1 (in {t1 - time.time():.0f}s)")
+        tron.wait_until_time(t1)
+
+        def refunded():
+            seller.tick()
+            tron.mine()
+            return state(seller) == "refunded" and usdt_balance(seller) == usdt0
+
+        wait_until(refunded, timeout=600, poll=1, what="the seller's USDT refund")
+        spent = (trx0 - tron.trx_sun(seller.tron_address)) / 1e6
+        print(f"[live] refund completed {time.time() - t1:.0f}s after T1. "
+              f"TRX paid in network fees for lock + refund: {spent:.3f}")
+    finally:
+        seller.stop()
+        buyer.stop()
+
+
 def test_late_funder_aborts(h):
     """BTC is leg A, USDT-TRON is leg B. Alice locks her bitcoin, then Bob falls
     asleep past T2 — the deadline for his own lock. When he wakes up he must not
@@ -1651,6 +1776,21 @@ class RescueTakerRevealedClaimsBtc(TronScenario):
         rescue_from_seed(self.h, "taker", "revealed", False)
 
 
+class LiveUsdtForBtc(TronScenario):
+    def body(self):
+        live_swap(self.h, True)
+
+
+class LiveBtcForUsdt(TronScenario):
+    def body(self):
+        live_swap(self.h, False)
+
+
+class LiveRefundUsdt(TronScenario):
+    def body(self):
+        live_refund(self.h)
+
+
 SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
              SecondMachines, MakerStandbySellsUsdt, MakerStandbySellsBtc,
              TakerStandbyClaimsUsdt, TakerStandbyClaimsBtc,
@@ -1671,6 +1811,10 @@ if os.environ.get("PACT_USDT_SET", "all") == "smoke":
     SCENARIOS = SMOKE
 if PAIR == "btcx":
     SCENARIOS = [cls for cls in SCENARIOS if not cls.waits_timelock]
+# A public network has none of the local node's shortcuts the scenarios above
+# lean on (blocks on demand, balances set at will): there, only the live swaps.
+if LIVE:
+    SCENARIOS = [LiveUsdtForBtc, LiveBtcForUsdt, LiveRefundUsdt]
 
 if __name__ == "__main__":
     print(f"[e2e] USDT-TRON against {PAIR}, {BACKEND} backend")
