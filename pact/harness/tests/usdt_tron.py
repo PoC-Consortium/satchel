@@ -1106,6 +1106,46 @@ def restarts_mid_swap(h, usdt_is_leg_a):
         bob.stop()
 
 
+def test_wrong_locks_are_ignored(h):
+    """BTC is leg A, USDT-TRON leg B. Alice has locked her bitcoin and waits
+    for Bob's USDT. Locks appear on the contract under the swap's own hash and
+    for Alice — but not the agreed ones: one a single unit short, one for the
+    full amount that its funder could take back two hours early. Claiming
+    either would reveal the secret and cost Alice her bitcoin for less than
+    was agreed (or for nothing). She must not move. When Bob's real lock
+    arrives the swap completes as if the others were not there."""
+    tron = TronNode(h.workdir).start()
+    alice = tron_party("alice", h, tron, FUNDED_BTC_WALLET)  # sells BTC for USDT
+    bob = tron_party("bob", h, tron, EMPTY_BTC_WALLET)       # sells USDT for BTC
+    try:
+        tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
+        t2, t1 = timelocks(h, tron, t2_in=4 * 3600)
+        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "wl")
+        drive(h, tron, (alice,), lambda: state(alice) == "funded_a", "Alice's BTC lock")
+        hashlock = alice.rpc("listswaps")[0]["hash_h"]
+
+        tron.foreign_lock(hashlock, alice.tron_address, USDT_UNITS - 1, t2)
+        tron.foreign_lock(hashlock, alice.tron_address, USDT_UNITS, t2 - 2 * 3600)
+        for _ in range(5):
+            events = alice.tick()
+            assert not any("redeem" in e["action"] or e["action"] == "funded-b"
+                           for e in events), f"Alice acted on a lock that is not Bob's: {events}"
+            h.btc.generate(1, FUNDED_BTC_WALLET)
+            tron.mine()
+        assert state(alice) == "funded_a", state(alice)
+        assert usdt_balance(alice) == 0, usdt_balance(alice)
+
+        drive(h, tron, (alice, bob),
+              lambda: state(alice) == "completed" and state(bob) == "completed",
+              "the swap on Bob's real lock")
+        assert usdt_balance(alice) == USDT_UNITS, usdt_balance(alice)
+        assert usdt_balance(bob) == 0, usdt_balance(bob)
+        print("[e2e] locks with other terms ignored; swap completed on the agreed lock")
+    finally:
+        alice.stop()
+        bob.stop()
+
+
 def test_late_funder_aborts(h):
     """BTC is leg A, USDT-TRON is leg B. Alice locks her bitcoin, then Bob falls
     asleep past T2 — the deadline for his own lock. When he wakes up he must not
@@ -1278,13 +1318,18 @@ class RestartsUsdtLegB(TronScenario):
         restarts_mid_swap(self.h, False)
 
 
+class WrongLocksIgnored(TronScenario):
+    def run_test(self):
+        test_wrong_locks_are_ignored(self.h)
+
+
 SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
              SecondMachines, MakerStandbySellsUsdt, MakerStandbySellsBtc,
              TakerStandbyClaimsUsdt, TakerStandbyClaimsBtc,
              PrefundingTakeoverSellsUsdt, PrefundingTakeoverSellsBtc,
              StandbyReclaimsUsdt, WatchingStandbyReclaimsUsdt, LateStandbyReclaimsUsdt,
              FeeBumpsUsdtLegA, FeeBumpsUsdtLegB, RestartsUsdtLegA, RestartsUsdtLegB,
-             NoGasNoLock, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
+             NoGasNoLock, WrongLocksIgnored, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
 
 if __name__ == "__main__":
     run_scenarios(SCENARIOS)

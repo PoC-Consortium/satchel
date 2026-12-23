@@ -527,6 +527,10 @@ The fee nurses of the Bitcoin leg have their scenarios too (`FeeBumpsUsdtLegA`,
 higher fee while held out of a block, and the swap completes on the
 replacements.
 
+`WrongLocksIgnored`: locks under the swap's own hash, for the right receiver,
+but a unit short or refundable early, do not make the secret's holder move —
+the contract keys a lock by ALL its terms, so only the agreed one is ever seen.
+
 **Still open:**
 - A takeover is refused when our OWN Bitcoin lock cannot be shown (pruned node
   or another wallet), and when the counterparty claimed our lock but the

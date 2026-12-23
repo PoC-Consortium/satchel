@@ -175,3 +175,10 @@ class TronNode:
             self.set_trx(address, trx)
         if usdt_units:
             self._helper("mint", self.usdt, address, usdt_units)
+
+    def foreign_lock(self, hashlock_hex, receiver, usdt_units, timelock):
+        """Somebody else (the node's own test account) locks `usdt_units` under
+        `hashlock_hex` for `receiver` — a lock that is NOT the one two parties
+        agreed on, whatever its terms. Returns the lock transaction's id."""
+        return self._helper("lock", self.usdt, self.htlc, hashlock_hex, receiver,
+                            usdt_units, timelock)["txid"]

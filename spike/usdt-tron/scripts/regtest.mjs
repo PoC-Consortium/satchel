@@ -8,6 +8,9 @@
 //       -> prints {"usdt":"T…","htlc":"T…"}
 //   node scripts/regtest.mjs mint <host> <privkey> <usdt> <to> <usdt-units>
 //       -> mints <usdt-units> mock USDT (base units) to <to>
+//   node scripts/regtest.mjs lock <host> <privkey> <usdt> <htlc> <hashlock-hex> <receiver> <usdt-units> <timelock>
+//       -> locks <usdt-units> from the key's OWN account under <hashlock-hex>,
+//          for scenarios where somebody places a lock that is not the agreed one
 //
 // TRX is not handled here: the harness sets balances through the node's own
 // test-admin API (tre_setAccountBalance).
@@ -86,9 +89,23 @@ async function mint(tw, usdtAddr, to, units) {
   console.log(JSON.stringify({ to, usdt: bal.toString() }));
 }
 
+async function lock(tw, usdtAddr, htlcAddr, hashlock, receiver, units, timelock) {
+  const { htlc, usdt } = compile();
+  const me = tw.defaultAddress.base58;
+  const token = await tw.contract(usdt.abi, usdtAddr);
+  await confirmed(tw, await token.mint(me, units).send({ feeLimit: FEE_LIMIT }), "mint");
+  await confirmed(tw, await token.approve(htlcAddr, units).send({ feeLimit: FEE_LIMIT }), "approve");
+  const escrow = await tw.contract(htlc.abi, htlcAddr);
+  const txid = await escrow
+    .newSwap("0x" + hashlock.replace(/^0x/, ""), receiver, units, timelock)
+    .send({ feeLimit: FEE_LIMIT });
+  await confirmed(tw, txid, "newSwap");
+  console.log(JSON.stringify({ txid, funder: me }));
+}
+
 const [cmd, host, pk, ...rest] = process.argv.slice(2);
 if (!cmd || !host || !pk) {
-  console.error("usage: regtest.mjs address|deploy|mint <host> <privkey> …");
+  console.error("usage: regtest.mjs address|deploy|mint|lock <host> <privkey> …");
   process.exit(2);
 }
 const tw = new TronWeb({ fullHost: host, privateKey: pk.replace(/^0x/, "") });
@@ -96,6 +113,7 @@ try {
   if (cmd === "address") console.log(JSON.stringify({ address: tw.defaultAddress.base58 }));
   else if (cmd === "deploy") await deploy(tw);
   else if (cmd === "mint") await mint(tw, ...rest);
+  else if (cmd === "lock") await lock(tw, ...rest);
   else throw new Error(`unknown command ${cmd}`);
 } catch (e) {
   console.error(e?.stack || String(e));
