@@ -13,7 +13,10 @@ Needs, beyond the usual harness binaries:
 
 It is therefore NOT part of the default sweep (test_runner.py); run it directly:
 
-  python tests/usdt_tron.py --no-build [--filter SUBSTR] [--keep]
+  python tests/usdt_tron.py --no-build [--filter SUBSTR] [--shard I/N] [--keep]
+
+Environment switches (see below): PACT_USDT_PAIR, PACT_USDT_BACKEND,
+PACT_USDT_SET.
 
 Clocks: the TRON chain runs on the wall clock (it has no mocktime), so these
 scenarios put the BTC node on the wall clock too (`btc_wall_clock`) — timelocks
@@ -33,27 +36,111 @@ import time
 sys.path.insert(0, os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
 
+from framework.binaries import find_btc_electrs  # noqa: E402
 from framework.daemon import Party  # noqa: E402
+from framework.node import (  # noqa: E402
+    BTC_ELECTRS_ELECTRUM_PORT, BTC_ELECTRS_MONITORING_PORT, ElectrsServer)
 from framework.services import NostrRelay  # noqa: E402
 from framework.testbase import PactTestFramework, run_scenarios  # noqa: E402
 from framework.tron import COIN_ID, TronNode  # noqa: E402
 from framework.util import msg, swap_id_from, wait_until  # noqa: E402
 
+# Two switches pick what the USDT is swapped against and how the parties
+# reach that chain. The defaults are the hardest shape for a second machine:
+# Bitcoin on an own node without an address index.
+#   PACT_USDT_PAIR     btc (default) | btcx
+#   PACT_USDT_BACKEND  node (default) | electrum — Electrum-only parties, the
+#                      wallet derived from the seed (what Satchel ships with)
+PAIR = os.environ.get("PACT_USDT_PAIR", "btc")
+BACKEND = os.environ.get("PACT_USDT_BACKEND", "node")
+assert PAIR in ("btc", "btcx") and BACKEND in ("node", "electrum"), (PAIR, BACKEND)
+
 USDT = "25"               # the USDT leg, whole tokens …
 USDT_UNITS = 25_000_000   # … and in base units (6 decimals)
-BTC = "0.001"
-BTC_SAT = 100_000
+BTC = "0.001" if PAIR == "btc" else "1.0"     # the other leg ("Bitcoin" below,
+BTC_SAT = round(float(BTC) * 1e8)             # whichever coin PAIR names)
+OTHER = f"{PAIR}:{BTC}"
 FUNDED_BTC_WALLET = "bob_btc"     # the harness's funded BTC wallet
 EMPTY_BTC_WALLET = "alice_btc"
 START_TRX = 500                   # gas money for each party's TRON account
 
 
+class Rig:
+    """The Bitcoin-style side of a scenario (`h.rig`): the node that mines the
+    other leg, and how a party reaches that chain."""
+
+    def __init__(self, h):
+        self.h = h
+        self.node = h.btc if PAIR == "btc" else h.pocx
+        self.miner = FUNDED_BTC_WALLET if PAIR == "btc" else "alice_btcx"
+        self.electrs = None
+        self.receivers = []     # parties whose wallet starts empty
+
+    def start(self):
+        if BACKEND != "electrum":
+            return
+        if PAIR == "btc":
+            self.electrs = ElectrsServer(
+                self.h.workdir, self.node,
+                electrum_port=BTC_ELECTRS_ELECTRUM_PORT,
+                monitoring_port=BTC_ELECTRS_MONITORING_PORT,
+                network="testnet", binary=find_btc_electrs(), name="btc-electrs")
+        else:
+            self.electrs = ElectrsServer(self.h.workdir, self.node)
+        self.electrs.start()
+        self.sync()
+
+    def stop(self):
+        if self.electrs is not None:
+            self.electrs.stop()
+
+    def sync(self):
+        if self.electrs is not None:
+            self.electrs.wait_synced(self.node.rpc("getblockcount"))
+
+    def mine(self, blocks=1):
+        self.node.generate(blocks, self.miner)
+        self.sync()
+
+    def party(self, name, btc_wallet, **kwargs):
+        """A pactd on the wallets of `btc_wallet`'s owner, not yet started."""
+        pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
+        if self.electrs is not None:
+            kwargs["btc_url" if PAIR == "btc" else "pocx_url"] = self.electrs.url
+        p = Party(name, self.h, self.h.workdir, pocx_wallet, btc_wallet, **kwargs)
+        p.funded = btc_wallet == FUNDED_BTC_WALLET
+        if not p.funded:
+            self.receivers.append(p)
+        return p
+
+    def fund(self, party):
+        """Electrum-only: a seller's seed wallet starts empty — pay into it
+        from the node's funded wallet. (On a node the wallet IS the funded
+        one.) Call once the party has its seed."""
+        if self.electrs is None or not party.funded:
+            return
+        address = party.rpc("getnewaddress", PAIR)["address"]
+        self.node.rpc("sendtoaddress", address, float(BTC) * 20, wallet=self.miner)
+        self.mine()
+        wait_until(lambda: party.rpc("getbalance", PAIR)["balance_sat"] > 0,
+                   timeout=60, poll=0.5, what=f"{party.name}'s wallet funding")
+
+    def receiver_balance(self):
+        """What the party that starts with an empty wallet holds now — read
+        through whichever of its machines is alive."""
+        if self.electrs is None:
+            wallet = EMPTY_BTC_WALLET if PAIR == "btc" else "bob_btcx"
+            return round(float(self.node.rpc("getbalance", wallet=wallet)) * 1e8)
+        live = next(p for p in self.receivers if p.proc is not None)
+        return live.rpc("getbalance", PAIR)["balance_sat"]
+
+
 def tron_party(name, h, tron, btc_wallet, trx=START_TRX, **kwargs):
     """A party with BTC and USDT-TRON attached. Its TRON account is funded with
     gas (TRX) only; USDT goes to whoever sells it."""
-    pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
-    party = Party(name, h, h.workdir, pocx_wallet, btc_wallet,
-                  extra_coins=[tron.coin()], extra_env=tron.env(), **kwargs).start()
+    party = h.rig.party(name, btc_wallet, extra_coins=[tron.coin()],
+                        extra_env=tron.env(), **kwargs).start()
+    h.rig.fund(party)
     party.tron_address = party.rpc("getnewaddress", COIN_ID)["address"]
     if trx:
         tron.fund(party.tron_address, trx=trx)
@@ -64,8 +151,21 @@ def usdt_balance(party):
     return party.rpc("getbalance", COIN_ID)["balance_sat"]
 
 
-def btc_balance_sat(h, wallet):
-    return round(float(h.btc.rpc("getbalance", wallet=wallet)) * 1e8)
+def btc_balance_sat(h, _wallet=None):
+    """The balance of the party whose Bitcoin wallet starts empty."""
+    return h.rig.receiver_balance()
+
+
+def expect_gain(h, before, what, slack=20_000):
+    """The empty-wallet party received the Bitcoin leg, less the claim's fee.
+    An Electrum-only wallet learns of it at its own sync cadence."""
+    def gained():
+        return h.rig.receiver_balance() - before
+
+    if BACKEND == "electrum":
+        wait_until(lambda: gained() >= BTC_SAT - slack, timeout=90, poll=1,
+                   what=f"{what}'s wallet showing the Bitcoin")
+    assert BTC_SAT - slack <= gained() <= BTC_SAT, f"{what} gained {gained()} sat"
 
 
 def state(party):
@@ -74,7 +174,7 @@ def state(party):
 
 def timelocks(h, tron, t2_in=2 * 3600, gap=2 * 3600):
     """(t2, t1) after both clocks: the BTC mock clock and the TRON wall clock."""
-    now = max(int(h.btc.rpc("getblockchaininfo")["time"]), tron.now())
+    now = max(int(h.rig.node.rpc("getblockchaininfo")["time"]), tron.now())
     return now + t2_in, now + t2_in + gap
 
 
@@ -94,7 +194,7 @@ def drive(h, tron, parties, done, what, rounds=40):
     for _ in range(rounds):
         for party in parties:
             party.tick()
-        h.btc.generate(1, FUNDED_BTC_WALLET)
+        h.rig.mine()
         tron.mine()
         if done():
             return
@@ -108,9 +208,9 @@ def wait_past(h, tron, unix_time):
     block time, and Bitcoin's median time (12 blocks stamped at the wall clock
     carry the median there)."""
     tron.wait_until_time(unix_time)
-    h.btc.set_mocktime(int(time.time()))
-    h.btc.generate(12, FUNDED_BTC_WALLET)
-    assert h.btc.median_time() > unix_time and tron.now() > unix_time
+    h.rig.node.set_mocktime(int(time.time()))
+    h.rig.mine(12)
+    assert h.rig.node.median_time() > unix_time and tron.now() > unix_time
 
 
 def test_usdt_for_btc(h):
@@ -126,15 +226,14 @@ def test_usdt_for_btc(h):
         btc_before = btc_balance_sat(h, EMPTY_BTC_WALLET)
 
         t2, t1 = timelocks(h, tron)
-        handshake(h, alice, bob, f"{COIN_ID}:{USDT}", f"btc:{BTC}", t1, t2, "ua")
+        handshake(h, alice, bob, f"{COIN_ID}:{USDT}", OTHER, t1, t2, "ua")
         drive(h, tron, (alice, bob),
               lambda: state(alice) == "completed" and state(bob) == "completed",
               "USDT-for-BTC swap")
 
         assert usdt_balance(alice) == 0, usdt_balance(alice)
         assert usdt_balance(bob) == USDT_UNITS, usdt_balance(bob)
-        gained = btc_balance_sat(h, EMPTY_BTC_WALLET) - btc_before
-        assert BTC_SAT - 20_000 <= gained <= BTC_SAT, f"alice gained {gained} sat"
+        expect_gain(h, btc_before, "alice", slack=20_000)
         print("[e2e] USDT-for-BTC swap OK")
     finally:
         alice.stop()
@@ -152,15 +251,14 @@ def test_btc_for_usdt(h):
         btc_before = btc_balance_sat(h, EMPTY_BTC_WALLET)
 
         t2, t1 = timelocks(h, tron)
-        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "bu")
+        handshake(h, alice, bob, OTHER, f"{COIN_ID}:{USDT}", t1, t2, "bu")
         drive(h, tron, (alice, bob),
               lambda: state(alice) == "completed" and state(bob) == "completed",
               "BTC-for-USDT swap")
 
         assert usdt_balance(alice) == USDT_UNITS, usdt_balance(alice)
         assert usdt_balance(bob) == 0, usdt_balance(bob)
-        gained = btc_balance_sat(h, EMPTY_BTC_WALLET) - btc_before
-        assert BTC_SAT - 20_000 <= gained <= BTC_SAT, f"bob gained {gained} sat"
+        expect_gain(h, btc_before, "bob", slack=20_000)
         print("[e2e] BTC-for-USDT swap OK")
     finally:
         alice.stop()
@@ -182,7 +280,7 @@ def test_refunds_usdt_leg_b(h):
     try:
         tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
         t2, t1 = timelocks(h, tron, t2_in=90, gap=60)
-        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "rb")
+        handshake(h, alice, bob, OTHER, f"{COIN_ID}:{USDT}", t1, t2, "rb")
         # Bob funds last in a round, so Alice has not yet seen his lock.
         drive(h, tron, (alice, bob), lambda: state(bob) == "funded_b", "both legs funded")
         assert usdt_balance(bob) == 0, "Bob's USDT is locked in the contract"
@@ -221,7 +319,7 @@ def test_refunds_usdt_leg_a(h):
     try:
         tron.fund(alice.tron_address, usdt_units=USDT_UNITS)
         t2, t1 = timelocks(h, tron, t2_in=90, gap=60)
-        handshake(h, alice, bob, f"{COIN_ID}:{USDT}", f"btc:{BTC}", t1, t2, "ra")
+        handshake(h, alice, bob, f"{COIN_ID}:{USDT}", OTHER, t1, t2, "ra")
         drive(h, tron, (alice, bob), lambda: state(bob) == "funded_b", "both legs funded")
         assert usdt_balance(alice) == 0, "Alice's USDT is locked in the contract"
         assert time.time() < t2, "setup overran T2 — the scenario proves nothing"
@@ -277,7 +375,7 @@ def board_swap(h, give, get, maker_btc, taker_btc, usdt_to, label):
         def completed():
             for party in (maker, taker):
                 party.tick()
-            h.btc.generate(1, FUNDED_BTC_WALLET)
+            h.rig.mine()
             tron.mine()
             return all(any(s["state"] == "completed" for s in p.rpc("listswaps"))
                        for p in (maker, taker))
@@ -294,13 +392,13 @@ def board_swap(h, give, get, maker_btc, taker_btc, usdt_to, label):
 
 def test_board_usdt_for_btc(h):
     """The maker offers USDT for BTC on the board (USDT-TRON is leg A)."""
-    board_swap(h, f"{COIN_ID}:{USDT}", f"btc:{BTC}", EMPTY_BTC_WALLET,
+    board_swap(h, f"{COIN_ID}:{USDT}", OTHER, EMPTY_BTC_WALLET,
                FUNDED_BTC_WALLET, "taker", "board swap, maker sells USDT")
 
 
 def test_board_btc_for_usdt(h):
     """The maker offers BTC for USDT on the board (USDT-TRON is leg B)."""
-    board_swap(h, f"btc:{BTC}", f"{COIN_ID}:{USDT}", FUNDED_BTC_WALLET,
+    board_swap(h, OTHER, f"{COIN_ID}:{USDT}", FUNDED_BTC_WALLET,
                EMPTY_BTC_WALLET, "maker", "board swap, maker sells BTC")
 
 
@@ -314,13 +412,14 @@ def test_second_machines(h):
     relay.start()
 
     def party(name, btc_wallet, mnemonic=None):
-        pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
-        p = Party(name, h, h.workdir, pocx_wallet, btc_wallet,
-                  extra_coins=[tron.coin()], extra_env=tron.env(),
-                  nostr_relays=relay.ws_url, auto_fund=True,
-                  auto_init=False).start()
+        p = h.rig.party(name, btc_wallet,
+                        extra_coins=[tron.coin()], extra_env=tron.env(),
+                        nostr_relays=relay.ws_url, auto_fund=True,
+                        auto_init=False).start()
         parties.append(p)
         p.mnemonic = p.setup_seed(mnemonic=mnemonic)
+        if mnemonic is None:
+            h.rig.fund(p)
         p.tron_address = p.rpc("getnewaddress", COIN_ID)["address"]
         return p
 
@@ -339,7 +438,7 @@ def test_second_machines(h):
         tron.fund(maker.tron_address, usdt_units=USDT_UNITS, trx=START_TRX)
         tron.fund(taker.tron_address, trx=START_TRX)
 
-        offer_id = maker.rpc("boardpostoffer", f"{COIN_ID}:{USDT}", f"btc:{BTC}",
+        offer_id = maker.rpc("boardpostoffer", f"{COIN_ID}:{USDT}", OTHER,
                              4 * 3600, 2 * 3600, "pact-htlc-v1")["offer_id"]
 
         def offer_seen():
@@ -391,7 +490,7 @@ def test_second_machines(h):
             taker_sb.tick()
             maker_sb.tick()
             watched.append(swap_of(maker_sb, sid) is not None)
-            h.btc.generate(1, FUNDED_BTC_WALLET)
+            h.rig.mine()
             tron.mine()
             return all(s is not None and s["state"] == "completed"
                        for s in (swap_of(maker, sid), swap_of(taker_sb, sid)))
@@ -404,7 +503,7 @@ def test_second_machines(h):
 
         def let_go():
             maker_sb.tick()
-            h.btc.generate(1, FUNDED_BTC_WALLET)
+            h.rig.mine()
             tron.mine()
             return swap_of(maker_sb, sid) is None
 
@@ -432,13 +531,14 @@ def test_standby_reclaims_usdt(h):
     relay.start()
 
     def party(name, btc_wallet, mnemonic=None):
-        pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
-        p = Party(name, h, h.workdir, pocx_wallet, btc_wallet,
-                  extra_coins=[tron.coin()], extra_env=tron.env(),
-                  nostr_relays=relay.ws_url, auto_fund=True,
-                  auto_init=False).start()
+        p = h.rig.party(name, btc_wallet,
+                        extra_coins=[tron.coin()], extra_env=tron.env(),
+                        nostr_relays=relay.ws_url, auto_fund=True,
+                        auto_init=False).start()
         parties.append(p)
         p.mnemonic = p.setup_seed(mnemonic=mnemonic)
+        if mnemonic is None:
+            h.rig.fund(p)
         p.tron_address = p.rpc("getnewaddress", COIN_ID)["address"]
         return p
 
@@ -459,7 +559,7 @@ def test_standby_reclaims_usdt(h):
         tron.fund(taker.tron_address, trx=START_TRX)
 
         t1_in, t2_in = 300, 180
-        offer_id = maker.rpc("boardpostoffer", f"{COIN_ID}:{USDT}", f"btc:{BTC}",
+        offer_id = maker.rpc("boardpostoffer", f"{COIN_ID}:{USDT}", OTHER,
                              t1_in, t2_in, "pact-htlc-v1")["offer_id"]
 
         def offer_seen():
@@ -506,7 +606,7 @@ def test_standby_reclaims_usdt(h):
 
         def reclaimed():
             standby.tick()
-            h.btc.generate(1, FUNDED_BTC_WALLET)
+            h.rig.mine()
             tron.mine()
             return (swap_of(standby, sid)["state"] == "refunded"
                     and usdt_balance(standby) == USDT_UNITS)
@@ -539,13 +639,14 @@ class Desk:
         self.parties = []
 
     def party(self, name, btc_wallet, mnemonic=None, usdt_units=0, trx=START_TRX):
-        pocx_wallet = "alice_btcx" if btc_wallet == FUNDED_BTC_WALLET else "bob_btcx"
-        p = Party(name, self.h, self.h.workdir, pocx_wallet, btc_wallet,
-                  extra_coins=[self.tron.coin()], extra_env=self.tron.env(),
-                  nostr_relays=self.relay.ws_url, auto_fund=True,
-                  auto_init=False).start()
+        p = self.h.rig.party(name, btc_wallet,
+                             extra_coins=[self.tron.coin()], extra_env=self.tron.env(),
+                             nostr_relays=self.relay.ws_url, auto_fund=True,
+                             auto_init=False).start()
         self.parties.append(p)
         p.mnemonic = p.setup_seed(mnemonic=mnemonic)
+        if mnemonic is None:
+            self.h.rig.fund(p)
         p.tron_address = p.rpc("getnewaddress", COIN_ID)["address"]
         if mnemonic is None:
             self.tron.fund(p.tron_address, usdt_units=usdt_units, trx=trx)
@@ -556,7 +657,7 @@ class Desk:
 
     def mine(self, btc=True):
         if btc:
-            self.h.btc.generate(1, FUNDED_BTC_WALLET)
+            self.h.rig.mine()
         self.tron.mine()
 
     def open(self, maker, taker, give, get, t1_in=4 * 3600, t2_in=2 * 3600):
@@ -661,8 +762,8 @@ class Desk:
 def _usdt_pair(maker_sells_usdt):
     """(give, get, maker's BTC wallet, taker's BTC wallet) of a board offer."""
     if maker_sells_usdt:
-        return f"{COIN_ID}:{USDT}", f"btc:{BTC}", EMPTY_BTC_WALLET, FUNDED_BTC_WALLET
-    return f"btc:{BTC}", f"{COIN_ID}:{USDT}", FUNDED_BTC_WALLET, EMPTY_BTC_WALLET
+        return f"{COIN_ID}:{USDT}", OTHER, EMPTY_BTC_WALLET, FUNDED_BTC_WALLET
+    return OTHER, f"{COIN_ID}:{USDT}", FUNDED_BTC_WALLET, EMPTY_BTC_WALLET
 
 
 def _lock_checks(desk, maker, taker, sid, maker_sells_usdt, seller_start):
@@ -721,8 +822,7 @@ def maker_standby_completes(h, maker_sells_usdt):
         assert usdt_balance(seller) == start - USDT_UNITS, usdt_balance(seller)
         receiver = taker if maker_sells_usdt else standby
         assert usdt_balance(receiver) == USDT_UNITS, usdt_balance(receiver)
-        gained = btc_balance_sat(h, EMPTY_BTC_WALLET) - btc_before
-        assert BTC_SAT - 20_000 <= gained <= BTC_SAT, f"the USDT seller gained {gained} sat"
+        expect_gain(h, btc_before, "the USDT seller", slack=20_000)
 
         # The owner returns on its old data directory.
         for _ in range(3):
@@ -798,8 +898,7 @@ def taker_standby_claims_after_reveal(h, maker_sells_usdt):
             assert usdt_balance(maker) == 0, usdt_balance(maker)
         else:
             assert usdt_balance(maker) == USDT_UNITS, usdt_balance(maker)
-            gained = btc_balance_sat(h, EMPTY_BTC_WALLET) - btc_before
-            assert BTC_SAT - 20_000 <= gained <= BTC_SAT, f"the standby gained {gained} sat"
+            expect_gain(h, btc_before, "the standby", slack=20_000)
         print("[e2e] taker's standby claimed after the reveal "
               f"({'USDT from the contract' if maker_sells_usdt else 'the Bitcoin lock'})")
     finally:
@@ -937,15 +1036,18 @@ def prefunding_takeover(h, maker_sells_usdt):
         desk.kill(maker)
         desk.tron.set_trx(maker.tron_address, START_TRX)
 
-        if maker_sells_usdt:
+        # An Electrum server has the address history a plain node lacks: there
+        # "never locked" is provable for a Bitcoin lock too.
+        if maker_sells_usdt or BACKEND == "electrum":
             desk.take_over(standby, sid)
             desk.run((standby, taker),
                      lambda: all((desk.swap(p, sid) or {}).get("state") == "completed"
                                  for p in (standby, taker)),
                      "completion after the pre-funding takeover")
-            assert usdt_balance(standby) == start - USDT_UNITS, usdt_balance(standby)
-            assert usdt_balance(taker) == USDT_UNITS, usdt_balance(taker)
-            print("[e2e] pre-funding takeover: the standby locked the USDT once "
+            seller, buyer = (standby, taker) if maker_sells_usdt else (taker, standby)
+            assert usdt_balance(seller) == start - USDT_UNITS, usdt_balance(seller)
+            assert usdt_balance(buyer) == USDT_UNITS, usdt_balance(buyer)
+            print("[e2e] pre-funding takeover: the standby locked once "
                   "and the swap completed")
             return
 
@@ -988,7 +1090,7 @@ def fee_bumps(h, usdt_is_leg_a):
         tron.fund((alice if usdt_is_leg_a else bob).tron_address, usdt_units=USDT_UNITS)
         btc_before = btc_balance_sat(h, EMPTY_BTC_WALLET)
         t2, t1 = timelocks(h, tron)
-        give, get = f"{COIN_ID}:{USDT}", f"btc:{BTC}"
+        give, get = f"{COIN_ID}:{USDT}", OTHER
         if not usdt_is_leg_a:
             give, get = get, give
         handshake(h, alice, bob, give, get, t1, t2, "fb")
@@ -1002,7 +1104,7 @@ def fee_bumps(h, usdt_is_leg_a):
                 other.tick()
                 tron.mine()
                 if mine_btc:
-                    h.btc.generate(1, FUNDED_BTC_WALLET)
+                    h.rig.mine()
             raise AssertionError(f"{what}: no `{action}` from {party.name}")
 
         def pointer():
@@ -1032,8 +1134,7 @@ def fee_bumps(h, usdt_is_leg_a):
         seller = alice if usdt_is_leg_a else bob
         buyer = bob if usdt_is_leg_a else alice
         assert usdt_balance(seller) == 0 and usdt_balance(buyer) == USDT_UNITS
-        gained = btc_balance_sat(h, EMPTY_BTC_WALLET) - btc_before
-        assert BTC_SAT - 30_000 <= gained <= BTC_SAT, f"the USDT seller gained {gained} sat"
+        expect_gain(h, btc_before, "the USDT seller", slack=30_000)
         print("[e2e] fee bumps on the Bitcoin lock and its claim OK "
               f"(USDT is leg {'A' if usdt_is_leg_a else 'B'})")
     finally:
@@ -1061,7 +1162,7 @@ def restarts_mid_swap(h, usdt_is_leg_a):
         tron.fund(seller.tron_address, usdt_units=start)
         btc_before = btc_balance_sat(h, EMPTY_BTC_WALLET)
         t2, t1 = timelocks(h, tron)
-        give, get = f"{COIN_ID}:{USDT}", f"btc:{BTC}"
+        give, get = f"{COIN_ID}:{USDT}", OTHER
         if not usdt_is_leg_a:
             give, get = get, give
         handshake(h, alice, bob, give, get, t1, t2, "rs")
@@ -1078,7 +1179,7 @@ def restarts_mid_swap(h, usdt_is_leg_a):
             # A Bitcoin claim just sent stays out of a block across the restart.
             held = any(a in ("utxo-auto-redeem", "utxo-redeem") for a in fresh)
             if not held:
-                h.btc.generate(1, FUNDED_BTC_WALLET)
+                h.rig.mine()
             if not held and state(alice) == "completed" and state(bob) == "completed":
                 break
             for p in (alice, bob):
@@ -1097,8 +1198,7 @@ def restarts_mid_swap(h, usdt_is_leg_a):
             assert not any("refund" in a for a in actions if a != "account-leg"), actions
         assert usdt_balance(seller) == start - USDT_UNITS, usdt_balance(seller)
         assert usdt_balance(buyer) == USDT_UNITS, usdt_balance(buyer)
-        gained = btc_balance_sat(h, EMPTY_BTC_WALLET) - btc_before
-        assert BTC_SAT - 20_000 <= gained <= BTC_SAT, f"the USDT seller gained {gained} sat"
+        expect_gain(h, btc_before, "the USDT seller", slack=20_000)
         print(f"[e2e] swap completed across {restarts} restarts of both machines "
               f"(USDT is leg {'A' if usdt_is_leg_a else 'B'}): one lock, one claim each")
     finally:
@@ -1120,7 +1220,7 @@ def test_wrong_locks_are_ignored(h):
     try:
         tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
         t2, t1 = timelocks(h, tron, t2_in=4 * 3600)
-        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "wl")
+        handshake(h, alice, bob, OTHER, f"{COIN_ID}:{USDT}", t1, t2, "wl")
         drive(h, tron, (alice,), lambda: state(alice) == "funded_a", "Alice's BTC lock")
         hashlock = alice.rpc("listswaps")[0]["hash_h"]
 
@@ -1130,7 +1230,7 @@ def test_wrong_locks_are_ignored(h):
             events = alice.tick()
             assert not any("redeem" in e["action"] or e["action"] == "funded-b"
                            for e in events), f"Alice acted on a lock that is not Bob's: {events}"
-            h.btc.generate(1, FUNDED_BTC_WALLET)
+            h.rig.mine()
             tron.mine()
         assert state(alice) == "funded_a", state(alice)
         assert usdt_balance(alice) == 0, usdt_balance(alice)
@@ -1151,8 +1251,8 @@ def test_gates_refuse_unpayable_swaps(h):
     posted nor taken. Selling USDT needs the USDT; every swap on TRON needs
     TRX for the fees, whichever side we are on. The refusal says which."""
     desk = Desk(h)
-    usdt_for_btc = (f"{COIN_ID}:{USDT}", f"btc:{BTC}")
-    btc_for_usdt = (f"btc:{BTC}", f"{COIN_ID}:{USDT}")
+    usdt_for_btc = (f"{COIN_ID}:{USDT}", OTHER)
+    btc_for_usdt = (OTHER, f"{COIN_ID}:{USDT}")
 
     def refused(call, needle, what):
         try:
@@ -1217,7 +1317,7 @@ def test_late_funder_aborts(h):
     try:
         tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
         t2, t1 = timelocks(h, tron, t2_in=60, gap=60)
-        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "lf")
+        handshake(h, alice, bob, OTHER, f"{COIN_ID}:{USDT}", t1, t2, "lf")
         drive(h, tron, (alice,), lambda: state(alice) == "funded_a", "Alice's BTC lock")
         assert time.time() < t2, "setup overran T2 — the scenario proves nothing"
 
@@ -1245,14 +1345,14 @@ def test_no_gas_no_lock(h):
     try:
         tron.fund(bob.tron_address, usdt_units=USDT_UNITS)
         t2, t1 = timelocks(h, tron)
-        handshake(h, alice, bob, f"btc:{BTC}", f"{COIN_ID}:{USDT}", t1, t2, "ng")
+        handshake(h, alice, bob, OTHER, f"{COIN_ID}:{USDT}", t1, t2, "ng")
         said_why = False
         for _ in range(3):
             for ev in alice.tick():
                 assert "fund" not in ev["action"], ev
                 said_why |= "cannot pay to claim" in ev["detail"]
             bob.tick()
-            h.btc.generate(1, FUNDED_BTC_WALLET)
+            h.rig.mine()
             tron.mine()
         assert state(alice) == "accepted", state(alice)
         assert state(bob) == "accepted", state(bob)
@@ -1266,125 +1366,154 @@ def test_no_gas_no_lock(h):
 
 class TronScenario(PactTestFramework):
     btc_wall_clock = True
+    btc_rest = BACKEND == "electrum" and PAIR == "btc"
+    pocx_rest = BACKEND == "electrum" and PAIR == "btcx"
+    # A scenario that waits out a real timelock needs both chains on the wall
+    # clock. The PoCX regtest node cannot be (forging moves its clock ahead),
+    # so those scenarios run against Bitcoin only.
+    waits_timelock = False
+
+    def body(self):
+        raise NotImplementedError
+
+    def run_test(self):
+        self.h.rig = Rig(self.h)
+        try:
+            self.h.rig.start()
+            self.body()
+        finally:
+            self.h.rig.stop()
 
 
 class UsdtForBtc(TronScenario):
-    def run_test(self):
+    def body(self):
         test_usdt_for_btc(self.h)
 
 
 class BtcForUsdt(TronScenario):
-    def run_test(self):
+    def body(self):
         test_btc_for_usdt(self.h)
 
 
 class RefundUsdtLegB(TronScenario):
-    def run_test(self):
+    waits_timelock = True
+
+    def body(self):
         test_refunds_usdt_leg_b(self.h)
 
 
 class RefundUsdtLegA(TronScenario):
-    def run_test(self):
+    waits_timelock = True
+
+    def body(self):
         test_refunds_usdt_leg_a(self.h)
 
 
 class NoGasNoLock(TronScenario):
-    def run_test(self):
+    def body(self):
         test_no_gas_no_lock(self.h)
 
 
 class LateFunderAborts(TronScenario):
-    def run_test(self):
+    waits_timelock = True
+
+    def body(self):
         test_late_funder_aborts(self.h)
 
 
 class BoardUsdtForBtc(TronScenario):
-    def run_test(self):
+    def body(self):
         test_board_usdt_for_btc(self.h)
 
 
 class BoardBtcForUsdt(TronScenario):
-    def run_test(self):
+    def body(self):
         test_board_btc_for_usdt(self.h)
 
 
 class StandbyReclaimsUsdt(TronScenario):
-    def run_test(self):
+    waits_timelock = True
+
+    def body(self):
         test_standby_reclaims_usdt(self.h)
 
 
 class SecondMachines(TronScenario):
-    def run_test(self):
+    def body(self):
         test_second_machines(self.h)
 
 
 class MakerStandbySellsUsdt(TronScenario):
-    def run_test(self):
+    def body(self):
         maker_standby_completes(self.h, True)
 
 
 class MakerStandbySellsBtc(TronScenario):
-    def run_test(self):
+    def body(self):
         maker_standby_completes(self.h, False)
 
 
 class TakerStandbyClaimsUsdt(TronScenario):
-    def run_test(self):
+    def body(self):
         taker_standby_claims_after_reveal(self.h, True)
 
 
 class TakerStandbyClaimsBtc(TronScenario):
-    def run_test(self):
+    def body(self):
         taker_standby_claims_after_reveal(self.h, False)
 
 
 class WatchingStandbyReclaimsUsdt(TronScenario):
-    def run_test(self):
+    waits_timelock = True
+
+    def body(self):
         standby_reclaims_usdt_after_btc_refund(self.h, True)
 
 
 class LateStandbyReclaimsUsdt(TronScenario):
-    def run_test(self):
+    waits_timelock = True
+
+    def body(self):
         standby_reclaims_usdt_after_btc_refund(self.h, False)
 
 
 class PrefundingTakeoverSellsUsdt(TronScenario):
-    def run_test(self):
+    def body(self):
         prefunding_takeover(self.h, True)
 
 
 class PrefundingTakeoverSellsBtc(TronScenario):
-    def run_test(self):
+    def body(self):
         prefunding_takeover(self.h, False)
 
 
 class FeeBumpsUsdtLegA(TronScenario):
-    def run_test(self):
+    def body(self):
         fee_bumps(self.h, True)
 
 
 class FeeBumpsUsdtLegB(TronScenario):
-    def run_test(self):
+    def body(self):
         fee_bumps(self.h, False)
 
 
 class RestartsUsdtLegA(TronScenario):
-    def run_test(self):
+    def body(self):
         restarts_mid_swap(self.h, True)
 
 
 class RestartsUsdtLegB(TronScenario):
-    def run_test(self):
+    def body(self):
         restarts_mid_swap(self.h, False)
 
 
 class WrongLocksIgnored(TronScenario):
-    def run_test(self):
+    def body(self):
         test_wrong_locks_are_ignored(self.h)
 
 
 class GatesRefuseUnpayableSwaps(TronScenario):
-    def run_test(self):
+    def body(self):
         test_gates_refuse_unpayable_swaps(self.h)
 
 
@@ -1396,5 +1525,17 @@ SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
              FeeBumpsUsdtLegA, FeeBumpsUsdtLegB, RestartsUsdtLegA, RestartsUsdtLegB,
              NoGasNoLock, GatesRefuseUnpayableSwaps, WrongLocksIgnored, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
 
+# PACT_USDT_SET=smoke: one of each kind — a swap each way, the board, a
+# takeover on each side, a refund. What a pull request runs on the variants
+# whose full suite runs nightly.
+SMOKE = [UsdtForBtc, BtcForUsdt, BoardBtcForUsdt, MakerStandbySellsBtc,
+         TakerStandbyClaimsUsdt, PrefundingTakeoverSellsBtc, FeeBumpsUsdtLegA,
+         RefundUsdtLegB]
+if os.environ.get("PACT_USDT_SET", "all") == "smoke":
+    SCENARIOS = SMOKE
+if PAIR == "btcx":
+    SCENARIOS = [cls for cls in SCENARIOS if not cls.waits_timelock]
+
 if __name__ == "__main__":
+    print(f"[e2e] USDT-TRON against {PAIR}, {BACKEND} backend")
     run_scenarios(SCENARIOS)

@@ -65,6 +65,19 @@ pub fn set_test_feerate(sat_vb: u64) {
     TEST_FEERATE_OVERRIDE_SAT_VB.store(sat_vb, Ordering::Relaxed);
 }
 
+/// The regtest-only market override in sat/kvB, if one is set — for the
+/// backends whose estimator is not the Core one (Electrum, the seed wallet),
+/// so the fee nurses can be exercised there too. `None` off regtest, always.
+pub(crate) fn test_feerate_kvb(network: Network) -> Option<u64> {
+    if network != Network::Regtest {
+        return None;
+    }
+    match TEST_FEERATE_OVERRIDE_SAT_VB.load(Ordering::Relaxed) {
+        0 => None,
+        sat_vb => Some(sat_vb.saturating_mul(1000)),
+    }
+}
+
 /// Wall-clock cap (seconds) for how long a funding lock should wait to confirm.
 /// Divided by the coin's block spacing to derive `estimatesmartfee`'s
 /// `conf_target` for funding (see [`ChainBackend::funding_conf_target`]), so the
@@ -2048,6 +2061,9 @@ impl ChainBackend for ElectrumBackend {
         // Electrum's estimatefee takes only a block target (no economical/
         // conservative distinction), so `_conservative` is honored via the
         // tighter `conf_target` alone.
+        if let Some(kvb) = test_feerate_kvb(ChainBackend::params(self).network) {
+            return Ok(kvb / 1000);
+        }
         ElectrumBackend::fee_rate_for(self, conf_target)
     }
 
@@ -2060,6 +2076,9 @@ impl ChainBackend for ElectrumBackend {
     }
 
     fn fee_rate_for_kvb(&self, conf_target: u16, _conservative: bool) -> Result<u64> {
+        if let Some(kvb) = test_feerate_kvb(ChainBackend::params(self).network) {
+            return Ok(kvb);
+        }
         ElectrumBackend::fee_rate_for_kvb(self, conf_target)
     }
 

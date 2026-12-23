@@ -93,6 +93,9 @@ def run_scenarios(scenarios, argv=None):
                     help="skip cargo build (the runner builds once up front)")
     ap.add_argument("--rebuild-cache", action="store_true",
                     help="drop the funded-datadir cache before running")
+    ap.add_argument("--shard", default="", metavar="I/N",
+                    help="run only the I-th of N interleaved slices of the "
+                         "selection (parallel CI jobs)")
     args = ap.parse_args(argv)
 
     if args.rebuild_cache:
@@ -101,9 +104,16 @@ def run_scenarios(scenarios, argv=None):
         stack.build_workspace()
 
     selected = [cls for cls in scenarios if args.filter in cls.__name__]
+    if args.shard:
+        index, count = (int(x) for x in args.shard.split("/"))
+        assert 1 <= index <= count, f"--shard {args.shard}: want I/N with 1 <= I <= N"
+        selected = selected[index - 1::count]
     if not selected:
-        print(f"no scenario matches --filter {args.filter!r}", file=sys.stderr)
+        print(f"no scenario matches --filter {args.filter!r}"
+              + (f" --shard {args.shard}" if args.shard else ""), file=sys.stderr)
         sys.exit(2)
+    print(f"[testbase] {len(selected)} scenario(s): "
+          f"{', '.join(cls.__name__ for cls in selected)}")
 
     failures = []
     for cls in selected:

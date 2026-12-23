@@ -531,6 +531,24 @@ replacements.
 but a unit short or refundable early, do not make the secret's holder move —
 the contract keys a lock by ALL its terms, so only the agreed one is ever seen.
 
+**The other coin and the backend are switches** of the same suite:
+`PACT_USDT_PAIR=btc|btcx` and `PACT_USDT_BACKEND=node|electrum` (Electrum-only
+parties whose wallet comes from the seed — what Satchel ships with). All four
+combinations pass. Two things differ by design:
+- Against BTCX the six scenarios that wait out a real timelock do not run: the
+  TRON chain lives on the wall clock, and the PoCX regtest node cannot (forging
+  moves its clock ahead). The timelock code is the same for both coins.
+- With an Electrum server a Bitcoin seller's pre-funding takeover completes:
+  address history proves "never locked", which a plain node cannot.
+
+The regtest fee-market hook (`_settestfeerate`) now reaches the Electrum and
+seed-wallet estimators too, so the fee nurses are exercised there.
+
+CI (`tron-e2e.yml`) runs in two tiers. A pull request runs the full suite
+against Bitcoin on an own node in three parallel slices (`--shard I/N`), plus a
+smoke set (`PACT_USDT_SET=smoke`) on each other combination. Nightly, and on
+demand, the full suite runs on every combination.
+
 **Still open:**
 - A takeover is refused when our OWN Bitcoin lock cannot be shown (pruned node
   or another wallet), and when the counterparty claimed our lock but the
