@@ -484,6 +484,17 @@ the leg the same way, and the mixed driver runs them where the whole-swap
 arms do (initiator waiting on leg B, participant watching for the reveal) —
 best effort there, so a nurse error never stops the watch or a due refund.
 
+A takeover is no longer refused because the COUNTERPARTY's Bitcoin lock is
+unreadable. A node without an address index cannot tell "never funded" from
+"funded and spent" for a lock it holds no pointer to; refusing there left this
+machine's own lock unwatched — and a participant's lock claimable by the
+secret's holder after its refund was due. `fast_forward_mixed` now falls back
+to a live read of that lock: found, it is a normal live leg; not found, the
+swap resumes on our own lock alone (wait, or refund at the timelock — nothing
+is claimable from a lock that is not live). Still refused: our OWN lock
+unreadable, and "the counterparty claimed our lock" on a blind read (nothing
+of ours is locked then). e2e `StandbyReclaimsUsdt`, on a plain node.
+
 **Still open:**
 - Takeover on a backend without address history, when the UTXO leg is already
   spent by the counterparty: refused today (see above).

@@ -10863,15 +10863,45 @@ impl Engine {
             _ => (&rec.chain_b, rec.n_b),
         };
         let utxo_coin = utxo_chain.coin_id.clone();
-        let class = self
-            .classify_v1_utxo_leg(rec, utxo, &htlc)
-            .with_context(|| {
-                format!(
-                    "the {utxo_coin} leg of swap {} could not be read from the chain — \
-                     check the coin is reachable and try again",
-                    rec.swap_id
-                )
-            })?;
+        // A backend without address history (an own node with no index)
+        // cannot tell "never funded" from "funded and spent" for a lock it
+        // holds no pointer to. For OUR OWN lock that is a refusal. For the
+        // COUNTERPARTY's it must not be: this machine may still have its own
+        // lock to reclaim, and waiting is what lets the secret's holder take
+        // it. A lock that is not live is nothing we can claim either way, so
+        // the takeover goes ahead on what a live read shows (`blind`).
+        let utxo_is_ours = (utxo == 'a') == (rec.role == Role::Initiator);
+        let mut blind = false;
+        let class = match self.classify_v1_utxo_leg(rec, utxo, &htlc) {
+            Some(class) => class,
+            None if utxo_is_ours => bail!(
+                "the {utxo_coin} leg of swap {} could not be read from the chain — \
+                 check the coin is reachable and try again",
+                rec.swap_id
+            ),
+            None => {
+                let live = self
+                    .locate_funding_leg(rec, if utxo == 'a' { "a" } else { "b" }, &htlc)
+                    .with_context(|| {
+                        format!(
+                            "the {utxo_coin} leg of swap {} could not be read from the \
+                             chain — check the coin is reachable and try again",
+                            rec.swap_id
+                        )
+                    })?;
+                match live {
+                    Some((outpoint, confs)) => LegClass::Funded {
+                        outpoint,
+                        height: 0,
+                        confs,
+                    },
+                    None => {
+                        blind = true;
+                        LegClass::Unfunded
+                    }
+                }
+            }
+        };
         let status = self
             .account_swap_leg(rec, acct)?
             .lock_status(&terms)
@@ -10943,7 +10973,19 @@ impl Engine {
             (acct_fact, utxo_fact)
         };
         let before = rec.state;
-        match mixed_takeover_target(rec.role, claim_is_utxo, claim, fund) {
+        let target = mixed_takeover_target(rec.role, claim_is_utxo, claim, fund);
+        // "Lost" is a verdict on the counterparty's lock; a blind read cannot
+        // carry it (the lock may have been claimed by a past run of ours).
+        // Nothing of ours is locked here, so refusing costs nothing.
+        if blind && target == TakeoverTarget::Lost {
+            bail!(
+                "the counterparty claimed our lock of swap {}, and this backend cannot \
+                 show what became of the {utxo_coin} leg — attach a server with address \
+                 history for {utxo_coin} and try again",
+                rec.swap_id
+            );
+        }
+        match target {
             TakeoverTarget::Keep => {}
             TakeoverTarget::Resume(state) => {
                 rec.state = state;
