@@ -1146,6 +1146,66 @@ def test_wrong_locks_are_ignored(h):
         bob.stop()
 
 
+def test_gates_refuse_unpayable_swaps(h):
+    """A swap that this account could not pay for is never started — neither
+    posted nor taken. Selling USDT needs the USDT; every swap on TRON needs
+    TRX for the fees, whichever side we are on. The refusal says which."""
+    desk = Desk(h)
+    usdt_for_btc = (f"{COIN_ID}:{USDT}", f"btc:{BTC}")
+    btc_for_usdt = (f"btc:{BTC}", f"{COIN_ID}:{USDT}")
+
+    def refused(call, needle, what):
+        try:
+            call()
+        except RuntimeError as e:
+            assert needle in str(e), f"{what}: refused for another reason: {e}"
+            print(f"[e2e] {what}: refused - {str(e)[:150]}")
+            return
+        raise AssertionError(f"{what}: was not refused")
+
+    def post(p, pair):
+        return p.rpc("boardpostoffer", pair[0], pair[1], 4 * 3600, 2 * 3600,
+                     "pact-htlc-v1")["offer_id"]
+
+    def seen_by(taker, offer_id):
+        def seen():
+            for p in desk.live():
+                p.rpc("tick")
+            return any(o["swap_id"] == offer_id
+                       for o in taker.rpc("boardlistoffers")["offers"])
+
+        wait_until(seen, timeout=60, poll=0.25, what="offer propagation")
+
+    try:
+        holder = desk.party("holder", EMPTY_BTC_WALLET, usdt_units=USDT_UNITS)
+        no_usdt = desk.party("nousdt", FUNDED_BTC_WALLET)             # TRX only
+        no_usdt2 = desk.party("nousdt2", EMPTY_BTC_WALLET)            # TRX only
+        no_trx = desk.party("notrx", FUNDED_BTC_WALLET, trx=0)        # nothing on TRON
+
+        refused(lambda: post(no_usdt, usdt_for_btc), "insufficient",
+                "posting a USDT offer without the USDT")
+        refused(lambda: post(no_trx, btc_for_usdt), "cannot pay the network fees",
+                "posting an offer for USDT without TRX")
+
+        sells_usdt = post(holder, usdt_for_btc)
+        seen_by(no_trx, sells_usdt)
+        refused(lambda: no_trx.rpc("boardtake", sells_usdt), "cannot pay the network fees",
+                "taking a USDT offer without TRX")
+
+        sells_btc = post(no_usdt, btc_for_usdt)
+        seen_by(no_usdt2, sells_btc)
+        refused(lambda: no_usdt2.rpc("boardtake", sells_btc), "insufficient",
+                "taking an offer that asks for USDT without the USDT")
+
+        for p in (no_usdt2, no_trx):
+            p.tick()
+            assert p.rpc("listswaps") == [], f"{p.name} holds a swap it refused"
+        assert usdt_balance(holder) == USDT_UNITS
+        print("[e2e] unpayable swaps refused at post and at take")
+    finally:
+        desk.close()
+
+
 def test_late_funder_aborts(h):
     """BTC is leg A, USDT-TRON is leg B. Alice locks her bitcoin, then Bob falls
     asleep past T2 — the deadline for his own lock. When he wakes up he must not
@@ -1323,13 +1383,18 @@ class WrongLocksIgnored(TronScenario):
         test_wrong_locks_are_ignored(self.h)
 
 
+class GatesRefuseUnpayableSwaps(TronScenario):
+    def run_test(self):
+        test_gates_refuse_unpayable_swaps(self.h)
+
+
 SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
              SecondMachines, MakerStandbySellsUsdt, MakerStandbySellsBtc,
              TakerStandbyClaimsUsdt, TakerStandbyClaimsBtc,
              PrefundingTakeoverSellsUsdt, PrefundingTakeoverSellsBtc,
              StandbyReclaimsUsdt, WatchingStandbyReclaimsUsdt, LateStandbyReclaimsUsdt,
              FeeBumpsUsdtLegA, FeeBumpsUsdtLegB, RestartsUsdtLegA, RestartsUsdtLegB,
-             NoGasNoLock, WrongLocksIgnored, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
+             NoGasNoLock, GatesRefuseUnpayableSwaps, WrongLocksIgnored, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
 
 if __name__ == "__main__":
     run_scenarios(SCENARIOS)
