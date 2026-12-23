@@ -10604,6 +10604,7 @@ impl Engine {
     pub fn take_over_swap(&self, swap_id: &str) -> Result<bool> {
         if let Ok(mut rec) = self.store.get(swap_id) {
             rec.adopted = true;
+            Self::drop_followed_terminal_v1(&mut rec);
             // §5.2 (docs/design/STATE_RECONSTRUCTION.md): align the snapshot-frozen
             // state with fresh chain reality BEFORE the first driving tick —
             // an already-settled swap becomes history (never re-driven, never
@@ -10638,6 +10639,7 @@ impl Engine {
                 );
             }
             rec.adopted = true;
+            Self::drop_followed_terminal_v2(&mut rec);
             if let Some(note) = self.fast_forward_v2(&mut rec) {
                 eprintln!("takeover {swap_id}: {note}");
             }
@@ -10645,6 +10647,52 @@ impl Engine {
             return Ok(refund_only);
         }
         bail!("unknown swap {swap_id} — nothing to take over");
+    }
+
+    /// A FOLLOWED record's state is display-only, and the display reaches
+    /// `Refunded` as soon as EITHER leg is refunded (`Completed` once both are
+    /// claimed) — it says nothing about OUR settlement. Adopted as-is, such a
+    /// record lands in the driver's "nurse our own refund/claim" arm with no
+    /// transaction of its own to nurse, and the leg we still have locked is
+    /// never reclaimed. So a takeover drops a terminal state that no own
+    /// settlement backs (`final_txid` unset, not latched `settled`) down to
+    /// what the funding pointers prove; the fast-forward then moves it
+    /// forward again from a fresh chain read, and the driving arms — every
+    /// one chain-guarded — take it from there. A driven record never matches:
+    /// its own claim/refund writes `final_txid` with the state, and a
+    /// reconciled loss is latched `settled`.
+    fn drop_followed_terminal_v1(rec: &mut SwapRecord) {
+        if !matches!(rec.state, State::Completed | State::Refunded)
+            || rec.settled
+            || rec.final_txid.is_some()
+        {
+            return;
+        }
+        rec.state = if rec.htlc_b_txid.is_some() {
+            State::FundedB
+        } else if rec.htlc_a_txid.is_some() {
+            State::FundedA
+        } else {
+            State::Accepted
+        };
+    }
+
+    /// v2 twin of [`Engine::drop_followed_terminal_v1`]. v2 runs entirely in
+    /// `Signed`, which is exactly "both adaptor signatures assembled"; a
+    /// record without them can only ride to its refund, from `Accepted`.
+    fn drop_followed_terminal_v2(rec: &mut AdaptorSwapRecord) {
+        if !matches!(rec.state, AdaptorState::Completed | AdaptorState::Refunded)
+            || rec.settled
+            || rec.final_txid_a.is_some()
+            || rec.final_txid_b.is_some()
+        {
+            return;
+        }
+        rec.state = if rec.adaptor_sig_a.is_some() && rec.adaptor_sig_b.is_some() {
+            AdaptorState::Signed
+        } else {
+            AdaptorState::Accepted
+        };
     }
 
     /// The (sweep address, chain) a v2 takeover must own to COMPLETE the swap:
@@ -13698,6 +13746,82 @@ mod tests {
         assert!(err.contains("another machine"), "{err}");
         std::fs::remove_dir_all(&ad).ok();
         std::fs::remove_dir_all(&bd).ok();
+    }
+
+    #[test]
+    fn takeover_drops_a_followed_terminal_no_settlement_backs() {
+        // A followed record shows `Refunded` as soon as EITHER leg is refunded.
+        // Adopted as-is it would sit in the "nurse our own refund" arm with
+        // nothing to nurse while our own leg stays locked; the takeover drops
+        // it to what the funding pointers prove.
+        let (engine, dir) = engine_with("takeover-display-terminal", None);
+        let (mut rec, _) = engine
+            .offer(
+                Network::Regtest,
+                ("btcx".into(), 100),
+                ("btc".into(), 100),
+                1_700_000_002,
+                1_700_000_001,
+                None,
+                None,
+            )
+            .unwrap();
+        let txid = "11".repeat(32);
+        for shown in [State::Refunded, State::Completed] {
+            let mut r = rec.clone();
+            r.state = shown;
+            Engine::drop_followed_terminal_v1(&mut r);
+            assert_eq!(r.state, State::Accepted, "nothing funded: {shown:?}");
+            r.state = shown;
+            r.htlc_a_txid = Some(txid.clone());
+            Engine::drop_followed_terminal_v1(&mut r);
+            assert_eq!(r.state, State::FundedA, "{shown:?}");
+            r.state = shown;
+            r.htlc_b_txid = Some(txid.clone());
+            Engine::drop_followed_terminal_v1(&mut r);
+            assert_eq!(r.state, State::FundedB, "{shown:?}");
+        }
+        // Our OWN settlement — a recorded transaction, or a latched loss — and
+        // every in-flight state are left alone.
+        rec.htlc_a_txid = Some(txid.clone());
+        rec.htlc_b_txid = Some(txid.clone());
+        let mut own = rec.clone();
+        own.state = State::Refunded;
+        own.final_txid = Some(txid.clone());
+        Engine::drop_followed_terminal_v1(&mut own);
+        assert_eq!(own.state, State::Refunded);
+        let mut lost = rec.clone();
+        lost.state = State::Refunded;
+        lost.settled = true;
+        Engine::drop_followed_terminal_v1(&mut lost);
+        assert_eq!(lost.state, State::Refunded);
+        for live in [State::Aborted, State::RedeemedB, State::FundedA] {
+            let mut r = rec.clone();
+            r.state = live;
+            Engine::drop_followed_terminal_v1(&mut r);
+            assert_eq!(r.state, live);
+        }
+
+        // v2: `Signed` is exactly "both adaptor signatures assembled".
+        let mut v2 = v2_record(&engine);
+        v2.final_txid_a = None;
+        v2.final_txid_b = None;
+        v2.settled = false;
+        v2.adaptor_sig_a = None;
+        v2.adaptor_sig_b = None;
+        v2.state = AdaptorState::Refunded;
+        Engine::drop_followed_terminal_v2(&mut v2);
+        assert_eq!(v2.state, AdaptorState::Accepted);
+        v2.state = AdaptorState::Completed;
+        v2.adaptor_sig_a = Some("aa".into());
+        v2.adaptor_sig_b = Some("bb".into());
+        Engine::drop_followed_terminal_v2(&mut v2);
+        assert_eq!(v2.state, AdaptorState::Signed);
+        v2.state = AdaptorState::Refunded;
+        v2.final_txid_a = Some(txid);
+        Engine::drop_followed_terminal_v2(&mut v2);
+        assert_eq!(v2.state, AdaptorState::Refunded, "our own refund stands");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
