@@ -4,8 +4,10 @@
 //
 //   node scripts/regtest.mjs address <host> <privkey>
 //       -> prints {"address":"T…"} — the account that key signs for
-//   node scripts/regtest.mjs deploy <host> <privkey>
-//       -> prints {"usdt":"T…","htlc":"T…"}
+//   node scripts/regtest.mjs deploy <host> <privkey> [token]
+//       -> prints {"usdt":"T…","htlc":"T…"}. With [token], no test token is
+//          deployed: the HTLC is pinned to that existing one (a public test
+//          network's copy of the real USDT, say)
 //   node scripts/regtest.mjs mint <host> <privkey> <usdt> <to> <usdt-units>
 //       -> mints <usdt-units> mock USDT (base units) to <to>
 //   node scripts/regtest.mjs lock <host> <privkey> <usdt> <htlc> <hashlock-hex> <receiver> <usdt-units> <timelock>
@@ -71,10 +73,10 @@ async function confirmed(tw, txid, label) {
   throw new Error(`${label}: tx ${txid} not confirmed in time`);
 }
 
-async function deploy(tw) {
+async function deploy(tw, existingToken) {
   const { htlc, usdt } = compile();
-  const token = await tw.contract().new({ abi: usdt.abi, bytecode: usdt.bytecode, feeLimit: FEE_LIMIT, parameters: [] });
-  const usdtAddr = tw.address.fromHex(token.address);
+  const usdtAddr = existingToken ?? tw.address.fromHex(
+    (await tw.contract().new({ abi: usdt.abi, bytecode: usdt.bytecode, feeLimit: FEE_LIMIT, parameters: [] })).address);
   const lock = await tw.contract().new({
     abi: htlc.abi,
     bytecode: htlc.bytecode,
@@ -122,7 +124,7 @@ if (!cmd || !host || !pk) {
 const tw = new TronWeb({ fullHost: host, privateKey: pk.replace(/^0x/, "") });
 try {
   if (cmd === "address") console.log(JSON.stringify({ address: tw.defaultAddress.base58 }));
-  else if (cmd === "deploy") await deploy(tw);
+  else if (cmd === "deploy") await deploy(tw, rest[0]);
   else if (cmd === "mint") await mint(tw, ...rest);
   else if (cmd === "lock") await lock(tw, ...rest);
   else if (cmd === "sendtrx") await sendtrx(tw, ...rest);

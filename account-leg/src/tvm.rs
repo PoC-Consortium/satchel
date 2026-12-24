@@ -28,14 +28,13 @@ const GAS_RESERVE_ENERGY: u64 = 150_000;
 /// (well above Nile's ~420 and mainnet's ~210).
 const SUN_PER_ENERGY_CEIL: u64 = 1_000;
 /// Energy the swap calls used on the public test network (Nile, 2026-12-24,
-/// test token, the contract that stores the secret and checks its own
-/// balance): `approve` 22,401 + `newSwap` 130,693 to lock; `claim` 69,196 to
-/// an account that never held the token, 54,196 otherwise; `refund` 48,237.
-/// Rounded up. They are what a fee PREVIEW is built from - the real charge is
-/// whatever the chain meters, and a different token contract (the real USDT)
-/// will meter its transfers differently.
+/// its copy of the real USDT contract): `approve` 22,688 + `newSwap` 133,382
+/// to lock; `claim` 71,755 to an account that never held the token, 56,755
+/// otherwise; `refund` 35,796 (48,237 with the test token). Rounded up. They
+/// are what a fee PREVIEW is built from - the real charge is whatever the
+/// chain meters.
 pub const ENERGY_LOCK: u64 = 160_000;
-pub const ENERGY_CLAIM: u64 = 70_000;
+pub const ENERGY_CLAIM: u64 = 75_000;
 pub const ENERGY_REFUND: u64 = 50_000;
 /// A token transfer out of the wallet, to an account that never held it.
 pub const ENERGY_TOKEN_SEND: u64 = 35_000;

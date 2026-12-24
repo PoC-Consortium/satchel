@@ -1450,8 +1450,10 @@ def live_swap(h, usdt_is_leg_a):
         seller, buyer = (alice, bob) if usdt_is_leg_a else (bob, alice)
         had = usdt_balance(seller)
         tron.fund(seller.tron_address, usdt_units=USDT_UNITS)
-        wait_until(lambda: usdt_balance(seller) >= had + USDT_UNITS, timeout=180, poll=3,
-                   what="the minted USDT showing in the seller's wallet")
+        # A token the harness cannot mint: the seller must hold it already.
+        want = USDT_UNITS if tron.real_token else had + USDT_UNITS
+        wait_until(lambda: usdt_balance(seller) >= want, timeout=180, poll=3,
+                   what="the USDT to sell showing in the seller's wallet")
         usdt0 = {p.name: usdt_balance(p) for p in (seller, buyer)}
         trx0 = {p.name: tron.trx_sun(p.tron_address) for p in (seller, buyer)}
         btc_before = btc_balance_sat(h)
@@ -1503,8 +1505,10 @@ def live_refund(h):
         buyer = live_party("live-usdt-buyer", h, tron, FUNDED_BTC_WALLET, started_parties)
         had = usdt_balance(seller)
         tron.fund(seller.tron_address, usdt_units=USDT_UNITS)
-        wait_until(lambda: usdt_balance(seller) >= had + USDT_UNITS, timeout=180, poll=3,
-                   what="the minted USDT showing in the seller's wallet")
+        # A token the harness cannot mint: the seller must hold it already.
+        want = USDT_UNITS if tron.real_token else had + USDT_UNITS
+        wait_until(lambda: usdt_balance(seller) >= want, timeout=180, poll=3,
+                   what="the USDT to sell showing in the seller's wallet")
         usdt0 = usdt_balance(seller)
         trx0 = tron.trx_sun(seller.tron_address)
 

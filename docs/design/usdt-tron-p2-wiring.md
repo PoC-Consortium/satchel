@@ -652,9 +652,18 @@ TronStack may share an operator - not verified.
 
 ## Contract revision: the secret in storage, and USDT's `false` (2026-12-24)
 
-Two changes to `PactHtlcTrc20`, redeployed on Nile (token
-`TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE`, contract
-`TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK`). Both belong in the audit scope.
+Two changes to `PactHtlcTrc20`. Both belong in the audit scope. Deployed on
+Nile twice:
+
+| Token | Swap contract | Used by |
+|---|---|---|
+| `TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf` - Nile's copy of the real USDT (same bytecode as mainnet; from the Nile faucet) | `TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ` | the testnet catalog, so the app on testnet; the live tests with `PACT_TRON_REAL_TOKEN=1 PACT_TRON_USDT=... PACT_TRON_HTLC=...` |
+| `TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE` - the test token, which the harness can mint | `TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK` | the live tests by default |
+
+Both pairs ran the three live scenarios (USDT for BTC, BTC for USDT, refund
+after the timeout) on 2026-12-24 and passed. With the real token: lock
+156,070 energy (about 15 TRX there), claim 56,755 or 71,755 (6 to 8 TRX),
+refund 35,796.
 
 **1. `claim` stores the secret.** `mapping(bytes32 => bytes32) public secrets`,
 written once, after the hashlock and "not settled" checks and before the token
@@ -687,7 +696,8 @@ and does not depend on the token's "deprecated" switch. An entry whose
 receiver is the escrow itself is refused at `newSwap` (its payout would not
 move the balance). The test token (`MockUsdt`) now returns `false` from
 `transfer` like the real one, so every claim and refund in the suite runs
-through the defect.
+through the defect. The live run with Nile's copy of the real contract is the
+proof against the real code.
 
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all

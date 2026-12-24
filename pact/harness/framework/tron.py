@@ -49,8 +49,10 @@ HELPER = os.path.join(HELPER_DIR, "scripts", "regtest.mjs")
 # A PUBLIC test network instead of the local node (PACT_TRON_LIVE=1): the real
 # fee model (energy, bandwidth), real block times and real finality. There is
 # no admin API there — no instant blocks, no balance setting — so:
-#   * the contracts are the ones already deployed (defaults: the Nile
-#     deployment the engine's testnet catalog names),
+#   * the contracts are ones already deployed. Default: a test token this
+#     harness can mint, and a swap contract pinned to it. The engine's
+#     testnet catalog names the other pair - Nile's copy of the real USDT
+#     and a swap contract pinned to that; see PACT_TRON_REAL_TOKEN below,
 #   * TRX comes from ONE funded key (PACT_TRON_KEY_FILE, a JSON file with
 #     "privateKey"; default the spike's gitignored .nile-key.json), paid out
 #     only as far as an account is short,
@@ -64,6 +66,10 @@ LIVE_ENDPOINTS = [LIVE_URL, "https://api.nileex.io", "https://nile.tronstack.io"
 LIVE_CHAIN_ID = os.environ.get("PACT_TRON_CHAIN_ID", "0xcd8690dc")
 LIVE_USDT = os.environ.get("PACT_TRON_USDT", "TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE")
 LIVE_HTLC = os.environ.get("PACT_TRON_HTLC", "TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK")
+# PACT_TRON_REAL_TOKEN=1: PACT_TRON_USDT names a token this harness cannot
+# mint (the network's copy of the real USDT, with PACT_TRON_HTLC a contract
+# pinned to it). The party that sells must already hold it - a faucet's job.
+LIVE_REAL_TOKEN = os.environ.get("PACT_TRON_REAL_TOKEN", "") not in ("", "0")
 LIVE_BLOCK_SECS = 3
 
 
@@ -71,6 +77,7 @@ class TronNode:
     def __init__(self, workdir, url=None):
         self.workdir = workdir
         self.live = LIVE
+        self.real_token = LIVE and LIVE_REAL_TOKEN
         self.url = (url or os.environ.get("PACT_TRON_URL")
                     or (LIVE_URL if LIVE else DEFAULT_URL)).rstrip("/")
         self.usdt = None
@@ -226,7 +233,7 @@ class TronNode:
         `usdt_units` mock USDT (base units, 6 decimals)."""
         if trx:
             self.set_trx(address, trx)
-        if usdt_units:
+        if usdt_units and not self.real_token:
             self._helper("mint", self.usdt, address, usdt_units)
 
     def foreign_lock(self, hashlock_hex, receiver, usdt_units, timelock):

@@ -183,8 +183,8 @@ bip32_coin_type = 195
 
 [testnet]
 chain_id = "0xcd8690dc"
-token_contract = "TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE"
-htlc_contract = "TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK"
+token_contract = "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf"
+htlc_contract = "TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ"
 finality_rule = "solid-block"
 locktime_skew_secs = 120
 # Keyless, and run by more than one operator.
@@ -509,8 +509,8 @@ finality_rule = "solid-block"
         assert_eq!(c.bip32_coin_type, 195);
         // Testnet (Nile) is populated with the real deployed throwaway contracts.
         let t = account_lookup("usdt-tron", Network::Testnet).unwrap();
-        assert_eq!(t.token_contract, "TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE");
-        assert_eq!(t.htlc_contract, "TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK");
+        assert_eq!(t.token_contract, "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf");
+        assert_eq!(t.htlc_contract, "TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ");
         assert_eq!(t.finality_rule, "solid-block");
         // Mainnet is intentionally absent until deployed + audited.
         assert!(account_lookup("usdt-tron", Network::Mainnet).is_none());
