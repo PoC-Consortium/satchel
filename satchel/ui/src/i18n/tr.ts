@@ -58,6 +58,7 @@ export const tr: Bundle = {
     pricePlaceholder: "birim fiyat",
     balance: "Bakiye: {amt} {sym}",
     balanceLoading: "Bakiye: …",
+    tooManyDecimals: "{sym} en fazla {n} ondalık basamak alır.",
     noCoins: "Yapılandırılmış coin yok",
     legDown: "Bu coin'lerden biri bağlı değil — yayınlamadan önce Ayarlar → Coin'ler bölümünden kontrol edin.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const tr: Bundle = {
     coinUnconfigured: "{name} — kurulmadı",
     viaNode: "düğüm RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "ağ uç noktası",
+    coinOkPlain: "{name} — bağlı · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr röleleri — {up}/{total} bağlı",
     relaysDown: "Nostr röleleri — {total} röleden hiçbiri bağlı değil",
@@ -389,6 +392,7 @@ export const tr: Bundle = {
     noPairs: "Mevcut parite yok.",
     notSetUp: "Kurulmadı",
     connectedTip: "Bağlı · tepe {tip}",
+    connectedPlain: "Bağlı",
     connError: "Bağlantı hatası",
     setUp: "Kur",
     editConnection: "Bağlantıyı düzenle",
@@ -416,6 +420,23 @@ export const tr: Bundle = {
     checking: "Düğüm kontrol ediliyor…",
     genesisOk: "Genesis eşleşti — bu doğru zincir",
     genesisDetail: "tepe yükseklik {tip} · genesis {hash}…",
+    endpointOk: "Doğru ağ — token ve takas sözleşmesi orada",
+    endpointDetail: "blok {tip}",
+    setupIntroAccount:
+      "{sym} bir token'dır: ağının herkese açık bir adresi üzerinden erişilir; kurulacak düğüm veya cüzdan yoktur. {sym} cüzdanınız, Pact seed'inizdeki tek bir adrestir. Oradaki ağ ücretleri {gas} ile ödenir, bu yüzden aynı adreste bir miktar {gas} da bulunmalıdır. Herhangi bir şey kaydedilmeden önce adres kontrol edilir: doğru ağa hizmet etmeli ve token'ı tanımalıdır.",
+    endpointUrlsLabel: "Ağ adresi (her satıra bir tane)",
+    endpointUrlsHelp:
+      "https:// ile başlar (kendi düğümünüz için http://). Birden fazla varsa, ilki yanıt vermediğinde sıradaki kullanılır.",
+    endpointNeedUrl: "En az bir ağ adresi girin (https://…).",
+    endpointBadUrl: "Ağ adresi http:// veya https:// ile başlamalı — gelen: {url}",
+    validateEndpoint: "Adresi kontrol et",
+    capContract: "Token sözleşmesi",
+    capContractTip:
+      "{sym}, takas süresince kendi ağındaki bir sözleşmede kilitlenir. Kendi tarafını Standart takasla yürütebilen coin'lerle takas edilir.",
+    connEndpointLocal: "Uç nokta (yerel)",
+    connEndpointRemote: "Uç nokta (herkese açık)",
+    connEndpointTip:
+      "Ağın HTTP adresi üzerinden erişilir. Cüzdan, Pact seed'inizdeki tek bir adrestir.",
     genesisBad: "Reddedildi — kaydedilmiyor",
     errorShort: "hata",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const tr: Bundle = {
     walletDefaultHint:
       "Bu coin için cüzdan ayarlanmamış, bu yüzden RPC'ler düğümün varsayılan cüzdanını kullanır. Her çağrıyı belirli bir cüzdana kapsamlandırmak için Ayarlar → Coin'ler bölümünden bir tane ayarlayın.",
     balanceLabel: "{symbol} bakiyesi",
+    accountSeedHint:
+      "{sym} cüzdanınız, Pact seed'inizden türetilen tek bir adrestir. Seed'i geri yüklemek onu da geri getirir.",
+    gasLine: "Ücretler için {amt} {gas}",
+    gasTip:
+      "{sym} için ağ ücretleri aynı adresten {gas} ile ödenir. Bir takas, adreste yaklaşık {need} {gas} bulunmasını ister; bir takasın gerçek maliyeti çok daha düşüktür.",
+    gasShortTip:
+      "{sym} ile işlem yapmak için yeterli {gas} yok: bir takas, ağ ücretleri için adreste yaklaşık {need} {gas} bulunmasını ister. Bu cüzdanın adresine {gas} gönderin (Al).",
+    sendGas: "{gas} gönder",
+    receiveIntroAccount:
+      "Bu, tek {sym} adresinizdir. Değişmez. Ağ ücretlerinin ödendiği {gas} aynı adrese alınır.",
+    accountFee: "Tahmini ağ ücreti: ~{fee} {gas}, bu cüzdandaki {gas} ile ödenir.",
+    accountNoGas:
+      "Bu cüzdanda bir {sym} transferini ödemeye yetecek kadar {gas} yok. Önce {gas} ekleyin.",
+    accountSending: "Gönderiliyor — ağın onaylaması bekleniyor…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "pact seed cüzdanı",
     pactSeedHint:
@@ -736,11 +771,16 @@ export const tr: Bundle = {
     total: "Toplam ücret: yaklaşık {give} + {get}",
     details: "Ayrıntıları göster",
     hideDetails: "Ayrıntıları gizle",
+    accountSide: "{sym} · {coin} ile ödenir",
   },
   funds: {
     checking: "Fonlar kontrol ediliyor…",
     insufficient:
       "Bu takası fonlamak için yeterli {sym} yok — ~{need} {sym} gerekir (miktar + fonlama ücreti), cüzdanda {have} {sym} var.",
+    gasNote:
+      "{sym} tarafındaki ağ ücretleri cüzdanınızdan {gas} ile ödenir (cüzdanda {have} {gas} var).",
+    gasShort:
+      "{sym} ile işlem yapmak için yeterli {gas} yok: bir takas, ağ ücretleri için cüzdanınızda yaklaşık {need} {gas} bulunmasını ister; cüzdanda {have} {gas} var. Önce {sym} adresinize {gas} gönderin.",
   },
   wizard: {
     back: "Geri",

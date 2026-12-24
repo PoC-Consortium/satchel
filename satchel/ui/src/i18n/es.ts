@@ -58,6 +58,7 @@ export const es: Bundle = {
     pricePlaceholder: "precio unitario",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym} admite como máximo {n} decimales.",
     noCoins: "No hay monedas configuradas",
     legDown: "Una de estas monedas no está conectada — revísala en Ajustes → Monedas antes de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const es: Bundle = {
     coinUnconfigured: "{name} — sin configurar",
     viaNode: "nodo RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "endpoint de red",
+    coinOkPlain: "{name} — conectada · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relays Nostr — {up}/{total} conectados",
     relaysDown: "Relays Nostr — ninguno de {total} conectado",
@@ -389,6 +392,7 @@ export const es: Bundle = {
     noPairs: "No hay pares disponibles.",
     notSetUp: "Sin configurar",
     connectedTip: "Conectada · tip {tip}",
+    connectedPlain: "Conectada",
     connError: "Error de conexión",
     setUp: "Configurar",
     editConnection: "Editar conexión",
@@ -416,6 +420,23 @@ export const es: Bundle = {
     checking: "Comprobando el nodo…",
     genesisOk: "Génesis coincide — esta es la cadena correcta",
     genesisDetail: "altura del tip {tip} · génesis {hash}…",
+    endpointOk: "Red correcta — el token y el contrato de swap están ahí",
+    endpointDetail: "bloque {tip}",
+    setupIntroAccount:
+      "{sym} es un token: se accede a él a través de una dirección pública de su red, sin nodo ni cartera que configurar. Tu cartera de {sym} es una única dirección de tu semilla Pact. Allí las comisiones de red se pagan en {gas}, así que la misma dirección necesita también algo de {gas}. Antes de guardar nada, se comprueba la dirección: debe servir la red correcta y conocer el token.",
+    endpointUrlsLabel: "Dirección de red (una por línea)",
+    endpointUrlsHelp:
+      "Empieza por https:// (o http:// para tu propio nodo). Si hay más de una, se usa la siguiente cuando la primera no responde.",
+    endpointNeedUrl: "Introduce al menos una dirección de red (https://…).",
+    endpointBadUrl: "Una dirección de red debe empezar por http:// o https:// — recibido: {url}",
+    validateEndpoint: "Comprobar dirección",
+    capContract: "Contrato del token",
+    capContractTip:
+      "{sym} queda bloqueado en un contrato de su propia red mientras dura un swap. Se intercambia con monedas que pueden cumplir su parte con un swap Estándar.",
+    connEndpointLocal: "Endpoint (local)",
+    connEndpointRemote: "Endpoint (público)",
+    connEndpointTip:
+      "Se accede a través de la dirección HTTP de la red. La cartera es una única dirección de tu semilla Pact.",
     genesisBad: "Rechazado — no se guarda",
     errorShort: "error",
     // Structured connection form (CoinSetup v2).
@@ -508,6 +529,20 @@ export const es: Bundle = {
     walletDefaultHint:
       "No hay cartera definida para esta moneda, así que los RPC usan la cartera por defecto del nodo. Define una en Ajustes → Monedas para acotar cada llamada a una cartera concreta.",
     balanceLabel: "Saldo {symbol}",
+    accountSeedHint:
+      "Tu cartera de {sym} es una única dirección derivada de tu semilla Pact. Al restaurar la semilla, se restaura también.",
+    gasLine: "{amt} {gas} para comisiones",
+    gasTip:
+      "Las comisiones de red de {sym} se pagan en {gas} desde la misma dirección. Un swap pide que la dirección tenga unos {need} {gas}; lo que cuesta realmente un swap es mucho menos.",
+    gasShortTip:
+      "No hay suficientes {gas} para operar con {sym}: un swap pide que la dirección tenga unos {need} {gas} para sus comisiones de red. Envía {gas} a la dirección de esta cartera (Recibir).",
+    sendGas: "Enviar {gas}",
+    receiveIntroAccount:
+      "Esta es tu única dirección de {sym}. No cambia. Los {gas} que pagan las comisiones de red se reciben en la misma dirección.",
+    accountFee: "Comisión de red estimada: ~{fee} {gas}, pagada con los {gas} de esta cartera.",
+    accountNoGas:
+      "Esta cartera tiene muy pocos {gas} para pagar una transferencia de {sym}. Primero recarga {gas}.",
+    accountSending: "Enviando — esperando la confirmación de la red…",
     pactSeed: "cartera de semilla Pact",
     pactSeedHint:
       "Esta moneda funciona sin nodo: su cartera vive en tu semilla Pact, sincronizada desde servidores Electrum — no hace falta ningún nodo. Enviar, recibir y el historial están aquí mismo.",
@@ -738,11 +773,16 @@ export const es: Bundle = {
     total: "Comisiones en total: unos {give} + {get}",
     details: "Mostrar detalles",
     hideDetails: "Ocultar detalles",
+    accountSide: "{sym} · se paga en {coin}",
   },
   funds: {
     checking: "Comprobando fondos…",
     insufficient:
       "No hay suficientes {sym} para financiar este swap — se necesitan ~{need} {sym} (cantidad + comisión de financiación), la cartera tiene {have} {sym}.",
+    gasNote:
+      "Las comisiones de red del lado de {sym} se pagan en {gas} desde tu cartera (tiene {have} {gas}).",
+    gasShort:
+      "No hay suficientes {gas} para operar con {sym}: un swap pide que tu cartera tenga unos {need} {gas} para sus comisiones de red, y tiene {have} {gas}. Envía primero {gas} a tu dirección de {sym}.",
   },
   wizard: {
     back: "Atrás",

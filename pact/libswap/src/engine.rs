@@ -1693,6 +1693,7 @@ impl Engine {
                     "min_confirmations": ACCOUNT_LEG_CONFS,
                     "token_contract": params.token_contract,
                     "htlc_contract": params.htlc_contract,
+                    "default_endpoints": params.default_endpoints,
                     // The one wallet account of this seed on the chain, and
                     // what it holds: the token, and the native coin fees are
                     // paid in.

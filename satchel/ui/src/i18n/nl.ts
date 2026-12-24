@@ -58,6 +58,7 @@ export const nl: Bundle = {
     pricePlaceholder: "eenheidsprijs",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym} heeft hoogstens {n} decimalen.",
     noCoins: "Geen munten geconfigureerd",
     legDown: "Een van deze munten is niet verbonden — controleer hem in Instellingen → Munten voordat je plaatst.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const nl: Bundle = {
     coinUnconfigured: "{name} — niet ingesteld",
     viaNode: "node-RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "netwerk-endpoint",
+    coinOkPlain: "{name} — verbonden · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr-relays — {up}/{total} verbonden",
     relaysDown: "Nostr-relays — geen van {total} verbonden",
@@ -389,6 +392,7 @@ export const nl: Bundle = {
     noPairs: "Geen paren beschikbaar.",
     notSetUp: "Niet ingesteld",
     connectedTip: "Verbonden · tip {tip}",
+    connectedPlain: "Verbonden",
     connError: "Verbindingsfout",
     setUp: "Instellen",
     editConnection: "Verbinding bewerken",
@@ -416,6 +420,23 @@ export const nl: Bundle = {
     checking: "De node controleren…",
     genesisOk: "Genesis komt overeen — dit is de juiste keten",
     genesisDetail: "tip-hoogte {tip} · genesis {hash}…",
+    endpointOk: "Juiste netwerk — het token en het swap-contract zijn er",
+    endpointDetail: "blok {tip}",
+    setupIntroAccount:
+      "{sym} is een token: je bereikt het via een openbaar adres van zijn netwerk, zonder node en zonder wallet om in te stellen. Je {sym}-wallet is één adres op je Pact-seed. Netwerkfees worden daar betaald in {gas}, dus hetzelfde adres heeft ook wat {gas} nodig. Voordat er iets wordt opgeslagen, wordt het adres gecontroleerd: het moet het juiste netwerk bedienen en het token kennen.",
+    endpointUrlsLabel: "Netwerkadres (één per regel)",
+    endpointUrlsHelp:
+      "Begint met https:// (of http:// voor je eigen node). Bij meer dan één wordt het volgende gebruikt als het eerste niet antwoordt.",
+    endpointNeedUrl: "Voer minstens één netwerkadres in (https://…).",
+    endpointBadUrl: "Een netwerkadres moet beginnen met http:// of https:// — kreeg: {url}",
+    validateEndpoint: "Adres controleren",
+    capContract: "Token-contract",
+    capContractTip:
+      "{sym} wordt voor de duur van een swap vergrendeld in een contract op zijn eigen netwerk. Het wordt verhandeld tegen munten die hun kant kunnen dragen met een Standaard-swap.",
+    connEndpointLocal: "Endpoint (lokaal)",
+    connEndpointRemote: "Endpoint (openbaar)",
+    connEndpointTip:
+      "Bereikt via het HTTP-adres van het netwerk. De wallet is één adres op je Pact-seed.",
     genesisBad: "Geweigerd — wordt niet opgeslagen",
     errorShort: "fout",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const nl: Bundle = {
     walletDefaultHint:
       "Geen wallet ingesteld voor deze munt, dus RPC's gebruiken de standaard wallet van de node. Stel er een in bij Instellingen → Munten om elke aanroep af te bakenen tot een specifieke wallet.",
     balanceLabel: "{symbol}-saldo",
+    accountSeedHint:
+      "Je {sym}-wallet is één adres dat is afgeleid van je Pact-seed. Als je de seed herstelt, herstel je ook de wallet.",
+    gasLine: "{amt} {gas} voor fees",
+    gasTip:
+      "Netwerkfees voor {sym} worden betaald in {gas} vanaf hetzelfde adres. Een swap vraagt dat het adres ongeveer {need} {gas} bevat; wat een swap echt kost is veel minder.",
+    gasShortTip:
+      "Niet genoeg {gas} om {sym} te verhandelen: een swap vraagt dat het adres ongeveer {need} {gas} bevat voor de netwerkfees. Stuur {gas} naar het adres van deze wallet (Ontvangen).",
+    sendGas: "{gas} versturen",
+    receiveIntroAccount:
+      "Dit is je ene {sym}-adres. Het verandert niet. De {gas} waarmee de netwerkfees worden betaald, ontvang je op hetzelfde adres.",
+    accountFee: "Geschatte netwerkfee: ~{fee} {gas}, betaald uit de {gas} van deze wallet.",
+    accountNoGas:
+      "Deze wallet heeft te weinig {gas} om een {sym}-overdracht te betalen. Vul eerst {gas} aan.",
+    accountSending: "Versturen — wachten tot het netwerk bevestigt…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "Pact-seed-wallet",
     pactSeedHint:
@@ -736,11 +771,16 @@ export const nl: Bundle = {
     total: "Kosten in totaal: ongeveer {give} + {get}",
     details: "Details tonen",
     hideDetails: "Details verbergen",
+    accountSide: "{sym} · betaald in {coin}",
   },
   funds: {
     checking: "Saldo controleren…",
     insufficient:
       "Niet genoeg {sym} om deze swap te funden — nodig ~{need} {sym} (bedrag + funding-fee), wallet heeft {have} {sym}.",
+    gasNote:
+      "Netwerkfees aan de {sym}-kant worden betaald in {gas} uit je wallet (die heeft {have} {gas}).",
+    gasShort:
+      "Niet genoeg {gas} om {sym} te verhandelen: een swap vraagt dat je wallet ongeveer {need} {gas} bevat voor de netwerkfees, en hij heeft {have} {gas}. Stuur eerst {gas} naar je {sym}-adres.",
   },
   wizard: {
     back: "Terug",

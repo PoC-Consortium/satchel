@@ -33,6 +33,7 @@ import {
   bookEntry,
   DENOMS,
   denomLabel,
+  denomFor,
   fmtBareLocale,
   fmtCash,
   fmtDenom,
@@ -102,7 +103,7 @@ export default function CorkboardScreen() {
   // (pre-rc10) on both sides.
   const wireMismatch = (o: Offer) =>
     (o.body.wire ?? 1) !== (info?.wire_epochs?.[o.body.protocol ?? ""] ?? 1);
-  const { denom, setDenom } = useDenom();
+  const { denom: denomPref, setDenom } = useDenom();
   const { enabled: fxOn, rateOf } = useFx();
   const { get: contactOf, book: contactBook } = useContacts();
   const confirmTake = useTakeConfirm();
@@ -424,11 +425,15 @@ export default function CorkboardScreen() {
   // this is purely a way to READ the board — pactd never matches or prioritises.
   const baseSym = symOf(base);
   const quoteSym = symOf(quote);
+  // The sub-unit toggle is a Bitcoin-family convention; a token is shown whole.
+  const denom = denomFor(denomPref, quote);
   const quoteUnit = quote ? denomLabel(quote, quoteSym, denom) : "";
   // Per-leg formatter: the quote coin follows the denomination toggle; the base
   // coin (already-friendly whole numbers) stays put.
   const fmtLeg: Leg = (sats, coin) =>
-    coin === quote ? `${fmtDenom(sats, denom)} ${quoteUnit}` : `${fmtBareLocale(sats)} ${symOf(coin)}`;
+    coin === quote
+      ? `${fmtDenom(sats, denom, coin)} ${quoteUnit}`
+      : `${fmtBareLocale(sats, coin)} ${symOf(coin)}`;
   // An offer's base-coin amount (the size axis), for sorting offers within a level.
   const baseSizeOf = (o: Offer) => (o.body.give_asset === base ? o.body.give_amount : o.body.get_amount);
 
@@ -454,6 +459,7 @@ export default function CorkboardScreen() {
 
   const colProps = {
     maxSize,
+    baseCoin: base,
     baseSym,
     quoteSym,
     priceUnit: quoteUnit,
@@ -540,12 +546,12 @@ export default function CorkboardScreen() {
           </Tooltip>
         )}
 
-        {quote && (
+        {quote && denomFor("sat", quote) === "sat" && (
           <Tooltip title={t("corkboard.book.denomTip", { coin: quoteSym })}>
             <ToggleButtonGroup
               exclusive
               size="small"
-              value={denom}
+              value={denomPref}
               onChange={(_, v: Denom | null) => v && setDenom(v)}
             >
               {DENOMS.map((d) => (
@@ -695,7 +701,7 @@ export default function CorkboardScreen() {
                   />
                   <Typography sx={{ fontFamily: C.mono, fontSize: 13, fontWeight: 600 }}>
                     {t("corkboard.book.paneHeader", {
-                      size: fmtBareLocale(selLevel.sizeSat),
+                      size: fmtBareLocale(selLevel.sizeSat, base),
                       base: baseSym,
                       price: fmtPriceDenom(selLevel.price, denom),
                       unit: quoteUnit,
@@ -774,6 +780,7 @@ interface ColProps {
   side: BookSide;
   levels: Level[];
   maxSize: number;
+  baseCoin: string;
   baseSym: string;
   quoteSym: string;
   priceUnit: string;
@@ -790,7 +797,7 @@ interface ColProps {
 // price levels; the rest fold behind a "Show N more" toggle.
 const DEPTH_CAP = 8;
 
-function BookColumn({ side, levels, maxSize, baseSym, quoteSym, priceUnit, denom, cashOf, myId, stagedIds, selectedKey, onSelect }: ColProps) {
+function BookColumn({ side, levels, maxSize, baseCoin, baseSym, quoteSym, priceUnit, denom, cashOf, myId, stagedIds, selectedKey, onSelect }: ColProps) {
   const t = useT();
   const [showAll, setShowAll] = useState(false);
   const isBid = side === "bid";
@@ -884,6 +891,7 @@ function BookColumn({ side, levels, maxSize, baseSym, quoteSym, priceUnit, denom
               denom={denom}
               cash={cashOf ? cashOf(lvl.price) : null}
               priceColor={priceColor}
+              baseCoin={baseCoin}
               baseSym={baseSym}
               mineHere={lvl.offers.some((o) => o.from === myId)}
               stagedHere={lvl.offers.some((o) => o.from === myId && stagedIds.has(o.swap_id))}
@@ -915,6 +923,7 @@ function LevelRow({
   side,
   lvl,
   maxSize,
+  baseCoin,
   denom,
   cash,
   priceColor,
@@ -931,6 +940,8 @@ function LevelRow({
   /** ~Cash unit price for this level (issue #56); null = no cash column. */
   cash: string | null;
   priceColor: string;
+  /** The base coin id: its decimals scale the size column. */
+  baseCoin: string;
   baseSym: string;
   mineHere: boolean;
   /** This level's only own offer(s) are staged (not yet relay-confirmed). */
@@ -954,7 +965,7 @@ function LevelRow({
     </Box>
   );
   const size = (
-    <Box sx={{ textAlign: isBid ? "left" : "right", fontVariantNumeric: "tabular-nums" }}>{fmtBareLocale(lvl.sizeSat)}</Box>
+    <Box sx={{ textAlign: isBid ? "left" : "right", fontVariantNumeric: "tabular-nums" }}>{fmtBareLocale(lvl.sizeSat, baseCoin)}</Box>
   );
   const meta = (
     <Box sx={{ display: "flex", alignItems: "center", justifyContent: isBid ? "flex-start" : "flex-end", gap: 0.5, width: 20 }}>
@@ -976,7 +987,7 @@ function LevelRow({
 
   return (
     <Tooltip
-      title={t("corkboard.book.depthTip", { sym: `${fmtBareLocale(lvl.sizeSat)} ${baseSym}`, count: lvl.offers.length })}
+      title={t("corkboard.book.depthTip", { sym: `${fmtBareLocale(lvl.sizeSat, baseCoin)} ${baseSym}`, count: lvl.offers.length })}
       placement={isBid ? "left" : "right"}
     >
       <Box

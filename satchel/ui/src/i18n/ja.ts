@@ -58,6 +58,7 @@ export const ja: Bundle = {
     pricePlaceholder: "単価",
     balance: "残高: {amt} {sym}",
     balanceLoading: "残高: …",
+    tooManyDecimals: "{sym} の小数点以下は最大 {n} 桁です。",
     noCoins: "コインが未設定です",
     legDown: "これらのコインのいずれかが未接続です — 投稿前に設定 → コインで確認してください。",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const ja: Bundle = {
     coinUnconfigured: "{name} — 未設定",
     viaNode: "ノード RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "ネットワークエンドポイント",
+    coinOkPlain: "{name} — 接続済み · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr リレー — {up}/{total} 接続済み",
     relaysDown: "Nostr リレー — {total} 件中いずれも未接続",
@@ -389,6 +392,7 @@ export const ja: Bundle = {
     noPairs: "利用可能なペアがありません。",
     notSetUp: "未設定",
     connectedTip: "接続済み · ティップ {tip}",
+    connectedPlain: "接続済み",
     connError: "接続エラー",
     setUp: "設定",
     editConnection: "接続を編集",
@@ -416,6 +420,23 @@ export const ja: Bundle = {
     checking: "ノードを確認中…",
     genesisOk: "ジェネシスが一致 — これは正しいチェーンです",
     genesisDetail: "ティップ高 {tip} · ジェネシス {hash}…",
+    endpointOk: "正しいネットワークです — トークンとスワップ用コントラクトがあります",
+    endpointDetail: "ブロック {tip}",
+    setupIntroAccount:
+      "{sym} はトークンです。そのネットワークの公開アドレスを通じて利用し、ノードやウォレットの設定は不要です。あなたの {sym} ウォレットは、Pact シード上の 1 つのアドレスです。そこでのネットワーク手数料は {gas} で支払うため、同じアドレスに {gas} も少し必要です。何かが保存される前に、アドレスがチェックされます。正しいネットワークにつながり、トークンを認識している必要があります。",
+    endpointUrlsLabel: "ネットワークアドレス（1 行に 1 つ）",
+    endpointUrlsHelp:
+      "https:// で始まります（自分のノードの場合は http://）。複数ある場合、最初のアドレスが応答しないときに次のアドレスが使われます。",
+    endpointNeedUrl: "ネットワークアドレスを少なくとも 1 つ入力してください（https://…）。",
+    endpointBadUrl: "ネットワークアドレスは http:// または https:// で始まる必要があります — 入力値: {url}",
+    validateEndpoint: "アドレスを確認",
+    capContract: "トークンコントラクト",
+    capContractTip:
+      "{sym} は、スワップの間、自身のネットワーク上のコントラクトにロックされます。標準スワップで自分の側を担えるコインと取引されます。",
+    connEndpointLocal: "エンドポイント（ローカル）",
+    connEndpointRemote: "エンドポイント（公開）",
+    connEndpointTip:
+      "ネットワークの HTTP アドレスを通じて接続します。ウォレットはあなたの Pact シード上の 1 つのアドレスです。",
     genesisBad: "拒否 — 保存しません",
     errorShort: "エラー",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const ja: Bundle = {
     walletDefaultHint:
       "このコインにウォレットが設定されていないため、RPC はノードのデフォルトウォレットを使用します。設定 → コインで設定すると、すべての呼び出しを特定のウォレットにスコープできます。",
     balanceLabel: "{symbol} 残高",
+    accountSeedHint:
+      "あなたの {sym} ウォレットは、Pact シードから導出された 1 つのアドレスです。シードを復元すれば、ウォレットも復元されます。",
+    gasLine: "手数料用 {amt} {gas}",
+    gasTip:
+      "{sym} のネットワーク手数料は、同じアドレスから {gas} で支払われます。スワップには、アドレスに約 {need} {gas} があることが必要です。スワップに実際にかかる費用は、それよりずっと少額です。",
+    gasShortTip:
+      "{sym} を取引するには {gas} が足りません。スワップには、ネットワーク手数料用としてアドレスに約 {need} {gas} があることが必要です。このウォレットのアドレスに {gas} を送ってください（受け取る）。",
+    sendGas: "{gas} を送る",
+    receiveIntroAccount:
+      "これはあなたの唯一の {sym} アドレスです。変わることはありません。ネットワーク手数料の支払いに使う {gas} も、同じアドレスで受け取ります。",
+    accountFee: "推定ネットワーク手数料: ~{fee} {gas}。このウォレットの {gas} から支払われます。",
+    accountNoGas:
+      "このウォレットには、{sym} の送金の支払いに必要な {gas} が足りません。先に {gas} を補充してください。",
+    accountSending: "送信中 — ネットワークの確認を待っています…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "pact シードウォレット",
     pactSeedHint:
@@ -736,11 +771,16 @@ export const ja: Bundle = {
     total: "手数料合計：約 {give} + {get}",
     details: "詳細を表示",
     hideDetails: "詳細を隠す",
+    accountSide: "{sym} · {coin} で支払い",
   },
   funds: {
     checking: "資金を確認中…",
     insufficient:
       "このスワップに資金を入れるには {sym} が足りません — 約 {need} {sym}（数量 + 資金手数料）が必要ですが、ウォレットには {have} {sym} しかありません。",
+    gasNote:
+      "{sym} 側のネットワーク手数料は、あなたのウォレットから {gas} で支払われます（保有: {have} {gas}）。",
+    gasShort:
+      "{sym} を取引するには {gas} が足りません。スワップには、ネットワーク手数料用としてウォレットに約 {need} {gas} があることが必要ですが、現在は {have} {gas} です。先にあなたの {sym} アドレスへ {gas} を送ってください。",
   },
   wizard: {
     back: "戻る",

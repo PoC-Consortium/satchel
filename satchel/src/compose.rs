@@ -44,6 +44,31 @@ pub fn compose_chain_data(conn: &CoinConn, network: &str) -> Result<String> {
         }
         return Ok(urls.join(","));
     }
+    // An account coin (USDT on TRON): no node wallet and no Electrum, only
+    // the chain's HTTP API. The list is used verbatim, like the nodeless one.
+    if conn.funding_wallet == "account" {
+        let urls: Vec<String> = conn
+            .extra_backends
+            .iter()
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        anyhow::ensure!(
+            !urls.is_empty(),
+            "this coin needs at least one endpoint address"
+        );
+        for url in &urls {
+            anyhow::ensure!(
+                url.starts_with("http://") || url.starts_with("https://"),
+                "endpoint addresses must start with http:// or https:// — got {url:?}"
+            );
+            anyhow::ensure!(
+                !url.contains(','),
+                "one endpoint address per line — got {url:?}"
+            );
+        }
+        return Ok(urls.join(","));
+    }
     let host = conn.rpc_host.as_deref().unwrap_or("127.0.0.1").trim();
     let port = conn.rpc_port.context("an RPC port is required")?;
     let auth_method = conn.auth_method.as_deref().unwrap_or("cookie");
@@ -188,6 +213,34 @@ mod tests {
         assert!(compose_chain_data(&c, "regtest").is_err());
         c.extra_backends = vec!["http://127.0.0.1:8332".into()];
         assert!(compose_chain_data(&c, "regtest").is_err());
+    }
+
+    #[test]
+    fn composes_an_account_coin_as_its_endpoint_list() {
+        // USDT on TRON: funding_wallet "account" ⇒ chain_data is the http(s)
+        // endpoint list verbatim, whatever the node fields say.
+        let mut c = base("cookie");
+        c.coin_id = "usdt-tron".into();
+        c.funding_wallet = "account".into();
+        c.auth_method = None;
+        c.extra_backends = vec![
+            " https://nile.trongrid.io/ ".into(),
+            "".into(),
+            "http://127.0.0.1:9090".into(),
+        ];
+        let url = compose_chain_data(&c, "testnet").unwrap();
+        assert_eq!(url, "https://nile.trongrid.io,http://127.0.0.1:9090");
+        // Stored as composed, and handed to pactd unchanged at launch.
+        c.chain_data = url.clone();
+        assert_eq!(effective_chain_data(&c, "testnet"), url);
+
+        // No endpoint / an Electrum address / two in one line must refuse.
+        c.extra_backends = vec![];
+        assert!(compose_chain_data(&c, "testnet").is_err());
+        c.extra_backends = vec!["ssl://electrum.example.org:50002".into()];
+        assert!(compose_chain_data(&c, "testnet").is_err());
+        c.extra_backends = vec!["https://a.example,https://b.example".into()];
+        assert!(compose_chain_data(&c, "testnet").is_err());
     }
 
     #[test]

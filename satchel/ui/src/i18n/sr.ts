@@ -58,6 +58,7 @@ export const sr: Bundle = {
     pricePlaceholder: "јединична цена",
     balance: "Стање: {amt} {sym}",
     balanceLoading: "Стање: …",
+    tooManyDecimals: "{sym} има највише {n} децималних места.",
     noCoins: "Нема подешених новчића",
     legDown: "Један од ових новчића није повезан — проверите га у Подешавања → Новчићи пре објаве.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const sr: Bundle = {
     coinUnconfigured: "{name} — није подешен",
     viaNode: "чвор RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "мрежни endpoint",
+    coinOkPlain: "{name} — повезан · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr релеји — {up}/{total} повезано",
     relaysDown: "Nostr релеји — ниједан од {total} није повезан",
@@ -389,6 +392,7 @@ export const sr: Bundle = {
     noPairs: "Нема доступних парова.",
     notSetUp: "Није подешено",
     connectedTip: "Повезано · врх {tip}",
+    connectedPlain: "Повезано",
     connError: "Грешка везе",
     setUp: "Подеси",
     editConnection: "Уреди везу",
@@ -416,6 +420,23 @@ export const sr: Bundle = {
     checking: "Провера чвора…",
     genesisOk: "Genesis се поклапа — ово је прави ланац",
     genesisDetail: "висина врха {tip} · genesis {hash}…",
+    endpointOk: "Права мрежа — токен и уговор за своп су ту",
+    endpointDetail: "блок {tip}",
+    setupIntroAccount:
+      "{sym} је токен: до њега се долази преко јавне адресе његове мреже, без чвора и без новчаника које треба подешавати. Ваш {sym} новчаник је једна адреса на вашем Pact семену. Мрежне накнаде се тамо плаћају у {gas}, па је истој адреси потребно и нешто {gas}. Пре него што се било шта сачува, адреса се проверава: мора да служи праву мрежу и да познаје токен.",
+    endpointUrlsLabel: "Мрежна адреса (једна по реду)",
+    endpointUrlsHelp:
+      "Почиње са https:// (или http:// за сопствени чвор). Ако их је више, следећа се користи када прва не одговара.",
+    endpointNeedUrl: "Унесите бар једну мрежну адресу (https://…).",
+    endpointBadUrl: "Мрежна адреса мора почињати са http:// или https:// — добијено: {url}",
+    validateEndpoint: "Провери адресу",
+    capContract: "Уговор токена",
+    capContractTip:
+      "{sym} је закључан у уговору на сопственој мрежи док своп траје. Тргује се за новчиће који своју страну могу да покрију Стандардним свопом.",
+    connEndpointLocal: "Endpoint (локални)",
+    connEndpointRemote: "Endpoint (јавни)",
+    connEndpointTip:
+      "Приступа се преко HTTP адресе мреже. Новчаник је једна адреса на вашем Pact семену.",
     genesisBad: "Одбијено — не чува се",
     errorShort: "грешка",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const sr: Bundle = {
     walletDefaultHint:
       "За овај новчић није постављен новчаник, па RPC-ови користе подразумевани новчаник чвора. Поставите један у Подешавања → Новчићи да бисте сваки позив ограничили на одређени новчаник.",
     balanceLabel: "{symbol} стање",
+    accountSeedHint:
+      "Ваш {sym} новчаник је једна адреса изведена из вашег Pact семена. Обнављањем семена обнавља се и он.",
+    gasLine: "{amt} {gas} за накнаде",
+    gasTip:
+      "Мрежне накнаде за {sym} плаћају се у {gas} са исте адресе. Своп тражи да адреса држи око {need} {gas}; своп стварно кошта далеко мање.",
+    gasShortTip:
+      "Нема довољно {gas} за трговање {sym}: своп тражи да адреса држи око {need} {gas} за мрежне накнаде. Пошаљите {gas} на адресу овог новчаника (Прими).",
+    sendGas: "Пошаљи {gas}",
+    receiveIntroAccount:
+      "Ово је ваша једина {sym} адреса. Не мења се. {gas} којим се плаћају мрежне накнаде прима се на исту адресу.",
+    accountFee: "Процењена мрежна накнада: ~{fee} {gas}, плаћа се из {gas} овог новчаника.",
+    accountNoGas:
+      "Овај новчаник има премало {gas} да плати {sym} пренос. Прво допуните {gas}.",
+    accountSending: "Слање — чека се потврда мреже…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "новчаник на Pact семену",
     pactSeedHint:
@@ -736,11 +771,16 @@ export const sr: Bundle = {
     total: "Укупне накнаде: око {give} + {get}",
     details: "Прикажи детаље",
     hideDetails: "Сакриј детаље",
+    accountSide: "{sym} · плаћа се у {coin}",
   },
   funds: {
     checking: "Провера средстава…",
     insufficient:
       "Нема довољно {sym} за уплату овог свопа — потребно ~{need} {sym} (износ + накнада за уплату), новчаник има {have} {sym}.",
+    gasNote:
+      "Мрежне накнаде на {sym} страни плаћају се у {gas} из вашег новчаника (има {have} {gas}).",
+    gasShort:
+      "Нема довољно {gas} за трговање {sym}: своп тражи да ваш новчаник држи око {need} {gas} за мрежне накнаде, а има {have} {gas}. Прво пошаљите {gas} на своју {sym} адресу.",
   },
   wizard: {
     back: "Назад",

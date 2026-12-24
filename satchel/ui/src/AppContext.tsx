@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { errMsg, getCoinIcon, inTauri, listMerchants, rpc } from "./api/tauri";
-import { adaptorToSwap, fmtBare, isActive, pendingTakeToSwap, v1ToSwap } from "./format";
+import { adaptorToSwap, fmtBare, isActive, pendingTakeToSwap, setCoinMeta, v1ToSwap } from "./format";
 import { notifySwapEvents, updateTray } from "./notify";
 import { tr, useI18n } from "./i18n";
 import { showsCoin } from "./brand";
@@ -286,6 +286,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const r = await rpc<{ coins: CoinInfo[] }>("listcoins");
       r.coins = r.coins.filter((c) => showsCoin(c.id));
+      setCoinMeta(r.coins);
       setCoins(r.coins);
       setCoinsLoaded(true);
       r.coins.forEach((c) => setSymbol(c.id, c.symbol));
@@ -315,7 +316,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setBalances((b) => ({
             ...b,
             [id]: {
-              text: fmtBare(r.balance_sat + pending),
+              text: fmtBare(r.balance_sat + pending, id),
               sat: r.balance_sat,
               pendingSat: pending,
             },
@@ -422,6 +423,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const cl = await rpc<{ coins: CoinInfo[] }>("listcoins");
       cl.coins = cl.coins.filter((c) => showsCoin(c.id));
+      setCoinMeta(cl.coins);
       setCoins(cl.coins);
       setCoinsLoaded(true);
       cl.coins.forEach((c) => setSymbol(c.id, c.symbol));

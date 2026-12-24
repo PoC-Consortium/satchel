@@ -560,6 +560,31 @@ swap (about 150 TRX) is several times what a swap cost here; whether to lower
 it is a product decision for the UI work, and Nile's energy price is not
 mainnet's.
 
+**In the app.** The app's daemon is built with `account-coins` (CI app job,
+release build, playground); the default `cargo build` is unchanged. What the
+app adds on top of the daemon:
+
+- *Coin setup*: an account coin takes a list of network addresses and nothing
+  else (`funding_wallet = "account"` in `satchel.json`, the list passed to the
+  daemon verbatim). "Check address" runs `validatecoin`: each endpoint must be
+  reachable, serve the network the catalog names (chain id = the tail of the
+  first block's id) and have both contracts. The catalog carries the default
+  endpoint per network.
+- *Wallet card*: the token balance in its own decimals, a second line for the
+  fee coin (amber when it does not cover the reserve), Receive (one address),
+  Send (the token) and Send TRX. Sends go through `sendtoaddress` /
+  `sendgas`; a TRX send that would leave less than the reserve under a running
+  swap is refused.
+- *Offers and takes*: USDT is the quote of every pair it is in (BTC reads as
+  its dollar price), only the Standard swap is offered, amounts are scaled by
+  each coin's decimals everywhere, the fee preview prices the USDT side in
+  TRX, and the review refuses a swap the fee coin cannot pay for.
+- Mainnet: the coin is not in the catalog there, so the app does not show it.
+
+Tests: `WalletSendsAndChecks` (e2e, local node) for the daemon side;
+`satchel/ui/tests/usdt.spec.ts` (Playwright, simulated daemon) for the
+screens.
+
 **The other coin and the backend are switches** of the same suite:
 `PACT_USDT_PAIR=btc|btcx` and `PACT_USDT_BACKEND=node|electrum` (Electrum-only
 parties whose wallet comes from the seed — what Satchel ships with). All four

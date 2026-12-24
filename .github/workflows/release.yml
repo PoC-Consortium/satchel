@@ -144,7 +144,7 @@ jobs:
       # The two binaries Satchel ships as sidecars (declared in tauri.conf
       # externalBin). Built from the pact workspace for the target triple.
       - name: Build pactd + pact-cli (release)
-        run: cargo build --locked --release --manifest-path pact/Cargo.toml -p pactd -p pact-cli --target ${{ matrix.triple }}
+        run: cargo build --locked --release --manifest-path pact/Cargo.toml -p pactd -p pact-cli --features pactd/account-coins --target ${{ matrix.triple }}
 
       # Tauri expects externalBin staged as binaries/<name>-<target-triple>(.exe).
       - name: Stage Tauri sidecars

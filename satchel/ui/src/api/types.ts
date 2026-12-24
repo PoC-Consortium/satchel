@@ -420,13 +420,25 @@ export interface PrivateOffer {
 // flags those numbers as a guess rather than presenting them as live.
 export interface FeeLeg {
   name: string; // "fund" | "redeem" | "refund"
-  vbytes: number;
-  fee_sat: number;
+  /** Bitcoin-family side: the transaction's size and its fee in the coin. */
+  vbytes?: number;
+  fee_sat?: number;
+  /** Account side: the energy the step uses and its fee in the chain's own
+   *  coin (TRON: sun), at the network's current energy price. */
+  energy?: number;
+  fee_native?: number;
 }
 export interface FeeSide {
   coin_id: string;
-  fee_rate_sat_per_vb: number;
+  /** "account" for a token on a contract chain; absent for the Bitcoin family. */
+  kind?: string;
+  fee_rate_sat_per_vb?: number;
   fee_rate_is_fallback?: boolean;
+  /** Account side: what the fees are paid in (TRON: "TRX", 6 decimals) and
+   *  what a swap asks the account to hold for them. */
+  fee_coin?: string;
+  fee_decimals?: number;
+  reserve_native?: number;
   legs: FeeLeg[];
 }
 export interface SwapFees {
@@ -446,6 +458,21 @@ export interface CoinInfo {
   id: string;
   display_name: string;
   symbol: string;
+  /** Decimal places of the coin's amounts (Bitcoin family 8, USDT 6). */
+  decimals?: number;
+  /** "account" = a token on a contract chain (USDT on TRON): one address per
+   *  seed, fees paid in the chain's own coin. Absent for the Bitcoin family. */
+  kind?: string;
+  /** Account coin: its one wallet address, the endpoints coin setup offers
+   *  as the default, and the fee coin (TRON: TRX) - its symbol, decimals,
+   *  the balance, what a swap asks the account to hold, and whether it does. */
+  address?: string | null;
+  default_endpoints?: string[];
+  gas_symbol?: string;
+  gas_decimals?: number;
+  gas_balance?: number | null;
+  gas_reserve?: number;
+  gas_ready?: boolean | null;
   configured?: boolean;
   /** false = from a coin pack the user dropped in, not shipped with the
    *  build. Absent (an older engine) reads as official. */
@@ -516,6 +543,13 @@ export interface WalletTx {
  *  for the Slow/Normal/Fast presets (144/6/1 blocks), null where the
  *  estimator has no data, plus the coin's feerate floor. */
 export interface SendFeeEstimates {
+  /** Account coin: the fee of a token send and of a fee-coin send, both in
+   *  the chain's own coin (TRON: sun). The feerate fields are then absent. */
+  kind?: string;
+  fee_coin?: string;
+  fee_decimals?: number;
+  token_fee_native?: number;
+  native_fee_native?: number;
   min_sat_per_vb: number;
   fast?: number | null;
   normal?: number | null;

@@ -58,6 +58,7 @@ export const lt: Bundle = {
     pricePlaceholder: "vieneto kaina",
     balance: "Likutis: {amt} {sym}",
     balanceLoading: "Likutis: …",
+    tooManyDecimals: "{sym} turi daugiausia {n} skaitmenų po kablelio.",
     noCoins: "Monetų nesukonfigūruota",
     legDown: "Viena iš šių monetų neprijungta — patikrinkite ją skiltyje Nustatymai → Monetos prieš skelbdami.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const lt: Bundle = {
     coinUnconfigured: "{name} — nesukonfigūruota",
     viaNode: "mazgas RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "tinklo galinis taškas",
+    coinOkPlain: "{name} — prijungta · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr relės — prijungta {up}/{total}",
     relaysDown: "Nostr relės — neprijungta nė viena iš {total}",
@@ -389,6 +392,7 @@ export const lt: Bundle = {
     noPairs: "Porų nėra.",
     notSetUp: "Nesukonfigūruota",
     connectedTip: "Prijungta · viršūnė {tip}",
+    connectedPlain: "Prijungta",
     connError: "Ryšio klaida",
     setUp: "Sukonfigūruoti",
     editConnection: "Redaguoti ryšį",
@@ -416,6 +420,23 @@ export const lt: Bundle = {
     checking: "Tikrinamas mazgas…",
     genesisOk: "Genezė sutapo — tai tinkama grandinė",
     genesisDetail: "viršūnės aukštis {tip} · genezė {hash}…",
+    endpointOk: "Tinkamas tinklas — žetonas ir mainų sutartis yra jame",
+    endpointDetail: "blokas {tip}",
+    setupIntroAccount:
+      "{sym} yra žetonas: jis pasiekiamas per viešą jo tinklo adresą, nereikia nustatyti nei mazgo, nei piniginės. Jūsų {sym} piniginė yra vienas adresas jūsų Pact sėkloje. Tinklo mokesčiai ten mokami {gas}, todėl tam pačiam adresui reikia ir šiek tiek {gas}. Prieš ką nors įrašant adresas patikrinamas: jis turi aptarnauti tinkamą tinklą ir žinoti žetoną.",
+    endpointUrlsLabel: "Tinklo adresas (po vieną eilutėje)",
+    endpointUrlsHelp:
+      "Prasideda https:// (arba http://, jei tai jūsų mazgas). Jei adresų keli, kitas naudojamas, kai pirmasis neatsako.",
+    endpointNeedUrl: "Įveskite bent vieną tinklo adresą (https://…).",
+    endpointBadUrl: "Tinklo adresas turi prasidėti http:// arba https:// — gauta: {url}",
+    validateEndpoint: "Patikrinti adresą",
+    capContract: "Žetono sutartis",
+    capContractTip:
+      "{sym} mainų metu užrakinamas sutartyje savo tinkle. Juo prekiaujama su monetomis, kurios savo pusę gali užtikrinti Standartiniais mainais.",
+    connEndpointLocal: "Galinis taškas (vietinis)",
+    connEndpointRemote: "Galinis taškas (viešas)",
+    connEndpointTip:
+      "Pasiekiama per tinklo HTTP adresą. Piniginė yra vienas adresas jūsų Pact sėkloje.",
     genesisBad: "Atmesta — neįrašoma",
     errorShort: "klaida",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const lt: Bundle = {
     walletDefaultHint:
       "Šiai monetai nenustatyta jokia piniginė, todėl RPC naudoja mazgo numatytąją piniginę. Nustatykite ją skiltyje Nustatymai → Monetos, kad kiekvienas iškvietimas būtų apribotas konkrečiai piniginei.",
     balanceLabel: "{symbol} likutis",
+    accountSeedHint:
+      "Jūsų {sym} piniginė yra vienas adresas, išvestas iš jūsų Pact sėklos. Atkūrus sėklą, atkuriama ir piniginė.",
+    gasLine: "{amt} {gas} mokesčiams",
+    gasTip:
+      "{sym} tinklo mokesčiai mokami {gas} iš to paties adreso. Mainams reikia, kad adrese būtų apie {need} {gas}; tikroji mainų kaina yra daug mažesnė.",
+    gasShortTip:
+      "Nepakanka {gas} prekiauti {sym}: mainams reikia, kad adrese būtų apie {need} {gas} tinklo mokesčiams. Nusiųskite {gas} šios piniginės adresu (Gauti).",
+    sendGas: "Siųsti {gas}",
+    receiveIntroAccount:
+      "Tai vienintelis jūsų {sym} adresas. Jis nesikeičia. {gas}, kuriais mokami tinklo mokesčiai, gaunami tuo pačiu adresu.",
+    accountFee: "Numatomas tinklo mokestis: ~{fee} {gas}, mokamas iš šios piniginės {gas}.",
+    accountNoGas:
+      "Šioje piniginėje per mažai {gas} {sym} pervedimui apmokėti. Pirmiausia papildykite {gas}.",
+    accountSending: "Siunčiama — laukiama tinklo patvirtinimo…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "Pact sėklos piniginė",
     pactSeedHint:
@@ -736,11 +771,16 @@ export const lt: Bundle = {
     total: "Iš viso mokesčių: apie {give} + {get}",
     details: "Rodyti išsamiau",
     hideDetails: "Slėpti išsamumą",
+    accountSide: "{sym} · mokama {coin}",
   },
   funds: {
     checking: "Tikrinamos lėšos…",
     insufficient:
       "Nepakanka {sym} šiems mainams finansuoti — reikia ~{need} {sym} (suma + finansavimo mokestis), piniginėje yra {have} {sym}.",
+    gasNote:
+      "Tinklo mokesčiai {sym} pusėje mokami {gas} iš jūsų piniginės (joje yra {have} {gas}).",
+    gasShort:
+      "Nepakanka {gas} prekiauti {sym}: mainams reikia, kad jūsų piniginėje būtų apie {need} {gas} tinklo mokesčiams, o joje yra {have} {gas}. Pirmiausia nusiųskite {gas} savo {sym} adresu.",
   },
   wizard: {
     back: "Atgal",

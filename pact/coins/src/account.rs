@@ -81,6 +81,10 @@ struct AccountNet {
     /// relevant, so it is in the fingerprint.
     #[serde(default)]
     locktime_skew_secs: u64,
+    /// Public endpoints coin setup offers as the default. An app concern: not
+    /// consensus, not in the fingerprint.
+    #[serde(default)]
+    endpoints: Vec<String>,
 }
 
 /// Validated, owned per-(coin, network) account params.
@@ -91,6 +95,8 @@ pub struct AccountParams {
     pub htlc_contract: String,
     pub finality_rule: String,
     pub locktime_skew_secs: u64,
+    /// Public endpoints coin setup offers as the default (may be empty).
+    pub default_endpoints: Vec<String>,
 }
 
 /// A validated account coin.
@@ -181,6 +187,7 @@ token_contract = "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR"
 htlc_contract = "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea"
 finality_rule = "solid-block"
 locktime_skew_secs = 120
+endpoints = ["https://nile.trongrid.io"]
 "#;
 
 /// Environment variable naming a TOML file of **regtest** deployments, read once
@@ -286,6 +293,7 @@ fn validate_net(n: AccountNet) -> Result<AccountParams> {
         htlc_contract: n.htlc_contract,
         finality_rule: n.finality_rule,
         locktime_skew_secs: n.locktime_skew_secs,
+        default_endpoints: n.endpoints,
     })
 }
 

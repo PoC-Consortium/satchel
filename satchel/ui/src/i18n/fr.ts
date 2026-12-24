@@ -58,6 +58,7 @@ export const fr: Bundle = {
     pricePlaceholder: "prix unitaire",
     balance: "Solde : {amt} {sym}",
     balanceLoading: "Solde : …",
+    tooManyDecimals: "{sym} a au maximum {n} décimales.",
     noCoins: "Aucun coin configuré",
     legDown: "L'un de ces coins n'est pas connecté — vérifiez-le dans Paramètres → Coins avant de publier.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const fr: Bundle = {
     coinUnconfigured: "{name} — non configuré",
     viaNode: "nœud RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "point d'accès réseau",
+    coinOkPlain: "{name} — connecté · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relays Nostr — {up}/{total} connectés",
     relaysDown: "Relays Nostr — aucun des {total} connectés",
@@ -389,6 +392,7 @@ export const fr: Bundle = {
     noPairs: "Aucune paire disponible.",
     notSetUp: "Non configuré",
     connectedTip: "Connecté · tip {tip}",
+    connectedPlain: "Connecté",
     connError: "Erreur de connexion",
     setUp: "Configurer",
     editConnection: "Modifier la connexion",
@@ -416,6 +420,23 @@ export const fr: Bundle = {
     checking: "Vérification du nœud…",
     genesisOk: "Genesis correspond — c'est la bonne chaîne",
     genesisDetail: "hauteur tip {tip} · genesis {hash}…",
+    endpointOk: "Bon réseau — le jeton et le contrat de swap y sont",
+    endpointDetail: "bloc {tip}",
+    setupIntroAccount:
+      "{sym} est un jeton : on y accède par une adresse publique de son réseau, sans nœud ni portefeuille à configurer. Votre portefeuille {sym} est une seule adresse sur votre seed Pact. Les frais de réseau y sont payés en {gas}, la même adresse a donc aussi besoin d'un peu de {gas}. Avant tout enregistrement, l'adresse est vérifiée : elle doit desservir le bon réseau et connaître le jeton.",
+    endpointUrlsLabel: "Adresse réseau (une par ligne)",
+    endpointUrlsHelp:
+      "Commence par https:// (ou http:// pour votre propre nœud). S'il y en a plusieurs, la suivante est utilisée quand la première ne répond pas.",
+    endpointNeedUrl: "Saisissez au moins une adresse réseau (https://…).",
+    endpointBadUrl: "Une adresse réseau doit commencer par http:// ou https:// — reçu : {url}",
+    validateEndpoint: "Vérifier l'adresse",
+    capContract: "Contrat du jeton",
+    capContractTip:
+      "{sym} est verrouillé dans un contrat sur son propre réseau pendant la durée d'un swap. Il s'échange contre des coins capables de tenir leur côté avec un swap Standard.",
+    connEndpointLocal: "Point d'accès (local)",
+    connEndpointRemote: "Point d'accès (public)",
+    connEndpointTip:
+      "Accès par l'adresse HTTP du réseau. Le portefeuille est une seule adresse sur votre seed Pact.",
     genesisBad: "Rejeté — pas d'enregistrement",
     errorShort: "erreur",
     // Structured connection form (CoinSetup v2).
@@ -508,6 +529,20 @@ export const fr: Bundle = {
     walletDefaultHint:
       "Aucun portefeuille défini pour ce coin, donc les RPC utilisent le portefeuille par défaut du nœud. Définissez-en un dans Paramètres → Coins pour limiter chaque appel à un portefeuille spécifique.",
     balanceLabel: "Solde {symbol}",
+    accountSeedHint:
+      "Votre portefeuille {sym} est une seule adresse dérivée de votre seed Pact. Restaurer votre seed le restaure aussi.",
+    gasLine: "{amt} {gas} pour les frais",
+    gasTip:
+      "Les frais de réseau pour {sym} sont payés en {gas} depuis la même adresse. Un swap demande que l'adresse détienne environ {need} {gas} ; le coût réel d'un swap est bien moindre.",
+    gasShortTip:
+      "Pas assez de {gas} pour échanger des {sym} : un swap demande que l'adresse détienne environ {need} {gas} pour ses frais de réseau. Envoyez des {gas} à l'adresse de ce portefeuille (Recevoir).",
+    sendGas: "Envoyer {gas}",
+    receiveIntroAccount:
+      "Voici votre unique adresse {sym}. Elle ne change pas. Les {gas} qui paient les frais de réseau sont reçus sur la même adresse.",
+    accountFee: "Frais de réseau estimés : ~{fee} {gas}, payés avec les {gas} de ce portefeuille.",
+    accountNoGas:
+      "Ce portefeuille détient trop peu de {gas} pour payer un transfert de {sym}. Rechargez d'abord en {gas}.",
+    accountSending: "Envoi — en attente de la confirmation du réseau…",
     pactSeed: "portefeuille de seed Pact",
     pactSeedHint:
       "Ce coin fonctionne sans nœud : son portefeuille vit sur votre seed Pact, synchronisé depuis des serveurs Electrum — aucun nœud requis. Envoi, réception et historique se trouvent directement ici.",
@@ -738,11 +773,16 @@ export const fr: Bundle = {
     total: "Frais au total : environ {give} + {get}",
     details: "Afficher les détails",
     hideDetails: "Masquer les détails",
+    accountSide: "{sym} · payés en {coin}",
   },
   funds: {
     checking: "Vérification des fonds…",
     insufficient:
       "Pas assez de {sym} pour financer ce swap — il faut ~{need} {sym} (montant + frais de financement), le portefeuille a {have} {sym}.",
+    gasNote:
+      "Les frais de réseau côté {sym} sont payés en {gas} depuis votre portefeuille (il détient {have} {gas}).",
+    gasShort:
+      "Pas assez de {gas} pour échanger des {sym} : un swap demande que votre portefeuille détienne environ {need} {gas} pour ses frais de réseau, et il détient {have} {gas}. Envoyez d'abord des {gas} à votre adresse {sym}.",
   },
   wizard: {
     back: "Retour",

@@ -195,7 +195,9 @@ def run_viewer(args):
         import subprocess
         subprocess.run(["cargo", "build", "--manifest-path",
                         os.path.join(binaries.PACT_DIR, "Cargo.toml"),
-                        "-p", "pactd", "-p", "pact-cli"], check=True)
+                        "-p", "pactd", "-p", "pact-cli",
+                        # as the app ships it: account coins built in
+                        "--features", "pactd/account-coins"], check=True)
     cfg = os.path.join(view_dir, "satchel.json")
     if args.persist and os.path.exists(cfg):
         satchel.refresh_pactd_path(view_dir)

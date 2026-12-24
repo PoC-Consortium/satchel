@@ -58,6 +58,7 @@ export const ptBR: Bundle = {
     pricePlaceholder: "preço unitário",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym} tem no máximo {n} casas decimais.",
     noCoins: "Nenhuma moeda configurada",
     legDown: "Uma dessas moedas não está conectada — verifique-a em Configurações → Moedas antes de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const ptBR: Bundle = {
     coinUnconfigured: "{name} — não configurada",
     viaNode: "nó RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "endpoint de rede",
+    coinOkPlain: "{name} — conectada · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relays Nostr — {up}/{total} conectados",
     relaysDown: "Relays Nostr — nenhum dos {total} conectado",
@@ -389,6 +392,7 @@ export const ptBR: Bundle = {
     noPairs: "Nenhum par disponível.",
     notSetUp: "Não configurada",
     connectedTip: "Conectada · topo {tip}",
+    connectedPlain: "Conectada",
     connError: "Erro de conexão",
     setUp: "Configurar",
     editConnection: "Editar conexão",
@@ -416,6 +420,23 @@ export const ptBR: Bundle = {
     checking: "Verificando o node…",
     genesisOk: "Gênese conferido — esta é a chain correta",
     genesisDetail: "altura do topo {tip} · gênese {hash}…",
+    endpointOk: "Rede correta — o token e o contrato de swap estão lá",
+    endpointDetail: "bloco {tip}",
+    setupIntroAccount:
+      "{sym} é um token: o acesso é feito por um endereço público da rede dele, sem node e sem carteira para configurar. Sua carteira de {sym} é um único endereço na sua seed do Pact. As taxas de rede lá são pagas em {gas}, então o mesmo endereço também precisa de um pouco de {gas}. Antes de salvar qualquer coisa, o endereço é verificado: ele precisa atender a rede correta e conhecer o token.",
+    endpointUrlsLabel: "Endereço de rede (um por linha)",
+    endpointUrlsHelp:
+      "Começa com https:// (ou http:// para o seu próprio node). Com mais de um, o próximo é usado quando o primeiro não responde.",
+    endpointNeedUrl: "Informe pelo menos um endereço de rede (https://…).",
+    endpointBadUrl: "Um endereço de rede deve começar com http:// ou https:// — recebido: {url}",
+    validateEndpoint: "Verificar endereço",
+    capContract: "Contrato de token",
+    capContractTip:
+      "{sym} fica bloqueado em um contrato na própria rede durante o swap. É negociado com moedas que conseguem cumprir o lado delas com um swap Padrão.",
+    connEndpointLocal: "Endpoint (local)",
+    connEndpointRemote: "Endpoint (público)",
+    connEndpointTip:
+      "Acessada pelo endereço HTTP da rede. A carteira é um único endereço na sua seed do Pact.",
     genesisBad: "Rejeitado — não salvando",
     errorShort: "erro",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const ptBR: Bundle = {
     walletDefaultHint:
       "Nenhuma carteira definida para esta moeda, então as RPCs usam a carteira padrão do node. Defina uma em Configurações → Moedas para direcionar cada chamada a uma carteira específica.",
     balanceLabel: "saldo de {symbol}",
+    accountSeedHint:
+      "Sua carteira de {sym} é um único endereço derivado da sua seed do Pact. Restaurar a seed restaura a carteira.",
+    gasLine: "{amt} {gas} para taxas",
+    gasTip:
+      "As taxas de rede de {sym} são pagas em {gas} a partir do mesmo endereço. Um swap pede que o endereço tenha cerca de {need} {gas}; o custo real de um swap é bem menor.",
+    gasShortTip:
+      "{gas} insuficiente para negociar {sym}: um swap pede que o endereço tenha cerca de {need} {gas} para as taxas de rede. Envie {gas} para o endereço desta carteira (Receber).",
+    sendGas: "Enviar {gas}",
+    receiveIntroAccount:
+      "Este é o seu único endereço de {sym}. Ele não muda. O {gas} que paga as taxas de rede é recebido no mesmo endereço.",
+    accountFee: "Taxa de rede estimada: ~{fee} {gas}, paga com o {gas} desta carteira.",
+    accountNoGas:
+      "Esta carteira tem {gas} de menos para pagar uma transferência de {sym}. Adicione {gas} primeiro.",
+    accountSending: "Enviando — aguardando a confirmação da rede…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "carteira da seed do Pact",
     pactSeedHint:
@@ -736,11 +771,16 @@ export const ptBR: Bundle = {
     total: "Taxas no total: cerca de {give} + {get}",
     details: "Mostrar detalhes",
     hideDetails: "Ocultar detalhes",
+    accountSide: "{sym} · pago em {coin}",
   },
   funds: {
     checking: "Verificando fundos…",
     insufficient:
       "{sym} insuficiente para financiar este swap — necessário ~{need} {sym} (quantia + taxa de funding), a carteira tem {have} {sym}.",
+    gasNote:
+      "As taxas de rede do lado {sym} são pagas em {gas} da sua carteira (ela tem {have} {gas}).",
+    gasShort:
+      "{gas} insuficiente para negociar {sym}: um swap pede que sua carteira tenha cerca de {need} {gas} para as taxas de rede, e ela tem {have} {gas}. Envie {gas} para o seu endereço de {sym} primeiro.",
   },
   wizard: {
     back: "Voltar",

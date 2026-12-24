@@ -235,7 +235,7 @@ function ActiveSwapRow({
   readOnly?: boolean;
 }) {
   const t = useT();
-  const { identity } = useApp();
+  const { identity, symOf } = useApp();
   const { maker, taker } = swapParties(s, identity);
   const refundAt = s.role === "initiator" ? s.t1 : s.t2;
   // While finalizing the state is `completed` but it isn't done — show "finalizing".
@@ -266,7 +266,8 @@ function ActiveSwapRow({
         <CounterpartyTag id={taker.id} you={taker.you} size={18} />
       </Box>
       <Typography sx={{ fontFamily: C.mono, fontWeight: 600, fontSize: 13 }}>
-        {fmtAmt(s.amount_a, asset(s.chain_a))} → {fmtAmt(s.amount_b, asset(s.chain_b))}
+        {fmtAmt(s.amount_a, symOf(asset(s.chain_a)), asset(s.chain_a))} →{" "}
+        {fmtAmt(s.amount_b, symOf(asset(s.chain_b)), asset(s.chain_b))}
       </Typography>
 
       {/* The plain-language swap story (frontend narrate()) — kept verbatim,

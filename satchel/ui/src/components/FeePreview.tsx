@@ -3,9 +3,9 @@ import { Box, Button, Chip, Skeleton, Tooltip, Typography } from "@mui/material"
 import { rpc } from "../api/tauri";
 import { useApp } from "../AppContext";
 import { useT } from "../i18n";
-import { commas, fmtFee } from "../format";
+import { commas, fmtFee, fmtNative } from "../format";
 import { C } from "../theme";
-import type { FeeSide, SwapFees } from "../api/types";
+import type { FeeLeg, FeeSide, SwapFees } from "../api/types";
 
 // Pre-trade cost transparency. The shape of a swap's cost — 2 on-chain txs you
 // pay for, 2 chains, 2 coins, and CORKBOARD CHARGES NOTHING — is always shown.
@@ -60,8 +60,8 @@ export default function FeePreview({
         <Box sx={{ mt: 1, display: "flex", flexDirection: "column", gap: 0.75 }}>
           <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
             {t("fees.total", {
-              give: `${fmtFee(paidSat(fees.give))} ${symOf(fees.give.coin_id)}`,
-              get: `${fmtFee(paidSat(fees.get))} ${symOf(fees.get.coin_id)}`,
+              give: sideTotal(fees.give, symOf(fees.give.coin_id)),
+              get: sideTotal(fees.get, symOf(fees.get.coin_id)),
             })}
           </Typography>
           <Box>
@@ -101,14 +101,27 @@ export default function FeePreview({
 /** What a side costs when the swap goes through. The refund leg is only paid
  *  if the swap stalls, so it is not part of the total. */
 const paidSat = (side: FeeSide) =>
-  side.legs.filter((l) => l.name !== "refund").reduce((sum, l) => sum + l.fee_sat, 0);
+  side.legs.filter((l) => l.name !== "refund").reduce((sum, l) => sum + legFee(side, l), 0);
+
+/** A token on a contract chain pays its steps in the chain's own coin (USDT
+ *  on TRON: TRX), not in the token. */
+const isAccountSide = (side: FeeSide) => side.kind === "account";
+const legFee = (side: FeeSide, leg: FeeLeg) =>
+  (isAccountSide(side) ? leg.fee_native : leg.fee_sat) ?? 0;
+const fmtSideFee = (side: FeeSide, fee: number, symbol: string) =>
+  isAccountSide(side)
+    ? `${fmtNative(fee, side.fee_decimals)} ${side.fee_coin ?? ""}`
+    : `${fmtFee(fee, side.coin_id)} ${symbol}`;
+const sideTotal = (side: FeeSide, symbol: string) => fmtSideFee(side, paidSat(side), symbol);
 
 function FeeSideRows({ side, symbol }: { side: FeeSide; symbol: string }) {
   const t = useT();
   return (
     <Box>
       <Typography sx={{ fontSize: 10.5, color: "text.secondary", letterSpacing: "0.04em" }}>
-        {symbol} · {commas(side.fee_rate_sat_per_vb)} sat/vB
+        {isAccountSide(side)
+          ? t("fees.accountSide", { sym: symbol, coin: side.fee_coin ?? "" })
+          : `${symbol} · ${commas(side.fee_rate_sat_per_vb)} sat/vB`}
       </Typography>
       {side.legs.map((leg) => (
         <Box
@@ -119,7 +132,7 @@ function FeeSideRows({ side, symbol }: { side: FeeSide; symbol: string }) {
             {leg.name === "refund" ? `${leg.name} ${t("fees.ifItStalls")}` : leg.name}
           </span>
           <span style={{ opacity: leg.name === "refund" ? 0.6 : 1 }}>
-            {fmtFee(leg.fee_sat)} {symbol}
+            {fmtSideFee(side, legFee(side, leg), symbol)}
           </span>
         </Box>
       ))}

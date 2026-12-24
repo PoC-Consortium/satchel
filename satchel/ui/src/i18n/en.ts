@@ -66,6 +66,7 @@ export const en = {
     pricePlaceholder: "unit price",
     balance: "Balance: {amt} {sym}",
     balanceLoading: "Balance: …",
+    tooManyDecimals: "{sym} has {n} decimal places at most.",
     noCoins: "No coins configured",
     legDown: "One of these coins is not connected — check it in Settings → Coins before posting.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -162,6 +163,8 @@ export const en = {
     coinUnconfigured: "{name} — not set up",
     viaNode: "node RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "network endpoint",
+    coinOkPlain: "{name} — connected · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr relays — {up}/{total} connected",
     relaysDown: "Nostr relays — none of {total} connected",
@@ -408,6 +411,7 @@ export const en = {
     noPairs: "No pairs available.",
     notSetUp: "Not set up",
     connectedTip: "Connected · tip {tip}",
+    connectedPlain: "Connected",
     connError: "Connection error",
     setUp: "Set up",
     editConnection: "Edit connection",
@@ -434,6 +438,23 @@ export const en = {
     checking: "Checking the node…",
     genesisOk: "Genesis matched — this is the right chain",
     genesisDetail: "tip height {tip} · genesis {hash}…",
+    endpointOk: "Right network — the token and the swap contract are there",
+    endpointDetail: "block {tip}",
+    setupIntroAccount:
+      "{sym} is a token: it is reached through a public address of its network, with no node and no wallet to set up. Your {sym} wallet is one address on your Pact seed. Network fees there are paid in {gas}, so the same address needs some {gas} as well. Before anything is saved, the address is checked: it must serve the right network and know the token.",
+    endpointUrlsLabel: "Network address (one per line)",
+    endpointUrlsHelp:
+      "Starts with https:// (or http:// for your own node). With more than one, the next is used when the first does not answer.",
+    endpointNeedUrl: "Enter at least one network address (https://…).",
+    endpointBadUrl: "A network address must start with http:// or https:// — got: {url}",
+    validateEndpoint: "Check address",
+    capContract: "Token contract",
+    capContractTip:
+      "{sym} is locked in a contract on its own network for the length of a swap. It trades against coins that can hold up their side with a Standard swap.",
+    connEndpointLocal: "Endpoint (local)",
+    connEndpointRemote: "Endpoint (public)",
+    connEndpointTip:
+      "Reached through the network's HTTP address. The wallet is one address on your Pact seed.",
     genesisBad: "Rejected — not saving",
     errorShort: "error",
     // Structured connection form (CoinSetup v2).
@@ -533,6 +554,20 @@ export const en = {
     walletDefaultHint:
       "No wallet set for this coin, so RPCs use the node's default wallet. Set one in Settings → Coins to scope every call to a specific wallet.",
     balanceLabel: "{symbol} balance",
+    accountSeedHint:
+      "Your {sym} wallet is one address derived from your Pact seed. Restoring the seed restores it.",
+    gasLine: "{amt} {gas} for fees",
+    gasTip:
+      "Network fees for {sym} are paid in {gas} from the same address. A swap asks the address to hold about {need} {gas}; what a swap really costs is far less.",
+    gasShortTip:
+      "Not enough {gas} to trade {sym}: a swap asks the address to hold about {need} {gas} for its network fees. Send {gas} to this wallet's address (Receive).",
+    sendGas: "Send {gas}",
+    receiveIntroAccount:
+      "This is your one {sym} address. It does not change. The {gas} that pays the network fees is received on the same address.",
+    accountFee: "Estimated network fee: ~{fee} {gas}, paid from this wallet's {gas}.",
+    accountNoGas:
+      "This wallet holds too little {gas} to pay for a {sym} transfer. Top up {gas} first.",
+    accountSending: "Sending — waiting for the network to confirm…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "pact seed wallet",
     pactSeedHint:
@@ -770,6 +805,7 @@ export const en = {
     total: "Fees in total: about {give} + {get}",
     details: "Show details",
     hideDetails: "Hide details",
+    accountSide: "{sym} · paid in {coin}",
   },
   funds: {
     // Shown in the review dialog while the pre-flight balance/fee check streams
@@ -777,6 +813,10 @@ export const en = {
     checking: "Checking funds…",
     insufficient:
       "Not enough {sym} to fund this swap — need ~{need} {sym} (amount + funding fee), wallet has {have} {sym}.",
+    gasNote:
+      "Network fees on the {sym} side are paid in {gas} from your wallet (it holds {have} {gas}).",
+    gasShort:
+      "Not enough {gas} to trade {sym}: a swap asks your wallet to hold about {need} {gas} for its network fees, and it holds {have} {gas}. Send {gas} to your {sym} address first.",
   },
   wizard: {
     back: "Back",
