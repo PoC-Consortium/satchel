@@ -754,6 +754,7 @@ export const gl: Bundle = {
       youLocked: "ti bloqueaches",
       theyLocked: "eles bloquearon",
       funding: "Financiamento",
+      contract: "Contrato de intercambio",
       received: "Recibido",
       refunded: "Reembolsado",
       pending: "aínda non en cadea",

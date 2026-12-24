@@ -18,7 +18,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useApp } from "../AppContext";
 import { useT } from "../i18n";
-import { asset, fmtAmt, isActive, isFinalizing, isTerminal, settlementLeg, swapParties } from "../format";
+import { asset, fmtAmt, isAccountCoin, isActive, isFinalizing, isTerminal, settlementLeg, swapParties } from "../format";
 import { dumpSwap } from "../api/tauri";
 import { narrate } from "./narrate";
 import SwapProgressLine from "../components/SwapProgressLine";
@@ -234,7 +234,7 @@ function SwapRow({ s }: { s: Swap }) {
 // secret — this is a self-contained record of how YOUR funds moved.
 function SwapAudit({ s }: { s: Swap }) {
   const t = useT();
-  const { showToast, symOf } = useApp();
+  const { showToast, symOf, coins } = useApp();
   const copy = async (txid: string) => {
     try {
       await navigator.clipboard.writeText(txid);
@@ -272,7 +272,17 @@ function SwapAudit({ s }: { s: Swap }) {
           <Typography sx={{ fontSize: 12, color: "text.primary" }}>
             {fmtAmt(leg.amount, symOf(leg.coin), leg.coin)} · {leg.mine ? t("swaps.audit.youLocked") : t("swaps.audit.theyLocked")}
           </Typography>
-          <TxLine label={t("swaps.audit.funding")} txid={leg.fund} copy={copy} />
+          {isAccountCoin(leg.coin) ? (
+            // An account coin's lock is an entry in the swap contract, not a
+            // transaction output: the contract is where to look it up.
+            <TxLine
+              label={t("swaps.audit.contract")}
+              txid={coins.find((c) => c.id === leg.coin)?.htlc_contract}
+              copy={copy}
+            />
+          ) : (
+            <TxLine label={t("swaps.audit.funding")} txid={leg.fund} copy={copy} />
+          )}
           {s.final_txid && settleOn === leg.key && (
             <TxLine label={settleLabel} txid={s.final_txid} copy={copy} />
           )}

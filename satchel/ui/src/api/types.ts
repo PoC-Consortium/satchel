@@ -473,6 +473,10 @@ export interface CoinInfo {
   gas_balance?: number | null;
   gas_reserve?: number;
   gas_ready?: boolean | null;
+  /** Account coin: the token balance in its smallest units (a decimal
+   *  string), and the swap contract a lock of this coin sits in. */
+  balance?: string | null;
+  htlc_contract?: string;
   configured?: boolean;
   /** false = from a coin pack the user dropped in, not shipped with the
    *  build. Absent (an older engine) reads as official. */

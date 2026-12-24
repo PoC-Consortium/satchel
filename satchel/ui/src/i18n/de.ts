@@ -759,6 +759,7 @@ export const de: Bundle = {
       youLocked: "du hast gesperrt",
       theyLocked: "sie haben gesperrt",
       funding: "Finanzierung",
+      contract: "Swap-Vertrag",
       received: "Empfangen",
       refunded: "Erstattet",
       pending: "noch nicht On-Chain",

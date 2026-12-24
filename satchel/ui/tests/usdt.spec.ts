@@ -34,6 +34,7 @@ const usdt = (over: Record<string, unknown> = {}) => ({
   min_confirmations: 1,
   address: "TXwbFgEw8swBrURDixarei2xiycEU3T9hP",
   default_endpoints: ["https://nile.trongrid.io"],
+  htlc_contract: "TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ",
   balance: "25500000",
   gas_symbol: "TRX",
   gas_decimals: 6,
@@ -45,6 +46,7 @@ const usdt = (over: Record<string, unknown> = {}) => ({
 
 interface Mock {
   usdt: Record<string, unknown>;
+  swaps?: Record<string, unknown>[];
 }
 
 async function boot(page: Page, mock: Mock) {
@@ -62,7 +64,11 @@ async function boot(page: Page, mock: Mock) {
         case "getinfo":
           return { seed_exists: true, locked: false, version: "test", identity: "npub1test", network: "testnet" };
         case "listcoins":
-          return { network: "testnet", coins: [BTC, mock.usdt] };
+          // `testUsdtBalance`: a deposit arriving while the app is open.
+          return {
+            network: "testnet",
+            coins: [BTC, w.testUsdtBalance ? { ...mock.usdt, balance: w.testUsdtBalance } : mock.usdt],
+          };
         case "getbalance":
           return params[0] === "btc"
             ? { balance_sat: 150_000_000, pending_sat: 0, immature_sat: 0 }
@@ -122,15 +128,17 @@ async function boot(page: Page, mock: Mock) {
         case "serverstatus":
           return {
             servers: [
-              { coin_id: "usdt-tron", url: "https://nile.trongrid.io", state: "healthy", role: "view", latency_ms: 180, requests: 40, failures: 0 },
+              { coin_id: "usdt-tron", url: "https://nile.trongrid.io", state: "healthy", role: "view", latency_ms: 180.4321, requests: 40, failures: 0 },
               { coin_id: "usdt-tron", url: "https://api.nileex.io", state: "down", role: "standby", retry_in_secs: 40, requests: 3, failures: 3, last_error: "HTTP 429" },
               { coin_id: "usdt-tron", url: "https://nile.tronstack.io", state: "untested", role: "standby", requests: 0, failures: 0 },
             ],
           };
         case "listswaps":
+          return mock.swaps ?? [];
         case "listadaptorswaps":
         case "listpendingtakes":
         case "listmyoffers":
+        case "swapprogress":
           return [];
         default:
           return {};
@@ -190,6 +198,12 @@ test("wallet card shows USDT in its own decimals, the fee coin, and sends both",
   // 25,500,000 units at six decimals — not 0.255 at Bitcoin's eight.
   await expect(card).toContainText("25.5");
   await expect(card).toContainText("300 TRX for fees");
+
+  // One address that never changes: no talk of fresh addresses.
+  await card.getByRole("button", { name: "Receive", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("This is your one USDT address");
+  await expect(page.getByRole("dialog")).not.toContainText("fresh address");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   // Sending the token: no fee rate to pick, the fee is quoted in TRX.
   await card.getByRole("button", { name: "Send", exact: true }).click();
@@ -315,4 +329,42 @@ test("the Network page lists the USDT endpoints with their roles", async ({ page
   }
   await expect(page.getByText("view", { exact: true })).toBeVisible();
   await expect(page.getByText("retry in 40s")).toBeVisible();
+  await expect(page.getByText("180 ms")).toBeVisible();
+});
+
+test("a deposit shows on the wallet card without leaving the page", async ({ page }) => {
+  await boot(page, { usdt: usdt() });
+  await page.getByRole("button", { name: "Wallets", exact: true }).click();
+  const card = page.locator(".MuiCard-root", { hasText: "Tether USD (TRON)" });
+  await expect(card).toContainText("25.5");
+  await page.evaluate(() => {
+    (window as unknown as Record<string, unknown>).testUsdtBalance = "125500000";
+  });
+  // The coin list is polled every ten seconds.
+  await expect(card).toContainText("125.5", { timeout: 20_000 });
+});
+
+test("a swap names the token by its symbol and points at the swap contract", async ({ page }) => {
+  const swap = {
+    swap_id: "ab".repeat(16),
+    role: "participant",
+    state: "funded_a",
+    chain_a: { coin_id: "btc", network: "testnet" },
+    chain_b: { coin_id: "usdt-tron", network: "testnet" },
+    amount_a: 50_000,
+    amount_b: 44_000_000,
+    t1: 1_900_000_000,
+    t2: 1_899_990_000,
+    created_at: 1_899_980_000,
+    htlc_a_txid: "cd".repeat(32),
+    htlc_b_txid: null,
+    counterparty_identity: "npub1other",
+  };
+  await boot(page, { usdt: usdt(), swaps: [swap] });
+  await page.getByRole("button", { name: "Swaps", exact: true }).click();
+  await expect(page.getByText(/Next: lock your USDT\./).first()).toBeVisible();
+  await expect(page.getByText(/USDT-TRON/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Show on-chain detail" }).first().click();
+  await expect(page.getByText("Swap contract")).toBeVisible();
+  await expect(page.getByText("TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ")).toBeVisible();
 });

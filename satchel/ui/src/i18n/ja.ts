@@ -756,6 +756,7 @@ export const ja: Bundle = {
       youLocked: "あなたがロック",
       theyLocked: "相手がロック",
       funding: "資金投入",
+      contract: "スワップコントラクト",
       received: "受領済み",
       refunded: "返金済み",
       pending: "まだオンチェーンにありません",

@@ -760,6 +760,7 @@ export const el: Bundle = {
       youLocked: "κλειδώσατε",
       theyLocked: "κλείδωσαν",
       funding: "Χρηματοδότηση",
+      contract: "Συμβόλαιο ανταλλαγής",
       received: "Ελήφθη",
       refunded: "Επιστράφηκε",
       pending: "όχι ακόμα on-chain",

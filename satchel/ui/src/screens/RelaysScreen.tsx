@@ -224,7 +224,7 @@ function RelayRow({ r, last }: { r: RelayStatus; last: boolean }) {
         </Typography>
         {/* latency */}
         <Typography sx={{ flex: "none", width: 64, textAlign: "right", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-          {r.latency_ms != null ? t("relays.ms", { ms: r.latency_ms }) : "—"}
+          {r.latency_ms != null ? t("relays.ms", { ms: Math.round(r.latency_ms) }) : "—"}
         </Typography>
         {/* uptime */}
         <Typography sx={{ flex: "none", width: 72, textAlign: "right", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
@@ -388,7 +388,7 @@ function ServerRow({ r, last }: { r: ServerStatus; last: boolean }) {
         </Typography>
         {/* latency */}
         <Typography sx={{ flex: "none", width: 64, textAlign: "right", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-          {r.latency_ms != null ? t("relays.ms", { ms: r.latency_ms }) : "—"}
+          {r.latency_ms != null ? t("relays.ms", { ms: Math.round(r.latency_ms) }) : "—"}
         </Typography>
       </Box>
     </Tooltip>

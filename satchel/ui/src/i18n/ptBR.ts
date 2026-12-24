@@ -756,6 +756,7 @@ export const ptBR: Bundle = {
       youLocked: "você bloqueou",
       theyLocked: "eles bloquearam",
       funding: "Funding",
+      contract: "Contrato de swap",
       received: "Recebido",
       refunded: "Devolvido (refund)",
       pending: "ainda não está on-chain",

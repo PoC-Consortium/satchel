@@ -139,9 +139,11 @@ export function ReceiveDialog({ coin, onClose }: { coin: CoinInfo; onClose: () =
           </Button>
           </>
         )}
-        <Typography sx={{ color: "text.secondary", fontSize: 12, mt: 1.5 }}>
-          {t("wallets.receiveFreshNote")}
-        </Typography>
+        {coin.kind !== "account" && (
+          <Typography sx={{ color: "text.secondary", fontSize: 12, mt: 1.5 }}>
+            {t("wallets.receiveFreshNote")}
+          </Typography>
+        )}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t("wallets.close")}</Button>

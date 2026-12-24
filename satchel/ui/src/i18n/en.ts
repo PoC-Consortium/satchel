@@ -790,6 +790,7 @@ export const en = {
       youLocked: "you locked",
       theyLocked: "they locked",
       funding: "Funding",
+      contract: "Swap contract",
       received: "Received",
       refunded: "Refunded",
       pending: "not yet on-chain",

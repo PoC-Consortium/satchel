@@ -756,6 +756,7 @@ export const sk: Bundle = {
       youLocked: "vy ste zamkli",
       theyLocked: "oni zamkli",
       funding: "Financovanie",
+      contract: "Swapový kontrakt",
       received: "Prijaté",
       refunded: "Vrátené",
       pending: "zatiaľ nie on-chain",

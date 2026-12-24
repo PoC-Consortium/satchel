@@ -758,6 +758,7 @@ export const ca: Bundle = {
       youLocked: "tu vas bloquejar",
       theyLocked: "ells van bloquejar",
       funding: "Finançament",
+      contract: "Contracte d'intercanvi",
       received: "Rebut",
       refunded: "Reemborsat",
       pending: "encara no on-chain",

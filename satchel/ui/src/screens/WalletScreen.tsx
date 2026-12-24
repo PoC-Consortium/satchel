@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
 import { useApp, type Bal } from "../AppContext";
-import { fmtBare, fmtNative } from "../format";
+import { fmtBare, fmtNative, fmtNativeBare } from "../format";
 import { useNavigate } from "../ui/nav";
 import { useT } from "../i18n";
 import { EmptyState } from "../components/StatusViews";
@@ -246,7 +246,7 @@ function WalletCard({
                 }}
               >
                 {t("wallets.gasLine", {
-                  amt: fmtNative(c.gas_balance, c.gas_decimals),
+                  amt: fmtNativeBare(c.gas_balance, c.gas_decimals),
                   gas: c.gas_symbol ?? "",
                 })}
               </Typography>

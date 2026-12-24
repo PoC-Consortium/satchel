@@ -756,6 +756,7 @@ export const hr: Bundle = {
       youLocked: "vi ste zaključali",
       theyLocked: "oni su zaključali",
       funding: "Financiranje",
+      contract: "Ugovor zamjene",
       received: "Primljeno",
       refunded: "Vraćeno",
       pending: "još nije on-chain",

@@ -759,6 +759,7 @@ export const cs: Bundle = {
       youLocked: "uzamkli jste",
       theyLocked: "uzamkli oni",
       funding: "Financování",
+      contract: "Swapový kontrakt",
       received: "Přijato",
       refunded: "Vráceno",
       pending: "zatím není on-chain",

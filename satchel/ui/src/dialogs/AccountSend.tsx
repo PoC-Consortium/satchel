@@ -19,6 +19,7 @@ import {
   decimalsOf,
   fmtBare,
   fmtNative,
+  fmtNativeBare,
   fractionDigits,
   parseAmount,
   sanitizeAmountInput,
@@ -56,7 +57,7 @@ export function AccountSendDialog({
   const sym = gas ? gasSym : coin.symbol;
   const decimals = gas ? gasDecimals : decimalsOf(coin.id);
   const have = gas ? (coin.gas_balance ?? undefined) : balance;
-  const fmtHave = (n: number) => (gas ? fmtNative(n, gasDecimals) : fmtBare(n, coin.id));
+  const fmtHave = (n: number) => (gas ? fmtNativeBare(n, gasDecimals) : fmtBare(n, coin.id));
 
   const [address, setAddress] = useState("");
   const [amount, setAmount] = useState("");

@@ -756,6 +756,7 @@ export const zhCn: Bundle = {
       youLocked: "你锁定了",
       theyLocked: "对方锁定了",
       funding: "注资",
+      contract: "交换合约",
       received: "已收到",
       refunded: "已退款",
       pending: "尚未上链",

@@ -756,6 +756,7 @@ export const uk: Bundle = {
       youLocked: "ви заблокували",
       theyLocked: "вони заблокували",
       funding: "Фінансування",
+      contract: "Контракт обміну",
       received: "Отримано",
       refunded: "Повернено",
       pending: "ще не в ланцюзі",

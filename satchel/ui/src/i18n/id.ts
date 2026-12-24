@@ -756,6 +756,7 @@ export const id: Bundle = {
       youLocked: "Anda mengunci",
       theyLocked: "mereka mengunci",
       funding: "Pendanaan",
+      contract: "Kontrak swap",
       received: "Diterima",
       refunded: "Direfund",
       pending: "belum on-chain",

@@ -754,6 +754,7 @@ export const it: Bundle = {
       youLocked: "hai bloccato",
       theyLocked: "hanno bloccato",
       funding: "Funding",
+      contract: "Contratto di scambio",
       received: "Ricevuto",
       refunded: "Rimborsato",
       pending: "non ancora on-chain",

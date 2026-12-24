@@ -756,6 +756,7 @@ export const tr: Bundle = {
       youLocked: "kilitlediğiniz",
       theyLocked: "kilitledikleri",
       funding: "Fonlama",
+      contract: "Takas sözleşmesi",
       received: "Alındı",
       refunded: "Geri ödendi",
       pending: "henüz zincir üzerinde değil",

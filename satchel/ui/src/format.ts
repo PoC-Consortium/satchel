@@ -22,14 +22,23 @@ import { tr } from "./i18n";
 
 const _decimals: Record<string, number> = {};
 const _kinds: Record<string, string> = {};
+const _symbols: Record<string, string> = {};
 
 /** Record what `listcoins` says about each coin (called on every refresh). */
-export function setCoinMeta(coins: { id: string; decimals?: number; kind?: string }[]): void {
+export function setCoinMeta(
+  coins: { id: string; decimals?: number; kind?: string; symbol?: string }[],
+): void {
   for (const c of coins) {
+    if (c.symbol) _symbols[c.id] = c.symbol;
     if (typeof c.decimals === "number") _decimals[c.id] = c.decimals;
     if (c.kind) _kinds[c.id] = c.kind;
   }
 }
+
+/** A coin's ticker symbol ("USDT" for `usdt-tron`); the id in capitals when
+ *  the coin list has not named it. */
+export const symbolFor = (coin?: string): string =>
+  (coin ? _symbols[coin] : undefined) ?? String(coin ?? "?").toUpperCase();
 
 /** Decimal places of a coin's amounts (8 when unknown). */
 export const decimalsOf = (coin?: string): number => (coin ? _decimals[coin] : undefined) ?? 8;
@@ -69,6 +78,11 @@ export const fmtFee = (n: number, coin?: string): string =>
  *  fraction digits as carry information, at most three. */
 export const fmtNative = (n: number, decimals = 6): string =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(n / 10 ** decimals);
+
+/** The same amount written like a wallet balance ([`fmtBare`]: a dot, no
+ *  grouping), for where it stands next to one. */
+export const fmtNativeBare = (n: number, decimals = 6): string =>
+  (n / 10 ** decimals).toFixed(3).replace(/\.?0+$/, "");
 
 /** A decimal sat/vB feerate at the estimator's full sat/kvB resolution:
  *  locale separator, up to 3 fraction digits, trailing zeros trimmed —

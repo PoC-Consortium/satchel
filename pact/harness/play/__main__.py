@@ -2,7 +2,7 @@
 """ONE flag-composed playground (TEST_FRAMEWORK_PLAN §2.5; closes #110).
 
     python -m play [--board cork|nostr] [--btcx node|nodeless] [--electrs N]
-                   [--satchel one|two-observer|viewer|none]
+                   [--satchel one|two-observer|viewer|none] [--tron] [--built]
                    [--first-run] [--relay-cmd CMD] [--persist] [--keep]
                    [--no-build] [--down]
 
@@ -37,6 +37,8 @@ from framework.daemon import Party  # noqa: E402
 from framework.market import (  # noqa: E402
     BOB_LTC_OFFERS,
     BOB_OFFERS,
+    BOB_USDT_BUY_OFFERS,
+    BOB_USDT_SELL_OFFERS,
     CAROL_LTC_OFFERS,
     CAROL_OFFERS,
     OBSERVER_BOB_OFFERS,
@@ -45,6 +47,7 @@ from framework.market import (  # noqa: E402
     Book,
     Faucet,
     Market,
+    TronFaucet,
     managed_rpc,
 )
 from framework.node import (  # noqa: E402
@@ -58,6 +61,7 @@ from framework.node import (  # noqa: E402
     ElectrsServer,
     Harness,
 )
+from framework.tron import COIN_ID as TRON_COIN, TronNode  # noqa: E402
 from framework.services import (  # noqa: E402
     PLAYGROUND_NOSTR_RELAY_PORT,
     Corkboard,
@@ -89,6 +93,14 @@ def parse_args():
                     default="one",
                     help="one GUI (default), the main+observer pair, the mainnet "
                          "board viewer (no backdrop), or headless (no GUI)")
+    ap.add_argument("--tron", action="store_true",
+                    help="add USDT on TRON: a local TRON node (docker tronbox/tre on "
+                         ":9090; PACT_TRON_LIVE=1 for the public Nile network) and a "
+                         "bot that trades BTC against USDT both ways and takes your "
+                         "USDT offers")
+    ap.add_argument("--built", action="store_true",
+                    help="one GUI: run the built app (PACT_SATCHEL_EXE, or build it) "
+                         "instead of `cargo tauri dev`")
     ap.add_argument("--first-run", action="store_true",
                     help="ship Satchel with NO coins pre-wired (exercise onboarding + coin setup)")
     ap.add_argument("--relay-cmd", metavar="CMD",
@@ -104,11 +116,17 @@ def parse_args():
     return ap.parse_args()
 
 
-def compose_alice_coins(args):
+def compose_alice_coins(args, tron=None):
     """The satchel.json coins block per mode (shapes lifted verbatim from the
     retired ps1 wrappers)."""
     if args.first_run:
         return []
+    if tron is not None:
+        return _alice_coins(args) + [satchel.account_coin(*tron.coin())]
+    return _alice_coins(args)
+
+
+def _alice_coins(args):
     if args.satchel == "two-observer":
         # Both legs Electrum (pact-seed) so the observer history-classifies
         # whichever side redeems; mainnet-like confs matching the bots.
@@ -167,6 +185,14 @@ def print_banner(args, board, relay, electrs_list, tag):
             "    LTC  : 127.0.0.1:19643   user/pass  pactharness / pactharness  wallet alice_ltc",
             "    (for realistic timing set confirmations BTCX 10 / BTC 6 / LTC 6)",
         ]
+    if args.tron:
+        lines += [
+            "", "  USDT on TRON: Bob sells and buys USDT for BTC on the board, and",
+            "  takes any offer of yours that involves USDT. Your USDT wallet is",
+            "  given USDT and TRX once it exists (after the wizard).",
+        ]
+    if args.first_run:
+        pass
     elif args.satchel == "one":
         lines += [
             "", "  In the window: wizard -> create merchant; Corkboard -> take any",
@@ -260,7 +286,7 @@ def run_regtest(args):
     if not args.no_build:
         stack.build_workspace()
 
-    board = relay = None
+    board = relay = tron = None
     electrs_list = []
     btc_electrs = None
     bots = []
@@ -297,6 +323,12 @@ def run_regtest(args):
                 btc_electrs.wait_synced(h.btc.rpc("getblockcount"))
                 electrs_list.append(btc_electrs)
 
+            if args.tron:
+                tron = TronNode(h.workdir).start()
+                # The app's own pactd reads the contract addresses from the
+                # environment it inherits from this process.
+                os.environ.update(tron.env())
+
             # --- extra wallets for the two-sided book ---------------------
             h.pocx.create_wallet("carol_btcx")
             h.btc.create_wallet("carol_btc")
@@ -316,9 +348,15 @@ def run_regtest(args):
                     else {"board_url": board.url})
             bob_extra = [("ltc", h.ltc.rpc_url(wallet="bob_ltc"))] if h.ltc else []
             carol_extra = [("ltc", h.ltc.rpc_url(wallet="carol_ltc"))] if h.ltc else []
+            if tron:
+                bob_extra.append(tron.coin())
             bob = Party("bob", h, h.workdir, "bob_btcx", "bob_btc",
                         auto_fund=True, tick_secs=2,
-                        coin_confs=confs, extra_coins=bob_extra, **conn).start()
+                        coin_confs=confs, extra_coins=bob_extra,
+                        extra_env=tron.env() if tron else None, **conn).start()
+            if tron:
+                bob.tron_address = bob.rpc("getnewaddress", TRON_COIN)["address"]
+                tron.fund(bob.tron_address, usdt_units=2_000_000_000, trx=5_000)
             carol = Party("carol", h, h.workdir, "carol_btcx", "carol_btc",
                           auto_fund=True, tick_secs=2,
                           coin_confs=confs, extra_coins=carol_extra, **conn).start()
@@ -334,6 +372,9 @@ def run_regtest(args):
                 if h.ltc:
                     books += [Book(bob, "ltc-buy", BOB_LTC_OFFERS, pin_proto="pact-htlc-v1"),
                               Book(carol, "ltc-sell", CAROL_LTC_OFFERS, pin_proto="pact-htlc-v1")]
+            if tron:
+                books += [Book(bob, "usdt-sell", BOB_USDT_SELL_OFFERS, pin_proto="pact-htlc-v1"),
+                          Book(bob, "usdt-buy", BOB_USDT_BUY_OFFERS, pin_proto="pact-htlc-v1")]
             market = Market(books, tag=tag)
             market.post_now()
 
@@ -345,7 +386,7 @@ def run_regtest(args):
                 satchel.wipe_pactd_state(net)
                 tick = 2 if (args.board == "nostr" and not observer) else 5
                 satchel.write_satchel_json(
-                    net, compose_alice_coins(args),
+                    net, compose_alice_coins(args, tron),
                     board_urls=[board.url] if board else [],
                     nostr_relays=[relay.ws_url] if relay else [],
                     listen_port=satchel.MANAGED_PORT, tick_secs=tick,
@@ -378,6 +419,10 @@ def run_regtest(args):
                     if not satchel.wait_health(satchel.OBSERVER_PORT):
                         raise RuntimeError("the observer's pactd never came up on :9740 "
                                            f"(see {satchel.LOG_DIR}/satchel-observer.err.log)")
+                elif args.built:
+                    exe = os.environ.get("PACT_SATCHEL_EXE") or satchel.build_satchel_exe()
+                    main_proc = satchel.launch_built(
+                        exe, "regtest", webview_dir=os.path.join(net, "webview2"))
                 else:
                     main_proc = satchel.launch_tauri_dev("regtest")
 
@@ -391,6 +436,12 @@ def run_regtest(args):
                 if args.board == "nostr":
                     targets.append(("btc", h.btc, "bob_btc", 0.05))
                 faucet = Faucet(targets, tag=tag)
+
+            tron_faucet = None
+            if tron and args.satchel != "none":
+                tron_faucet = TronFaucet(tron, tag=tag)
+                if autotaker is None:
+                    autotaker = AutoTaker(bob, tag=tag, only_coin=TRON_COIN)
 
             print_banner(args, board, relay, electrs_list, tag)
 
@@ -424,6 +475,10 @@ def run_regtest(args):
                                     print(f"[{tag}] {label} seeded by the wizard")
                     if faucet and (not observer or satchel.MANAGED_PORT in seeded):
                         faucet.run_once()
+                    if tron:
+                        tron.mine()
+                    if tron_faucet:
+                        tron_faucet.run_once()
                     if autotaker:
                         autotaker.poll()
                     market.maintain()

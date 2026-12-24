@@ -756,6 +756,7 @@ export const nl: Bundle = {
       youLocked: "jij vergrendelde",
       theyLocked: "zij vergrendelden",
       funding: "Funding",
+      contract: "Swapcontract",
       received: "Ontvangen",
       refunded: "Gerefund",
       pending: "nog niet on-chain",

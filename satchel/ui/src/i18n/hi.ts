@@ -756,6 +756,7 @@ export const hi: Bundle = {
       youLocked: "आपने लॉक किया",
       theyLocked: "उन्होंने लॉक किया",
       funding: "Funding",
+      contract: "स्वैप अनुबंध",
       received: "प्राप्त",
       refunded: "Refund किया गया",
       pending: "अभी on-chain नहीं",

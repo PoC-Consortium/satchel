@@ -756,6 +756,7 @@ export const ro: Bundle = {
       youLocked: "tu ai blocat",
       theyLocked: "ei au blocat",
       funding: "Finanțare",
+      contract: "Contract de schimb",
       received: "Primit",
       refunded: "Rambursat",
       pending: "încă nu este on-chain",

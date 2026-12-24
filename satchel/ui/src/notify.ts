@@ -14,7 +14,7 @@
 // an RPC blip never re-fires an event.
 
 import { milestone, narrate, type NotifyEvent } from "./screens/narrate";
-import { asset } from "./format";
+import { asset, symbolFor } from "./format";
 import { tr } from "./i18n";
 import { inTauri, setTrayStatus } from "./api/tauri";
 import type { NotifyPrefs, Swap } from "./api/types";
@@ -93,7 +93,7 @@ export async function sendTestNotification(): Promise<boolean> {
 }
 
 function bodyFor(s: Swap): string {
-  const pair = `${asset(s.chain_a).toUpperCase()} ⇆ ${asset(s.chain_b).toUpperCase()}`;
+  const pair = `${symbolFor(asset(s.chain_a))} ⇆ ${symbolFor(asset(s.chain_b))}`;
   return `${pair} — ${narrate(s)}`;
 }
 

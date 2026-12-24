@@ -758,6 +758,7 @@ export const fr: Bundle = {
       youLocked: "vous avez verrouillé",
       theyLocked: "ils ont verrouillé",
       funding: "Financement",
+      contract: "Contrat d'échange",
       received: "Reçu",
       refunded: "Remboursé",
       pending: "pas encore on-chain",

@@ -760,6 +760,7 @@ export const bg: Bundle = {
       youLocked: "вие заключихте",
       theyLocked: "те заключиха",
       funding: "Финансиране",
+      contract: "Договор за размяна",
       received: "Получено",
       refunded: "Върнато",
       pending: "още не е on-chain",

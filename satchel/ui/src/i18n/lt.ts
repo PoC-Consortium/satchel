@@ -756,6 +756,7 @@ export const lt: Bundle = {
       youLocked: "jūs užrakinote",
       theyLocked: "jie užrakino",
       funding: "Finansavimas",
+      contract: "Keitimo sutartis",
       received: "Gauta",
       refunded: "Grąžinta",
       pending: "dar ne grandinėje",

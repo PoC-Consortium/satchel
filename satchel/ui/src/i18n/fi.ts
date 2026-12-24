@@ -759,6 +759,7 @@ export const fi: Bundle = {
       youLocked: "lukitsit",
       theyLocked: "he lukitsivat",
       funding: "Rahoitus",
+      contract: "Vaihtosopimus",
       received: "Vastaanotettu",
       refunded: "Palautettu",
       pending: "ei vielä ketjussa",

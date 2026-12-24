@@ -290,6 +290,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCoins(r.coins);
       setCoinsLoaded(true);
       r.coins.forEach((c) => setSymbol(c.id, c.symbol));
+      // An account coin's balance comes with the coin list, so its card
+      // follows this poll (as its fee-coin line does) and a deposit shows
+      // without leaving the page.
+      setBalances((b) => {
+        let next = b;
+        for (const c of r.coins) {
+          if (c.kind !== "account" || c.balance == null) continue;
+          const sat = Number(c.balance);
+          if (!Number.isFinite(sat) || b[c.id]?.sat === sat) continue;
+          if (next === b) next = { ...b };
+          next[c.id] = { text: fmtBare(sat, c.id), sat, pendingSat: 0 };
+        }
+        return next;
+      });
       setConn(true);
     } catch {
       setConn(false);

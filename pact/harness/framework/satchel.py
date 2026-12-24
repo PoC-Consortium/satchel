@@ -166,6 +166,17 @@ def build_satchel_exe():
     return exe
 
 
+def account_coin(coin_id, endpoints):
+    """An account coin (USDT on TRON): `endpoints` is the comma-separated list
+    of network addresses, as the coin-setup UI saves it."""
+    return {
+        "coin_id": coin_id,
+        "chain_data": endpoints,
+        "funding_wallet": "account",
+        "extra_backends": endpoints.split(","),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Launching
 
@@ -255,7 +266,7 @@ def _pids_on_port(port):
     pids = set()
     if IS_WINDOWS:
         out = subprocess.run(["netstat", "-ano", "-p", "TCP"],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.splitlines():
             parts = line.split()
             if (len(parts) >= 5 and parts[0] == "TCP"
@@ -266,7 +277,7 @@ def _pids_on_port(port):
                     pass
     else:
         out = subprocess.run(["lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN"],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.split():
             try:
                 pids.add(int(line))
@@ -303,7 +314,7 @@ def kill_orphan_drivers(cmdline_marker=r"-m play(\s|$)"):
               "Where-Object { $_.CommandLine -and $_.CommandLine -match '%s' } | "
               "Select-Object -ExpandProperty ProcessId" % cmdline_marker)
         out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.split():
             try:
                 pid = int(line)
@@ -313,7 +324,7 @@ def kill_orphan_drivers(cmdline_marker=r"-m play(\s|$)"):
                 kill_pid_tree(pid)
     else:
         out = subprocess.run(["pgrep", "-f", cmdline_marker],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.split():
             try:
                 pid = int(line)
