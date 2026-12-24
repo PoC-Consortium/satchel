@@ -2071,24 +2071,32 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             .await?;
             Ok(json!({ "txid": txid }))
         }
-        #[cfg(feature = "account-coins")]
         "sendgas" => {
             // The fee coin of an account chain (TRON: TRX) out of the wallet
-            // account. Amount in whole coins, six decimals.
+            // account. Amount in whole coins, six decimals. Known to every
+            // build; only one with account coins has a coin to answer for.
             let chain = p.str(0, "chain")?;
             let address = p.str(1, "address")?;
             let amount = p.str(2, "amount")?;
-            let txid = blocking(app, move |e| {
-                let coin = parse_coin(&chain)?;
-                anyhow::ensure!(
-                    libswap::is_account_coin(&coin),
-                    "{coin} pays its fees in itself - use sendtoaddress"
-                );
-                let sun = libswap::params::parse_amount_with_decimals(&amount, 6)?;
-                e.account_send(net, &coin, &address, Some(sun), true)
-            })
-            .await?;
-            Ok(json!({ "txid": txid }))
+            let coin = parse_coin(&chain)?;
+            anyhow::ensure!(
+                libswap::is_account_coin(&coin),
+                "{coin} pays its fees in itself - use sendtoaddress"
+            );
+            #[cfg(feature = "account-coins")]
+            {
+                let txid = blocking(app, move |e| {
+                    let sun = libswap::params::parse_amount_with_decimals(&amount, 6)?;
+                    e.account_send(net, &coin, &address, Some(sun), true)
+                })
+                .await?;
+                Ok(json!({ "txid": txid }))
+            }
+            #[cfg(not(feature = "account-coins"))]
+            {
+                let _ = (address, amount);
+                bail!("this build has no account coins")
+            }
         }
         "estimatesendfee" => {
             // Fee preview for the wallet send form: raw estimator answers for
