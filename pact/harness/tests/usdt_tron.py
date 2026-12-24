@@ -1410,13 +1410,16 @@ LIVE_PARTIES_FILE = os.path.join(HELPER_DIR, ".nile-parties.json")
 LIVE_TRX = 300          # what each party's account is topped up to
 
 
-def live_party(name, h, tron, btc_wallet):
+def live_party(name, h, tron, btc_wallet, started):
+    """`started` collects every daemon as soon as it runs, so a top-up that
+    fails on the public network never leaves one behind."""
     seeds = {}
     if os.path.exists(LIVE_PARTIES_FILE):
         with open(LIVE_PARTIES_FILE, encoding="utf-8") as fh:
             seeds = json.load(fh)
     party = h.rig.party(name, btc_wallet, extra_coins=[tron.coin()],
                         extra_env=tron.env(), auto_init=False).start()
+    started.append(party)
     mnemonic = party.setup_seed(mnemonic=seeds.get(name))
     if seeds.get(name) != mnemonic:
         seeds[name] = mnemonic
@@ -1432,12 +1435,15 @@ def live_swap(h, usdt_is_leg_a):
     """One complete swap with the USDT leg on the public test network."""
     assert LIVE, "set PACT_TRON_LIVE=1 (and see framework/tron.py) to run this"
     tron = TronNode(h.workdir).start()
-    alice = live_party("live-usdt-seller" if usdt_is_leg_a else "live-usdt-buyer", h, tron,
-                       EMPTY_BTC_WALLET if usdt_is_leg_a else FUNDED_BTC_WALLET)
-    bob = live_party("live-usdt-buyer" if usdt_is_leg_a else "live-usdt-seller", h, tron,
-                     FUNDED_BTC_WALLET if usdt_is_leg_a else EMPTY_BTC_WALLET)
-    seller, buyer = (alice, bob) if usdt_is_leg_a else (bob, alice)
+    started_parties = []
     try:
+        alice = live_party("live-usdt-seller" if usdt_is_leg_a else "live-usdt-buyer", h, tron,
+                           EMPTY_BTC_WALLET if usdt_is_leg_a else FUNDED_BTC_WALLET,
+                           started_parties)
+        bob = live_party("live-usdt-buyer" if usdt_is_leg_a else "live-usdt-seller", h, tron,
+                         FUNDED_BTC_WALLET if usdt_is_leg_a else EMPTY_BTC_WALLET,
+                         started_parties)
+        seller, buyer = (alice, bob) if usdt_is_leg_a else (bob, alice)
         had = usdt_balance(seller)
         tron.fund(seller.tron_address, usdt_units=USDT_UNITS)
         wait_until(lambda: usdt_balance(seller) >= had + USDT_UNITS, timeout=180, poll=3,
@@ -1477,8 +1483,8 @@ def live_swap(h, usdt_is_leg_a):
               f"{'A' if usdt_is_leg_a else 'B'}). TRX paid in network fees: "
               f"seller (locks) {spent[seller.name]:.3f}, buyer (claims) {spent[buyer.name]:.3f}")
     finally:
-        alice.stop()
-        bob.stop()
+        for party in started_parties:
+            party.stop()
 
 
 def live_refund(h):
@@ -1487,9 +1493,10 @@ def live_refund(h):
     with real finality — the seller takes the USDT back from the contract."""
     assert LIVE, "set PACT_TRON_LIVE=1 (and see framework/tron.py) to run this"
     tron = TronNode(h.workdir).start()
-    seller = live_party("live-usdt-seller", h, tron, EMPTY_BTC_WALLET)
-    buyer = live_party("live-usdt-buyer", h, tron, FUNDED_BTC_WALLET)
+    started_parties = []
     try:
+        seller = live_party("live-usdt-seller", h, tron, EMPTY_BTC_WALLET, started_parties)
+        buyer = live_party("live-usdt-buyer", h, tron, FUNDED_BTC_WALLET, started_parties)
         had = usdt_balance(seller)
         tron.fund(seller.tron_address, usdt_units=USDT_UNITS)
         wait_until(lambda: usdt_balance(seller) >= had + USDT_UNITS, timeout=180, poll=3,
@@ -1521,8 +1528,97 @@ def live_refund(h):
         print(f"[live] refund completed {time.time() - t1:.0f}s after T1. "
               f"TRX paid in network fees for lock + refund: {spent:.3f}")
     finally:
-        seller.stop()
-        buyer.stop()
+        for party in started_parties:
+            party.stop()
+
+
+def test_wallet(h):
+    """The wallet side of the coin, as the app uses it: an endpoint is checked
+    before it is saved, the fee preview answers for a USDT pair, and both the
+    USDT and the TRX leave the wallet account by a plain send."""
+    tron = TronNode(h.workdir).start()
+    alice = tron_party("alice", h, tron, EMPTY_BTC_WALLET)
+    bob = tron_party("bob", h, tron, FUNDED_BTC_WALLET)
+    try:
+        # -- the endpoint check behind "Save" in coin setup -----------------
+        ok = alice.rpc("validatecoin", COIN_ID, tron.url)
+        assert ok["ok"] and ok["tip_height"] >= 0, ok
+        for bad, why in (("http://127.0.0.1:9", "nothing listens there"),
+                         ("ftp://example.invalid", "not an http address"),
+                         ("", "no endpoint")):
+            try:
+                alice.rpc("validatecoin", COIN_ID, bad)
+            except RuntimeError as e:
+                print(f"[e2e] endpoint refused ({why}): {str(e)[:110]}")
+            else:
+                raise AssertionError(f"validatecoin accepted {bad!r} ({why})")
+
+        # -- what the app shows on the wallet card --------------------------
+        tron.fund(alice.tron_address, usdt_units=USDT_UNITS)
+        entry = next(c for c in alice.rpc("listcoins")["coins"] if c["id"] == COIN_ID)
+        assert entry["kind"] == "account" and entry["decimals"] == 6, entry
+        assert entry["address"] == alice.tron_address, entry
+        assert entry["gas_symbol"] == "TRX" and entry["gas_ready"] is True, entry
+        assert entry["gas_balance"] >= entry["gas_reserve"] > 0, entry
+
+        # -- the fee preview, both ways round --------------------------------
+        fees = alice.rpc("estimateswapfees", COIN_ID, PAIR)
+        assert fees["give"]["kind"] == "account" and fees["give"]["fee_coin"] == "TRX", fees
+        assert [leg["name"] for leg in fees["give"]["legs"]] == ["fund", "refund"], fees
+        assert all(leg["fee_native"] > 0 for leg in fees["give"]["legs"]), fees
+        assert fees["get"]["legs"][0]["fee_sat"] > 0, fees
+        fees = alice.rpc("estimateswapfees", PAIR, COIN_ID)
+        assert fees["get"]["kind"] == "account", fees
+        assert [leg["name"] for leg in fees["get"]["legs"]] == ["redeem"], fees
+        assert fees["give"]["legs"][0]["fee_sat"] > 0, fees
+        send_fees = alice.rpc("estimatesendfee", COIN_ID)
+        assert send_fees["token_fee_native"] > send_fees["native_fee_native"] > 0, send_fees
+
+        # -- sending USDT ----------------------------------------------------
+        part = 2_500_000
+        assert USDT_UNITS > part
+        sent = alice.rpc("sendtoaddress", COIN_ID, bob.tron_address, "2.5")
+        assert len(sent["txid"]) == 64, sent
+        tron.mine()
+        wait_until(lambda: usdt_balance(bob) == part, timeout=30, poll=1,
+                   what="the USDT arriving")
+        assert usdt_balance(alice) == USDT_UNITS - part
+        alice.rpc("sendtoaddress", COIN_ID, bob.tron_address, "all")
+        tron.mine()
+        wait_until(lambda: usdt_balance(bob) == USDT_UNITS, timeout=30, poll=1,
+                   what="the rest of the USDT arriving")
+        assert usdt_balance(alice) == 0
+
+        # -- sending TRX -----------------------------------------------------
+        before = tron.trx_sun(bob.tron_address)
+        alice.rpc("sendgas", COIN_ID, bob.tron_address, "12.5")
+        tron.mine()
+        wait_until(lambda: tron.trx_sun(bob.tron_address) == before + 12_500_000,
+                   timeout=30, poll=1, what="the TRX arriving")
+
+        # -- what a send refuses ---------------------------------------------
+        def refused(what, needle, *call):
+            try:
+                alice.rpc(*call)
+            except RuntimeError as e:
+                assert needle in str(e), f"{what}: refused for another reason: {e}"
+                print(f"[e2e] {what}: refused - {str(e)[:120]}")
+            else:
+                raise AssertionError(f"{what}: was not refused")
+
+        refused("USDT the wallet does not hold", "nothing to send",
+                "sendtoaddress", COIN_ID, bob.tron_address, "all")
+        refused("a mistyped address", "not a valid address",
+                "sendtoaddress", COIN_ID, bob.tron_address[:-4] + "abcd", "1")
+        refused("a send to the wallet itself", "own address",
+                "sendgas", COIN_ID, alice.tron_address, "1")
+        refused("more TRX than the wallet holds", "not enough",
+                "sendgas", COIN_ID, bob.tron_address, "100000")
+        refused("TRX from a Bitcoin wallet", "sendtoaddress",
+                "sendgas", PAIR, bob.tron_address, "1")
+    finally:
+        alice.stop()
+        bob.stop()
 
 
 def test_late_funder_aborts(h):
@@ -1791,6 +1887,11 @@ class LiveRefundUsdt(TronScenario):
         live_refund(self.h)
 
 
+class WalletSendsAndChecks(TronScenario):
+    def body(self):
+        test_wallet(self.h)
+
+
 SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
              SecondMachines, MakerStandbySellsUsdt, MakerStandbySellsBtc,
              TakerStandbyClaimsUsdt, TakerStandbyClaimsBtc,
@@ -1799,14 +1900,15 @@ SCENARIOS = [UsdtForBtc, BtcForUsdt, BoardUsdtForBtc, BoardBtcForUsdt,
              RescueMakerOwnLockSellsUsdt, RescueMakerOwnLockSellsBtc, RescueMakerLockedSellsUsdt, RescueMakerLockedSellsBtc,
              RescueTakerLockedPaysBtc, RescueTakerLockedPaysUsdt, RescueTakerRevealedClaimsUsdt, RescueTakerRevealedClaimsBtc,
              FeeBumpsUsdtLegA, FeeBumpsUsdtLegB, RestartsUsdtLegA, RestartsUsdtLegB,
-             NoGasNoLock, GatesRefuseUnpayableSwaps, WrongLocksIgnored, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA]
+             NoGasNoLock, GatesRefuseUnpayableSwaps, WrongLocksIgnored, LateFunderAborts, RefundUsdtLegB, RefundUsdtLegA,
+             WalletSendsAndChecks]
 
 # PACT_USDT_SET=smoke: one of each kind — a swap each way, the board, a
 # takeover on each side, a rescue on each side, a refund. What a pull request runs on the variants
 # whose full suite runs nightly.
 SMOKE = [UsdtForBtc, BtcForUsdt, BoardBtcForUsdt, MakerStandbySellsBtc,
          TakerStandbyClaimsUsdt, PrefundingTakeoverSellsBtc, FeeBumpsUsdtLegA,
-         RescueMakerLockedSellsBtc, RescueTakerRevealedClaimsUsdt, RefundUsdtLegB]
+         RescueMakerLockedSellsBtc, RescueTakerRevealedClaimsUsdt, RefundUsdtLegB, WalletSendsAndChecks]
 if os.environ.get("PACT_USDT_SET", "all") == "smoke":
     SCENARIOS = SMOKE
 if PAIR == "btcx":

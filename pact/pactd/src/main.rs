@@ -758,6 +758,12 @@ const METHODS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "wallet",
+        "sendgas",
+        "<coin> <address> <amount>",
+        "Send the fee coin of an account chain (usdt-tron: TRX) from the wallet account.",
+    ),
+    (
+        "wallet",
         "estimatesendfee",
         "<coin>",
         "Fee preview for the send form: slow/normal/fast sat/vB (null = no estimate) + the coin's floor.",
@@ -2035,6 +2041,21 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                 (Some(target), _) => SendFee::Target(target.clamp(1, 1008) as u16),
                 _ => SendFee::Target(6),
             };
+            // An account coin: the token leaves the one wallet account by a
+            // plain transfer; its fee is the chain's to meter, not ours to set.
+            #[cfg(feature = "account-coins")]
+            if libswap::is_account_coin(&parse_coin(&chain)?) {
+                let txid = blocking(app, move |e| {
+                    let coin = parse_coin(&chain)?;
+                    let units = match amount.as_str() {
+                        "all" => None,
+                        _ => Some(parse_coin_amount(&format!("{coin}:{amount}"))?.1),
+                    };
+                    e.account_send(net, &coin, &address, units, false)
+                })
+                .await?;
+                return Ok(json!({ "txid": txid }));
+            }
             let txid = blocking(app, move |e| {
                 let coin = parse_coin(&chain)?;
                 // "all" sweeps the wallet (send-everything, phoenix parity):
@@ -2050,12 +2071,38 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             .await?;
             Ok(json!({ "txid": txid }))
         }
+        #[cfg(feature = "account-coins")]
+        "sendgas" => {
+            // The fee coin of an account chain (TRON: TRX) out of the wallet
+            // account. Amount in whole coins, six decimals.
+            let chain = p.str(0, "chain")?;
+            let address = p.str(1, "address")?;
+            let amount = p.str(2, "amount")?;
+            let txid = blocking(app, move |e| {
+                let coin = parse_coin(&chain)?;
+                anyhow::ensure!(
+                    libswap::is_account_coin(&coin),
+                    "{coin} pays its fees in itself - use sendtoaddress"
+                );
+                let sun = libswap::params::parse_amount_with_decimals(&amount, 6)?;
+                e.account_send(net, &coin, &address, Some(sun), true)
+            })
+            .await?;
+            Ok(json!({ "txid": txid }))
+        }
         "estimatesendfee" => {
             // Fee preview for the wallet send form: raw estimator answers for
             // the Slow/Normal/Fast presets (144/6/1 blocks, phoenix parity) —
             // null where the estimator has no data — plus the coin's feerate
             // floor for the Custom field.
             let chain = p.str(0, "chain")?;
+            #[cfg(feature = "account-coins")]
+            if libswap::is_account_coin(&parse_coin(&chain)?) {
+                return blocking(app, move |e| {
+                    e.account_send_fee_estimates(net, &parse_coin(&chain)?)
+                })
+                .await;
+            }
             let est = blocking(app, move |e| {
                 e.wallet_fee_estimates(net, &parse_coin(&chain)?)
             })

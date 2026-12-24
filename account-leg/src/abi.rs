@@ -36,6 +36,7 @@ pub const SIG_LOCKS: &str = "locks(bytes32)";
 // TRC-20 surface used by the funding leg.
 pub const SIG_APPROVE: &str = "approve(address,uint256)";
 pub const SIG_BALANCE_OF: &str = "balanceOf(address)";
+pub const SIG_TRANSFER: &str = "transfer(address,uint256)";
 
 /// `keccak256(abi.encode(hashlock, funder, receiver, amount, timelock))` — the
 /// per-swap commitment id. MUST equal the contract's `swapId(...)` and the
@@ -139,6 +140,11 @@ pub fn calldata_refund(
 }
 pub fn calldata_approve(spender: [u8; 20], amount: u128) -> Vec<u8> {
     encode_call(SIG_APPROVE, &[addr(spender), u256(amount)])
+}
+
+/// `transfer(to, amount)` on the token.
+pub fn transfer(to: [u8; 20], amount: u128) -> Vec<u8> {
+    encode_call(SIG_TRANSFER, &[addr(to), u256(amount)])
 }
 /// One 32-byte word for a `bytes32`/`address` constant-call parameter (no
 /// selector; TRON's `triggerconstantcontract` takes the function + the bare

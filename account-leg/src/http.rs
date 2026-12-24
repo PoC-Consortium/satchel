@@ -156,6 +156,40 @@ impl TronHttp {
         Ok(v["energy_used"].as_u64().unwrap_or(0))
     }
 
+    /// The id (hash, hex) of block 0. A TRON network's chain id is the last
+    /// four bytes of it, which is how one network is told from another.
+    pub fn genesis_block_id(&self) -> Result<String> {
+        let b = self.post("/wallet/getblockbynum", &serde_json::json!({ "num": 0 }))?;
+        b["blockID"]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| LegError::Transport("no genesis blockID".into()))
+    }
+
+    /// Is there contract code at this address on the node's chain?
+    pub fn contract_exists(&self, addr_b58: &str) -> Result<bool> {
+        let v = self.post(
+            "/wallet/getcontract",
+            &serde_json::json!({ "value": addr_b58, "visible": true }),
+        )?;
+        Ok(v["bytecode"].as_str().is_some_and(|code| !code.is_empty()))
+    }
+
+    /// What one unit of energy costs when it is paid for by burning the
+    /// native coin, in sun — a chain parameter the network votes on.
+    pub fn energy_price_sun(&self) -> Result<u64> {
+        let v = self.post("/wallet/getchainparameters", &serde_json::json!({}))?;
+        v["chainParameter"]
+            .as_array()
+            .and_then(|params| {
+                params
+                    .iter()
+                    .find(|p| p["key"].as_str() == Some("getEnergyFee"))
+            })
+            .and_then(|p| p["value"].as_u64())
+            .ok_or_else(|| LegError::Transport("no getEnergyFee chain parameter".into()))
+    }
+
     /// TRX balance (sun) of an account by base58 address.
     pub fn balance_sun(&self, addr_b58: &str) -> Result<i64> {
         let v = self.post(

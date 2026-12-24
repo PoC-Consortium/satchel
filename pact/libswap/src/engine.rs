@@ -347,6 +347,9 @@ pub struct AccountWalletView {
     pub token_balance: u128,
     /// Native gas balance in the chain's smallest unit (TRON: sun).
     pub gas_balance: u64,
+    /// The account can pay the network fees of a swap right now - the same
+    /// check that gates posting and taking.
+    pub gas_ready: bool,
 }
 
 /// This party's MuSig2 signing inputs for one v2 redeem session.
@@ -1492,7 +1495,167 @@ impl Engine {
             address: account_leg::tvm::base58_from_addr20(who),
             token_balance: leg.token_balance(who).map_err(to_anyhow)?,
             gas_balance: leg.native_balance(who).map_err(to_anyhow)?,
+            gas_ready: leg.ensure_gas_reserve().is_ok(),
         })
+    }
+
+    /// Check a proposed endpoint list for an account coin without saving it:
+    /// the node answers, it is on the network the catalog names, and the
+    /// token and swap contracts exist there. Returns the head block number.
+    #[cfg(feature = "account-coins")]
+    fn validate_account_coin(
+        &self,
+        network: Network,
+        coin_id: &str,
+        chain_data: &str,
+    ) -> Result<u64> {
+        let params = pact_coins::account::account_lookup(coin_id, network)
+            .with_context(|| format!("{coin_id} is not available on {network:?}"))?;
+        let endpoints: Vec<String> = chain_data
+            .split(',')
+            .map(|u| u.trim().to_string())
+            .filter(|u| !u.is_empty())
+            .collect();
+        ensure!(!endpoints.is_empty(), "no endpoint given for {coin_id}");
+        // Each endpoint on its own: a list is tried in order, so a wrong
+        // second entry would otherwise hide behind a good first one.
+        let mut head = 0;
+        for endpoint in endpoints {
+            ensure!(
+                endpoint.starts_with("http://") || endpoint.starts_with("https://"),
+                "{endpoint:?} is not an http(s) address"
+            );
+            let leg = crate::account::build_tvm_leg(coin_id, network, vec![endpoint.clone()])?;
+            head = leg
+                .verify_deployment(&params.chain_id)
+                .map_err(|e| anyhow::anyhow!("{endpoint}: {e}"))?;
+        }
+        Ok(head)
+    }
+
+    /// What the swap steps on an account coin cost in its native coin, at the
+    /// network's current energy price (the fallback is the adapter's ceiling).
+    /// `give`: we lock (and may refund); otherwise we claim.
+    #[cfg(feature = "account-coins")]
+    fn account_fee_side(&self, network: Network, coin_id: &str, give: bool) -> Value {
+        use account_leg::tvm::{
+            TvmLeg, BANDWIDTH_SUN_PER_TX, ENERGY_CLAIM, ENERGY_LOCK, ENERGY_REFUND,
+        };
+        let price =
+            crate::account::build_tvm_leg(coin_id, network, self.account_endpoints(coin_id))
+                .ok()
+                .and_then(|leg| leg.energy_price_sun().ok());
+        let fallback = price.is_none();
+        let price = price.unwrap_or(1_000);
+        let leg = |name: &str, energy: u64, txs: u64| {
+            serde_json::json!({
+                "name": name,
+                "energy": energy,
+                "fee_native": energy * price + txs * BANDWIDTH_SUN_PER_TX,
+            })
+        };
+        let legs = if give {
+            // Locking is two transactions: the token approval and the lock.
+            vec![leg("fund", ENERGY_LOCK, 2), leg("refund", ENERGY_REFUND, 1)]
+        } else {
+            vec![leg("redeem", ENERGY_CLAIM, 1)]
+        };
+        serde_json::json!({
+            "coin_id": coin_id,
+            "kind": "account",
+            "fee_coin": "TRX",
+            "fee_decimals": 6,
+            "energy_price": price,
+            "fee_rate_is_fallback": fallback,
+            "reserve_native": TvmLeg::gas_reserve_sun(),
+            "legs": legs,
+        })
+    }
+
+    /// Send out of the wallet account of an account coin: the token, or (with
+    /// `native`) the chain's own coin that pays its fees. `amount` in base
+    /// units; `None` sends the whole token balance. Waits for the receipt.
+    #[cfg(feature = "account-coins")]
+    pub fn account_send(
+        &self,
+        network: Network,
+        coin_id: &str,
+        to: &str,
+        amount: Option<u64>,
+        native: bool,
+    ) -> Result<String> {
+        use account_leg::tvm::{TvmLeg, BANDWIDTH_SUN_PER_TX};
+        let seed = self.store.seed()?;
+        let leg = crate::account::build_tvm_wallet_leg(
+            &seed,
+            coin_id,
+            network,
+            self.account_endpoints(coin_id),
+        )?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let to20 = account_leg::tvm::addr20_from_base58(to)
+            .map_err(|_| anyhow::anyhow!("{to:?} is not a valid address on this network"))?;
+        let own = leg.funder_addr20().map_err(to_anyhow)?;
+        ensure!(to20 != own, "that is this wallet's own address");
+        let gas = leg.native_balance(own).map_err(to_anyhow)?;
+        let txid = if native {
+            let amount = amount.context(
+                "give an amount: the whole balance cannot be sent, the fee is paid from it",
+            )?;
+            ensure!(amount > 0, "the amount must be positive");
+            ensure!(
+                gas >= amount.saturating_add(BANDWIDTH_SUN_PER_TX),
+                "not enough in the wallet: the amount plus the network fee is more than it holds"
+            );
+            // A swap in flight on this coin still has a claim or a refund to
+            // pay for. Sending the fee coin away under it would not lose the
+            // tokens, but nothing could move them until it is topped up again.
+            let left = gas - amount;
+            if left < TvmLeg::gas_reserve_sun() && self.has_open_account_swap(coin_id)? {
+                bail!(
+                    "a swap on {coin_id} is still running and needs this for its network fees - \
+                     send less, or wait until the swap has finished"
+                );
+            }
+            leg.send_native(to20, amount).map_err(to_anyhow)?
+        } else {
+            let balance = leg.token_balance(own).map_err(to_anyhow)?;
+            let amount = match amount {
+                Some(a) => u128::from(a),
+                None => balance,
+            };
+            ensure!(amount > 0, "there is nothing to send");
+            ensure!(amount <= balance, "not enough in the wallet");
+            leg.send_token(to20, amount).map_err(to_anyhow)?
+        };
+        Ok(hex::encode(txid))
+    }
+
+    /// Is a swap with a leg on this account coin still on its way?
+    #[cfg(feature = "account-coins")]
+    fn has_open_account_swap(&self, coin_id: &str) -> Result<bool> {
+        Ok(self.store.list()?.iter().any(|rec| {
+            !rec.settled
+                && mixed_progress_rank(rec.state) < 5
+                && (rec.chain_a.coin_id == coin_id || rec.chain_b.coin_id == coin_id)
+        }))
+    }
+
+    /// The send form's fee preview for an account coin, in its native coin.
+    #[cfg(feature = "account-coins")]
+    pub fn account_send_fee_estimates(&self, network: Network, coin_id: &str) -> Result<Value> {
+        use account_leg::tvm::{BANDWIDTH_SUN_PER_TX, ENERGY_TOKEN_SEND};
+        let price =
+            crate::account::build_tvm_leg(coin_id, network, self.account_endpoints(coin_id))?
+                .energy_price_sun()
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        Ok(serde_json::json!({
+            "kind": "account",
+            "fee_coin": "TRX",
+            "fee_decimals": 6,
+            "token_fee_native": ENERGY_TOKEN_SEND * price + BANDWIDTH_SUN_PER_TX,
+            "native_fee_native": BANDWIDTH_SUN_PER_TX,
+        }))
     }
 
     /// The account coins this build can swap on `network`, in the shape of a
@@ -1536,6 +1699,12 @@ impl Engine {
                     "address": view.as_ref().map(|v| v.address.clone()),
                     "balance": view.as_ref().map(|v| v.token_balance.to_string()),
                     "gas_balance": view.as_ref().map(|v| v.gas_balance),
+                    // What the fees are paid in, what a swap asks the
+                    // account to hold for them, and whether it does.
+                    "gas_symbol": "TRX",
+                    "gas_decimals": 6,
+                    "gas_reserve": account_leg::tvm::TvmLeg::gas_reserve_sun(),
+                    "gas_ready": view.as_ref().map(|v| v.gas_ready),
                 }));
             }
             out
@@ -3316,6 +3485,10 @@ impl Engine {
     /// (genesis-hash check, spec §3.3) before Satchel saves it — does not
     /// touch the engine's own config. Returns the node's tip on success.
     pub fn validate_coin(&self, network: Network, coin_id: &str, chain_data: &str) -> Result<u64> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            return self.validate_account_coin(network, coin_id, chain_data);
+        }
         let params = registry::lookup(coin_id, network).with_context(|| {
             format!("unknown coin {coin_id:?} for {network:?} (not in the shipped registry)")
         })?;
@@ -15131,64 +15304,69 @@ impl Engine {
             give_coin != get_coin,
             "give and get must be different coins"
         );
-        // Validate both coins are in the registry (network-appropriate) so the
-        // preview rejects nonsense pairs the same way `offer` would.
-        chain_params(&ChainRef {
-            coin_id: give_coin.to_string(),
-            network,
-        })?;
-        chain_params(&ChainRef {
-            coin_id: get_coin.to_string(),
-            network,
-        })?;
-
-        let (give_rate, give_fallback) = self.fee_rate_or_fallback(network, give_coin);
-        let (get_rate, get_fallback) = self.fee_rate_or_fallback(network, get_coin);
-
-        let leg = |name: &str, vbytes: u64, rate: u64| serde_json::json!({ "name": name, "vbytes": vbytes, "fee_sat": spend_fee_sat(rate, vbytes) });
-        // Sizes follow each coin's HTLC wrap (P2SH spends are larger).
-        let p2sh = |coin: &str| {
-            matches!(
-                crate::registry::htlc_wrap_for(coin),
-                Ok(crate::htlc::HtlcWrap::P2sh)
-            )
-        };
-        let (fund_vb, refund_vb) = if p2sh(give_coin) {
-            (
-                crate::swap::FUND_TX_VSIZE_LEGACY,
-                crate::swap::REFUND_TX_VSIZE_P2SH,
-            )
-        } else {
-            (FUND_TX_VSIZE, REFUND_TX_VSIZE)
-        };
-        let redeem_vb = if p2sh(get_coin) {
-            crate::swap::REDEEM_TX_VSIZE_P2SH
-        } else {
-            REDEEM_TX_VSIZE
-        };
-
+        let give = self.fee_side(network, give_coin, true)?;
+        let get = self.fee_side(network, get_coin, false)?;
         Ok(serde_json::json!({
             // ALWAYS 0 — the Corkboard is a noticeboard, not an exchange: no
             // matching, no execution, no fees. This field reinforces that.
             "platform_fee_sat": 0,
-            "give": {
-                "coin_id": give_coin,
-                "fee_rate_sat_per_vb": give_rate,
-                "fee_rate_is_fallback": give_fallback,
-                "legs": [
-                    leg("fund", fund_vb, give_rate),
-                    // Unhappy-path alternative to redeem-on-the-other-chain.
-                    leg("refund", refund_vb, give_rate),
-                ],
-            },
-            "get": {
-                "coin_id": get_coin,
-                "fee_rate_sat_per_vb": get_rate,
-                "fee_rate_is_fallback": get_fallback,
-                "legs": [
-                    leg("redeem", redeem_vb, get_rate),
-                ],
-            },
+            "give": give,
+            "get": get,
+        }))
+    }
+
+    /// One side of the fee preview: the steps we pay for on the coin we give
+    /// (lock, and the refund that is the unhappy alternative) or on the coin
+    /// we get (the claim).
+    fn fee_side(&self, network: Network, coin: &str, give: bool) -> Result<Value> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin) {
+            ensure!(
+                pact_coins::account::account_lookup(coin, network).is_some(),
+                "{coin} is not available on {network:?}"
+            );
+            return Ok(self.account_fee_side(network, coin, give));
+        }
+        // The coin is in the registry (network-appropriate), so the preview
+        // rejects nonsense pairs the same way `offer` would.
+        chain_params(&ChainRef {
+            coin_id: coin.to_string(),
+            network,
+        })?;
+        let (rate, fallback) = self.fee_rate_or_fallback(network, coin);
+        let leg = |name: &str, vbytes: u64| serde_json::json!({ "name": name, "vbytes": vbytes, "fee_sat": spend_fee_sat(rate, vbytes) });
+        // Sizes follow the coin's HTLC wrap (P2SH spends are larger).
+        let p2sh = matches!(
+            crate::registry::htlc_wrap_for(coin),
+            Ok(crate::htlc::HtlcWrap::P2sh)
+        );
+        let legs = if give {
+            let (fund_vb, refund_vb) = if p2sh {
+                (
+                    crate::swap::FUND_TX_VSIZE_LEGACY,
+                    crate::swap::REFUND_TX_VSIZE_P2SH,
+                )
+            } else {
+                (FUND_TX_VSIZE, REFUND_TX_VSIZE)
+            };
+            // The refund is the unhappy-path alternative to redeeming on the
+            // other chain.
+            vec![leg("fund", fund_vb), leg("refund", refund_vb)]
+        } else {
+            vec![leg(
+                "redeem",
+                if p2sh {
+                    crate::swap::REDEEM_TX_VSIZE_P2SH
+                } else {
+                    REDEEM_TX_VSIZE
+                },
+            )]
+        };
+        Ok(serde_json::json!({
+            "coin_id": coin,
+            "fee_rate_sat_per_vb": rate,
+            "fee_rate_is_fallback": fallback,
+            "legs": legs,
         }))
     }
 
