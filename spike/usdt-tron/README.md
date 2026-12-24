@@ -99,13 +99,15 @@ against the deployed contract:
 ## Files
 
 - `contracts/PactHtlcTrc20.sol` — the immutable singleton HTLC (the P1 audit
-  target, in draft form; nonReentrant + SafeTransfer).
+  target, in draft form; nonReentrant, transfers judged by the escrow's own
+  balance, the claimed secret kept in `secrets[id]`).
 - `contracts/MockUsdt.sol` — a 6-decimal USDT-like TRC-20 for the harness.
 - `contracts/WeirdTokens.sol` — no-return and false-return TRC-20 variants that
-  exercise the SafeTransfer path.
+  exercise the token-movement checks. `MockUsdt` itself returns `false` from a
+  successful `transfer`, as the real USDT on TRON does.
 - `src/tron.mjs` — TRON key→address, base58⟷hex20, swapId, calldata.
 - `test/htlc.spec.mjs` — mechanism + lifecycle (12 assertions).
-- `test/edge.spec.mjs` — SafeTransfer variants + input guards (7 assertions).
+- `test/edge.spec.mjs` — token variants + input guards.
 - `test/tron.spec.mjs` — TRON primitives vs TronWeb + the contract (12 assertions).
 
 `npm test` runs all three suites.

@@ -33,6 +33,7 @@ pub const SIG_NEW_SWAP: &str = "newSwap(bytes32,address,uint256,uint64)";
 pub const SIG_CLAIM: &str = "claim(bytes32,address,address,uint256,uint64,bytes32)";
 pub const SIG_REFUND: &str = "refund(bytes32,address,address,uint256,uint64)";
 pub const SIG_LOCKS: &str = "locks(bytes32)";
+pub const SIG_SECRETS: &str = "secrets(bytes32)";
 // TRC-20 surface used by the funding leg.
 pub const SIG_APPROVE: &str = "approve(address,uint256)";
 pub const SIG_BALANCE_OF: &str = "balanceOf(address)";

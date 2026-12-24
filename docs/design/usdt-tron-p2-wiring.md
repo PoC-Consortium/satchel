@@ -631,35 +631,63 @@ servers (#98-#102): absence is tolerated freely, disagreement never.
 | Quorum | 2 on mainnet (and coin setup refuses a list shorter than that), 1 on test networks: `account::account_quorum`. |
 | Display reads | balances, energy, prices: the first endpoint that answers. |
 | Broadcast | through every active endpoint; one acceptance is enough. |
-| The revealed secret | self-verifying, so one endpoint is enough; every endpoint of the list that has the lookup is asked. |
+| The revealed secret | read from contract state (`secrets(id)`), which every node serves. Self-verifying (`sha256(s) == hashlock`), so one endpoint is enough and no quorum applies; the active endpoints are asked at once, then the standbys, until one shows it. |
 | Status | `serverstatus <coin>` and the Network page: per endpoint state, role (`view` = active, `standby`), latency, last error. `listcoins` carries the counts. |
-
-**The open weakness: where the secret is read from.** The contract emits the
-secret in a `Claimed` event and keeps nothing in storage. Events are served by
-TronGrid-style endpoints only (`/v1/contracts/…/events`); a plain java-tron
-node has no such lookup. So however long the list, today the read that a
-USDT seller's money depends on has ONE keyless provider. Coin setup refuses a
-list on which no endpoint has the lookup. The fix that removes the dependency
-is to have `claim` store the secret (`mapping(bytes32 => bytes32)`, one
-storage write, about 20,000 energy = 2 TRX at 100 sun) so that it is a
-contract-state read every node answers - a contract change, to be decided
-before the audit.
 
 Keyless endpoints that answered on 2026-12-24 (one request each):
 
-| Network | Endpoint | Event lookup |
-|---|---|---|
-| Nile | `https://nile.trongrid.io` | yes |
-| Nile | `https://api.nileex.io` | no |
-| Nile | `https://nile.tronstack.io` | no |
-| Mainnet | `https://api.trongrid.io` (throttled without a key) | yes |
-| Mainnet | `https://api.tronstack.io` | no |
-| Mainnet | `https://tron-rpc.publicnode.com` | no |
-| Mainnet | `https://tron-mainnet.gateway.tatum.io` | no |
+| Network | Endpoint |
+|---|---|
+| Nile | `https://nile.trongrid.io` |
+| Nile | `https://api.nileex.io` |
+| Nile | `https://nile.tronstack.io` |
+| Mainnet | `https://api.trongrid.io` (throttled without a key) |
+| Mainnet | `https://api.tronstack.io` |
+| Mainnet | `https://tron-rpc.publicnode.com` |
+| Mainnet | `https://tron-mainnet.gateway.tatum.io` |
 
 The three Nile ones are the testnet default. Ankr, Chainstack, GetBlock,
 NOWNodes and dRPC wanted a key or do not speak this API. TronGrid and
 TronStack may share an operator - not verified.
+
+## Contract revision: the secret in storage, and USDT's `false` (2026-12-24)
+
+Two changes to `PactHtlcTrc20`, redeployed on Nile (token
+`TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE`, contract
+`TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK`). Both belong in the audit scope.
+
+**1. `claim` stores the secret.** `mapping(bytes32 => bytes32) public secrets`,
+written once, after the hashlock and "not settled" checks and before the token
+moves. Before this the secret was only in the `Claimed` event, and events are
+kept by indexing services (TronGrid's `/v1/contracts/.../events`), not by plain
+nodes: the read a USDT seller's Bitcoin claim depends on had one keyless
+provider, and it only returned the latest 200 events. Contract state is served
+by every node, so the endpoint list now covers this read too. Nothing new is
+disclosed - the secret is already in the claim transaction - and nothing false
+can be stored. The event is still emitted; Satchel no longer reads it.
+
+**2. Token movement is judged by the escrow's own balance, not by the token's
+return value.** The real USDT on TRON returns `false` from a `transfer` that
+succeeded (`StandardTokenWithFees.transfer` has no `return` statement;
+`transferFrom` does return `true`). Verified on 2026-12-24 against the
+verified source and by simulated calls on mainnet
+(`TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t`) and on Nile's copy
+(`TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf`, same bytecode): `transfer` of 1 unit
+returned a zero word and emitted `Transfer`; `transferFrom` returned 1; a
+transfer over the balance reverted. The previous contract required "no return
+data, or `true`" - the usual safe-transfer rule, right for Ethereum's USDT and
+wrong here: with real USDT a lock would have succeeded (`transferFrom`) and
+then **neither claim nor refund could ever have paid out**. It went unnoticed
+because the test token returned `true`.
+
+Now: the call must not revert, and the escrow's `balanceOf` must have changed
+by exactly the amount (in for a lock, out for a claim or refund). That holds
+whatever the token returns, refuses a token that keeps a fee on the way in,
+and does not depend on the token's "deprecated" switch. An entry whose
+receiver is the escrow itself is refused at `newSwap` (its payout would not
+move the balance). The test token (`MockUsdt`) now returns `false` from
+`transfer` like the real one, so every claim and refund in the suite runs
+through the defect.
 
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all

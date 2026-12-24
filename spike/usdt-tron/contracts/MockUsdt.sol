@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-// THROWAWAY SPIKE — a minimal USDT-like TRC-20 (6 decimals) for the local-EVM
-// harness. Not the real token; the real USDT-TRON contract is pinned on-chain
+// A minimal USDT-like TRC-20 (6 decimals) for the tests. Not the real token;
+// the real USDT-TRON contract is pinned on-chain
 // (TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t).
+//
+// It copies one defect of the real one on purpose: `transfer` returns `false`
+// although it succeeded (the real contract's fee wrapper has no `return`;
+// verified against mainnet and Nile, 2026-12-24). `transferFrom` returns
+// `true`. Anything that settles the real token must work with this.
 contract MockUsdt {
     string public constant name = "Mock Tether USD";
     string public constant symbol = "USDT";
@@ -28,7 +33,7 @@ contract MockUsdt {
 
     function transfer(address to, uint256 value) external returns (bool) {
         _transfer(msg.sender, to, value);
-        return true;
+        return false; // as the real USDT on TRON does
     }
 
     function transferFrom(address from, address to, uint256 value) external returns (bool) {

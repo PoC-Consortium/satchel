@@ -57,8 +57,6 @@ struct Health {
     failures: u64,
     /// Network check: `None` not asked yet, `Some(true)` the expected one.
     chain_ok: Option<bool>,
-    /// The endpoint has no event lookup (plain java-tron nodes do not).
-    no_events: bool,
 }
 
 struct Cell {
@@ -194,7 +192,6 @@ pub fn endpoint_status(endpoints: &[String]) -> Vec<EndpointStatus> {
 
 enum Req<'a> {
     Post(&'a str, Value),
-    Get(&'a str),
 }
 
 #[derive(Clone)]
@@ -220,13 +217,11 @@ fn agent() -> &'static ureq::Agent {
 /// One request to one endpoint, no bookkeeping. `Err` carries the HTTP status
 /// when there was one.
 fn raw(base: &str, req: &Req) -> std::result::Result<Value, (Option<u16>, String)> {
-    let sent = match req {
-        Req::Post(path, body) => agent()
-            .post(&format!("{base}{path}"))
-            .set("content-type", "application/json")
-            .send_json(body.clone()),
-        Req::Get(path) => agent().get(&format!("{base}{path}")).call(),
-    };
+    let Req::Post(path, body) = req;
+    let sent = agent()
+        .post(&format!("{base}{path}"))
+        .set("content-type", "application/json")
+        .send_json(body.clone());
     match sent {
         Ok(resp) => resp.into_json::<Value>().map_err(|e| (None, e.to_string())),
         Err(ureq::Error::Status(code, _)) => Err((Some(code), format!("HTTP {code}"))),
@@ -747,84 +742,64 @@ impl TronHttp {
         Ok(limit.saturating_sub(used))
     }
 
-    /// The `preimage` of this swap's `Claimed(id, preimage)` event, if any
-    /// endpoint shows one. Uses the event lookup
-    /// (`/v1/contracts/{addr}/events`), which TronGrid-style endpoints offer
-    /// and plain java-tron nodes do not; every endpoint of the list that has
-    /// it is asked, active or not, and the first hit wins.
+    /// A constant call whose answer proves itself: the first `constant_result`
+    /// that `proves` accepts, from whichever endpoint gives it.
     ///
-    /// `only_confirmed=false`: the revealed secret is self-verifying
-    /// (`sha256(s)==hashlock`, re-checked by the caller) and actionable the
-    /// instant it appears — once we hold `s` we can claim our own leg even if
-    /// the TRON claim later reorgs. Waiting for solidification here would only
-    /// delay our counter-claim, so we read the reveal as early as possible.
-    /// For the same reason one endpoint is enough: it cannot forge a secret,
-    /// only withhold one, and asking them all is the answer to withholding.
-    pub fn claimed_preimage(&self, contract_b58: &str, id_hex: &str) -> Result<Option<[u8; 32]>> {
-        let path = format!(
-            "/v1/contracts/{contract_b58}/events?event_name=Claimed&only_confirmed=false&limit=200"
+    /// This is how a revealed secret is read (`secrets(id)` on the swap
+    /// contract; the caller checks `sha256(s) == hashlock`). No endpoint can
+    /// forge such an answer, only withhold it or lag behind - so there is no
+    /// quorum here, and the opposite rule applies: every endpoint of the list
+    /// is asked, the active ones at once, then the standbys, until one gives
+    /// an answer that proves itself. `Ok(None)`: at least one answered, none
+    /// with a proof. `Err`: nobody answered.
+    ///
+    /// Head state, not solidified: a secret is usable the instant it is seen,
+    /// even if the claim that published it is later reorganised away.
+    pub fn constant_call_proving(
+        &self,
+        owner_hex41: &str,
+        contract_hex41: &str,
+        function_selector: &str,
+        param_hex: &str,
+        proves: impl Fn(&str) -> bool,
+    ) -> Result<Option<String>> {
+        let req = Self::constant_req(
+            owner_hex41,
+            contract_hex41,
+            function_selector,
+            param_hex,
+            false,
         );
-        let (mut asked, mut last) = (0, None);
-        for url in &self.endpoints {
-            let c = cell(url);
-            if c.health.lock().unwrap().no_events || !c.available() {
-                continue;
-            }
-            // Not through `ask`: lacking this lookup says nothing about the
-            // endpoint's health.
-            let v = match raw(url, &Req::Get(&path)) {
-                Ok(v) => v,
-                Err((Some(404), _)) => {
-                    c.health.lock().unwrap().no_events = true;
-                    continue;
-                }
-                Err((_, e)) => {
-                    last = Some(format!("{url}: {e}"));
-                    continue;
-                }
-            };
-            asked += 1;
-            for it in v["data"].as_array().into_iter().flatten() {
-                let r = &it["result"];
-                // `id` is the indexed topic; `preimage` the data word.
-                let ev_id = r["id"].as_str().unwrap_or("");
-                if !ev_id.trim_start_matches("0x").eq_ignore_ascii_case(id_hex) {
-                    continue;
-                }
-                let Some(p) = r["preimage"].as_str() else {
-                    continue;
-                };
-                if let Ok(bytes) = hex::decode(p.trim_start_matches("0x")) {
-                    if let Ok(o) = <[u8; 32]>::try_from(bytes.as_slice()) {
-                        return Ok(Some(o));
+        let word = |v: &Value| v["constant_result"][0].as_str().map(str::to_lowercase);
+        let (answers, mut errors) = self.fan(&req, 0);
+        let mut answered = !answers.is_empty();
+        if let Some(hit) = answers
+            .iter()
+            .filter_map(|(_, v)| word(v))
+            .find(|w| proves(w))
+        {
+            return Ok(Some(hit));
+        }
+        for c in self.standbys(&self.active()) {
+            match self.ask(&c, &req) {
+                Ok(v) => {
+                    answered = true;
+                    if let Some(hit) = word(&v).filter(|w| proves(w)) {
+                        return Ok(Some(hit));
                     }
                 }
+                Err(e) => errors.push(e),
             }
         }
-        if asked == 0 {
-            return Err(LegError::Transport(last.unwrap_or_else(|| {
-                "no endpoint of this list offers the event lookup a revealed secret is read from"
-                    .into()
-            })));
-        }
-        Ok(None)
-    }
-
-    /// Does any endpoint of the list offer the event lookup? `None` until one
-    /// has been asked.
-    pub fn has_event_lookup(&self, contract_b58: &str) -> Result<bool> {
-        let path = format!("/v1/contracts/{contract_b58}/events?limit=1");
-        let mut last = None;
-        for url in &self.endpoints {
-            match raw(url, &Req::Get(&path)) {
-                Ok(v) if v.get("data").is_some() => return Ok(true),
-                Ok(_) | Err((Some(404), _)) => {}
-                Err((_, e)) => last = Some(format!("{url}: {e}")),
-            }
-        }
-        match last {
-            Some(e) => Err(LegError::Transport(e)),
-            None => Ok(false),
+        if answered {
+            Ok(None)
+        } else {
+            Err(LegError::Transport(
+                errors
+                    .into_iter()
+                    .next()
+                    .unwrap_or_else(|| "no endpoints".into()),
+            ))
         }
     }
 }

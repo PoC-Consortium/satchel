@@ -305,25 +305,36 @@ fn an_endpoint_of_another_network_is_never_asked_anything_else() {
 }
 
 #[test]
-fn a_revealed_secret_is_found_on_any_endpoint_that_has_the_lookup() {
-    let plain = node(|path| (!path.starts_with("/v1/")).then(|| head(1, 1)));
-    let secret = "11".repeat(32);
-    let s = secret.clone();
-    let indexed = node(move |_| {
-        Some(json!({ "data": [
-            { "result": { "id": "ee", "preimage": "22".repeat(32) } },
-            { "result": { "id": "0xAB", "preimage": s } },
-        ] }))
-    });
-    let http = TronHttp::new(urls(&[&plain, &indexed]));
-    assert_eq!(http.claimed_preimage("T", "ab").unwrap(), Some([0x11; 32]));
-    assert_eq!(http.claimed_preimage("T", "cd").unwrap(), None);
-    // The plain node was asked once, then remembered as having no lookup.
-    assert_eq!(hits(&plain), 1);
-    assert!(http.has_event_lookup("T").unwrap());
+fn a_proof_is_taken_from_any_one_endpoint_standbys_included() {
+    const ZERO: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+    const SECRET: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+    const OTHER: &str = "2222222222222222222222222222222222222222222222222222222222222222";
+    let proves = |w: &str| w == SECRET;
+    // Three active endpoints have not seen the claim, one wrongly answers
+    // something else; the fifth, a standby, has it.
+    let behind: Vec<Node> = (0..3).map(|_| state(ZERO)).collect();
+    let wrong = state(OTHER);
+    let has_it = state(SECRET);
+    let mut list = urls(&behind.iter().collect::<Vec<_>>());
+    list.extend(urls(&[&wrong, &has_it]));
+    let http = TronHttp::new(list).with_quorum(2);
+    assert_eq!(
+        http.constant_call_proving("41", "41", "secrets(bytes32)", "ab", proves)
+            .unwrap(),
+        Some(SECRET.to_string())
+    );
+    assert_eq!(hits(&has_it), 1);
 
-    // A list without any such endpoint cannot read a reveal, and says so.
-    let alone = TronHttp::new(vec![plain.url.clone()]);
-    assert!(alone.claimed_preimage("T", "ab").is_err());
-    assert!(!alone.has_event_lookup("T").unwrap());
+    // Nobody has it: an answer, and it is "not yet".
+    let quiet = TronHttp::new(urls(&[&behind[0], &wrong]));
+    assert_eq!(
+        quiet
+            .constant_call_proving("41", "41", "secrets(bytes32)", "ab", proves)
+            .unwrap(),
+        None
+    );
+    // Nobody answers at all: an error, not "not yet".
+    assert!(TronHttp::new(vec![dead()])
+        .constant_call_proving("41", "41", "secrets(bytes32)", "ab", proves)
+        .is_err());
 }

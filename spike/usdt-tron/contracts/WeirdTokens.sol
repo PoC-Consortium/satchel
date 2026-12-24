@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-// THROWAWAY SPIKE — token variants to exercise the SafeTransfer path.
+// THROWAWAY SPIKE — token variants to exercise the escrow's token-movement checks.
 // Many real stablecoins are not cleanly ERC-20 compliant: some return no bool
 // (the canonical example is USDT on Ethereum). The escrow pins USDT, but the
-// SafeTransfer helper must still behave correctly for the non-standard shapes.
+// escrow must still behave correctly for the non-standard shapes.
 
-/// Returns NO boolean from transfer/transferFrom (void). SafeTransfer must
+/// Returns NO boolean from transfer/transferFrom (void). The escrow must
 /// treat empty return data as success.
 contract NoReturnUsdt {
     uint8 public constant decimals = 6;
@@ -27,7 +27,7 @@ contract NoReturnUsdt {
     }
 }
 
-/// transfer/transferFrom return `false` instead of reverting. SafeTransfer must
+/// transfer/transferFrom return `false` and move nothing. The escrow must
 /// turn a false return into a revert (never silently lose the escrow).
 contract FalseUsdt {
     uint8 public constant decimals = 6;

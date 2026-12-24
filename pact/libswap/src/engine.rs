@@ -1541,16 +1541,6 @@ impl Engine {
                 }
             })?;
         }
-        // The counterparty's secret is read from the swap contract's events,
-        // and not every endpoint keeps those. A list on which none does could
-        // lock funds and then never see them claimed.
-        let all = crate::account::build_tvm_leg(coin_id, network, endpoints)?;
-        if let Ok(false) = all.has_event_lookup() {
-            bail!(
-                "none of these endpoints offers the event lookup a counterparty's claim is \
-                 read from (TronGrid's do; plain nodes do not) - add one that does"
-            );
-        }
         Ok(head)
     }
 

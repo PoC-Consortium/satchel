@@ -220,6 +220,15 @@ contract PactHtlcTrc20 {
 }
 ```
 
+> **Superseded in two points (2026-12-24)** - see `usdt-tron-p2-wiring.md`,
+> "Contract revision". (1) `require(token.transfer(...))` must not be used: the
+> real USDT on TRON returns `false` from a successful `transfer`, so this
+> sketch could lock funds and never pay them out. The contract judges a
+> transfer by its own balance instead. (2) `claim` also stores the secret in
+> contract state (`secrets[id]`), which is where the counterparty reads it;
+> events are not served by plain nodes.
+
+
 Design notes that are **decisions**:
 
 - **`sha256(abi.encode(preimage))`** must hash exactly the 32 preimage bytes to

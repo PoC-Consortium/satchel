@@ -62,8 +62,8 @@ LIVE_URL = "https://nile.trongrid.io"
 # keep to the one above.)
 LIVE_ENDPOINTS = [LIVE_URL, "https://api.nileex.io", "https://nile.tronstack.io"]
 LIVE_CHAIN_ID = os.environ.get("PACT_TRON_CHAIN_ID", "0xcd8690dc")
-LIVE_USDT = os.environ.get("PACT_TRON_USDT", "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR")
-LIVE_HTLC = os.environ.get("PACT_TRON_HTLC", "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea")
+LIVE_USDT = os.environ.get("PACT_TRON_USDT", "TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE")
+LIVE_HTLC = os.environ.get("PACT_TRON_HTLC", "TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK")
 LIVE_BLOCK_SECS = 3
 
 

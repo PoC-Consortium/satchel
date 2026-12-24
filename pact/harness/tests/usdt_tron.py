@@ -1409,7 +1409,9 @@ def rescue_from_seed(h, victim, stage, maker_sells_usdt):
 # between runs (a gitignored file) so the TRX paid into their accounts is
 # reused, and every check is on what CHANGED, not on absolute balances.
 LIVE_PARTIES_FILE = os.path.join(HELPER_DIR, ".nile-parties.json")
-LIVE_TRX = 300          # what each party's account is topped up to
+# What each party's account is topped up to (PACT_TRON_LIVE_TRX: less, when the
+# funded key is running low - a swap needs the 150 TRX reserve plus its fees).
+LIVE_TRX = int(os.environ.get("PACT_TRON_LIVE_TRX", "300"))
 
 
 def live_party(name, h, tron, btc_wallet, started):

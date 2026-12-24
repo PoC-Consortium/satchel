@@ -183,12 +183,11 @@ bip32_coin_type = 195
 
 [testnet]
 chain_id = "0xcd8690dc"
-token_contract = "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR"
-htlc_contract = "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea"
+token_contract = "TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE"
+htlc_contract = "TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK"
 finality_rule = "solid-block"
 locktime_skew_secs = 120
-# Keyless, and run by more than one operator. The first has the event lookup
-# a counterparty's claim is read from; the other two are plain nodes.
+# Keyless, and run by more than one operator.
 endpoints = ["https://nile.trongrid.io", "https://api.nileex.io", "https://nile.tronstack.io"]
 "#;
 
@@ -510,8 +509,8 @@ finality_rule = "solid-block"
         assert_eq!(c.bip32_coin_type, 195);
         // Testnet (Nile) is populated with the real deployed throwaway contracts.
         let t = account_lookup("usdt-tron", Network::Testnet).unwrap();
-        assert_eq!(t.token_contract, "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR");
-        assert_eq!(t.htlc_contract, "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea");
+        assert_eq!(t.token_contract, "TSjf71MhKNBHCTR3gWSkR1SDbkLpvuoVhE");
+        assert_eq!(t.htlc_contract, "TKE6ajXpRfmqK6GsfmdcfMTr6Ys3qDdtHK");
         assert_eq!(t.finality_rule, "solid-block");
         // Mainnet is intentionally absent until deployed + audited.
         assert!(account_lookup("usdt-tron", Network::Mainnet).is_none());

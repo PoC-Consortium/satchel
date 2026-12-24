@@ -1,4 +1,4 @@
-// THROWAWAY SPIKE — edge cases for the HTLC contract: the SafeTransfer paths
+// THROWAWAY SPIKE — edge cases for the HTLC contract: the token-movement checks
 // against non-standard tokens (no-return and false-return) and the input
 // guards. Complements test/htlc.spec.mjs (the mechanism/lifecycle proof).
 
@@ -66,8 +66,8 @@ async function main() {
   const factory = (name, signer = dep) => new ethers.ContractFactory(c[name].abi, c[name].bytecode, signer);
   const deploy = async (name, args = []) => (await factory(name).deploy(...args)).waitForDeployment();
 
-  // (1) SafeTransfer tolerates a NO-RETURN token (USDT-on-ETH shape) ----------
-  console.log("[1] SafeTransfer vs non-standard tokens");
+  // (1) the escrow accepts a NO-RETURN token (USDT-on-ETH shape) ----------
+  console.log("[1] non-standard tokens");
   {
     const tok = await deploy("NoReturnUsdt");
     const ta = await tok.getAddress();
@@ -78,10 +78,10 @@ async function main() {
     const t = BigInt((await latestTs()) + 3600);
     await (await hc.connect(bob).newSwap(H, aliceAddr, AMOUNT, t)).wait();
     await (await hc.connect(alice).claim(H, bobAddr, aliceAddr, AMOUNT, t, S)).wait();
-    ok((await tok.balanceOf(aliceAddr)) === AMOUNT, "no-return token: full claim succeeds (empty return == success)");
+    ok((await tok.balanceOf(aliceAddr)) === AMOUNT, "no-return token: full claim succeeds (judged by the balance, not the return)");
   }
 
-  // (2) SafeTransfer turns a FALSE return into a revert -----------------------
+  // (2) a token that returns false AND moves nothing cannot be locked ------
   {
     const tok = await deploy("FalseUsdt");
     const ta = await tok.getAddress();
@@ -98,11 +98,13 @@ async function main() {
   const ua = await usdt.getAddress();
   await (await usdt.mint(bobAddr, 1000_000000n)).wait();
   const hc = await deploy("PactHtlcTrc20", [ua]);
-  await (await usdt.connect(bob).approve(await hc.getAddress(), 1000_000000n)).wait();
+  const hcAddr = await hc.getAddress();
+  await (await usdt.connect(bob).approve(hcAddr, 1000_000000n)).wait();
   const now = await latestTs();
   await reverts(() => hc.connect(bob).newSwap.staticCall(H, aliceAddr, AMOUNT, BigInt(now - 1)), "timelock in the past", "timelock in past");
   await reverts(() => hc.connect(bob).newSwap.staticCall(H, aliceAddr, 0n, BigInt(now + 3600)), "zero amount", "amount=0");
   await reverts(() => hc.connect(bob).newSwap.staticCall(H, ethers.ZeroAddress, AMOUNT, BigInt(now + 3600)), "zero receiver", "receiver=0");
+  await reverts(() => hc.connect(bob).newSwap.staticCall(H, hcAddr, AMOUNT, BigInt(now + 3600)), "receiver is the escrow itself", "receiver=escrow");
   await reverts(() => hc.connect(alice).claim.staticCall(H, bobAddr, aliceAddr, AMOUNT, BigInt(now + 3600), S), "claim with no funded swap", "no swap");
 
   // (4) constructor guard (deploy has no staticCall; accept a generic revert) --

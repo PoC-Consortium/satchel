@@ -12,6 +12,7 @@ pragma solidity ^0.8.20;
 
 /// Minimal TRC-20 / ERC-20 surface this contract uses.
 interface ITRC20 {
+    function balanceOf(address owner) external view returns (uint256);
     function transfer(address to, uint256 value) external returns (bool);
     function transferFrom(address from, address to, uint256 value) external returns (bool);
 }
@@ -36,6 +37,14 @@ contract PactHtlcTrc20 {
 
     /// Per-swap entries, keyed by the commitment id (see `swapId`).
     mapping(bytes32 => Lock) public locks;
+
+    /// The secret each claimed entry was opened with, keyed like `locks`; zero
+    /// until then. The counterparty reads it here to unlock the other leg.
+    /// It is contract state, so any node of the network can serve it (the
+    /// `Claimed` event carries the same value, but only indexing services
+    /// keep events). Nothing is disclosed that the claim transaction has not
+    /// already made public.
+    mapping(bytes32 => bytes32) public secrets;
 
     /// Reentrancy guard. The escrowed token is pinned (USDT, no transfer hooks)
     /// and every state-changing path follows checks-effects-interactions, so
@@ -101,6 +110,9 @@ contract PactHtlcTrc20 {
         uint64  timelock
     ) external nonReentrant returns (bytes32 id) {
         require(receiver != address(0), "receiver=0");
+        // An entry that pays the escrow itself could never settle (see the
+        // balance check in `_safeTransfer`); the tokens would be stuck.
+        require(receiver != address(this), "receiver=escrow");
         require(amount > 0, "amount=0");
         require(timelock > block.timestamp, "timelock in past");
 
@@ -140,7 +152,8 @@ contract PactHtlcTrc20 {
         require(l.amount != 0, "no swap");
         require(!l.claimed && !l.refunded, "settled");
 
-        l.claimed = true; // effect before interaction (CEI)
+        l.claimed = true; // effects before interaction (CEI)
+        secrets[id] = preimage;
         _safeTransfer(l.receiver, l.amount);
         emit Claimed(id, preimage);
     }
@@ -165,19 +178,34 @@ contract PactHtlcTrc20 {
         emit Refunded(id);
     }
 
-    // --- SafeTransfer: tolerate TRC-20/ERC-20 tokens that return no bool ------
-    // The token is pinned (USDT), but handling the non-standard "no return
-    // value" case is a known audit concern worth baking in from the start.
+    // --- Token movement, judged by this contract's own balance ---------------
+    // A token's return value is not trusted. The real USDT on TRON returns
+    // `false` from a `transfer` that succeeded (its `transferFrom` returns
+    // `true`); USDT on Ethereum returns nothing; other tokens return `false`
+    // and move nothing. What the escrow needs to know is whether its own
+    // balance changed by exactly the amount, so that is what is checked: the
+    // call must not revert, and the balance must have moved by `value`.
+    // A token that keeps a fee on the way in therefore cannot be locked, and
+    // one that would pay out more or less than the entry holds cannot settle.
+
+    function _balance() private view returns (uint256) {
+        return ITRC20(token).balanceOf(address(this));
+    }
 
     function _safeTransfer(address to, uint256 value) private {
-        (bool ok, bytes memory data) =
-            token.call(abi.encodeWithSelector(ITRC20.transfer.selector, to, value));
-        require(ok && (data.length == 0 || abi.decode(data, (bool))), "transfer failed");
+        uint256 before = _balance();
+        (bool ok, ) = token.call(abi.encodeWithSelector(ITRC20.transfer.selector, to, value));
+        require(ok, "transfer failed");
+        // Paying the escrow itself would leave the balance unchanged; such an
+        // entry cannot be created by an honest party and is not worth a path.
+        require(before - _balance() == value, "transfer failed");
     }
 
     function _safeTransferFrom(address from, address to, uint256 value) private {
-        (bool ok, bytes memory data) =
+        uint256 before = _balance();
+        (bool ok, ) =
             token.call(abi.encodeWithSelector(ITRC20.transferFrom.selector, from, to, value));
-        require(ok && (data.length == 0 || abi.decode(data, (bool))), "transferFrom failed");
+        require(ok, "transferFrom failed");
+        require(_balance() - before == value, "transferFrom failed");
     }
 }

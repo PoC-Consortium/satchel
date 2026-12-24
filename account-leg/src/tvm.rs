@@ -27,14 +27,15 @@ const GAS_RESERVE_ENERGY: u64 = 150_000;
 /// Conservative sun/energy used ONLY for the fail-closed TRX-balance fallback
 /// (well above Nile's ~420 and mainnet's ~210).
 const SUN_PER_ENERGY_CEIL: u64 = 1_000;
-/// Energy the swap calls used on the public test network (Nile, 2026-12-23,
-/// mock token): `approve` 22,401 + `newSwap` 129,142 to lock; `claim` 47,522
-/// (to an account that never held the token; 32,522 otherwise); `refund`
-/// 46,710. Rounded up. They are what a fee PREVIEW is built from - the real
-/// charge is whatever the chain meters, and a different token contract (the
-/// real USDT) will meter its transfers differently.
-pub const ENERGY_LOCK: u64 = 155_000;
-pub const ENERGY_CLAIM: u64 = 50_000;
+/// Energy the swap calls used on the public test network (Nile, 2026-12-24,
+/// test token, the contract that stores the secret and checks its own
+/// balance): `approve` 22,401 + `newSwap` 130,693 to lock; `claim` 69,196 to
+/// an account that never held the token, 54,196 otherwise; `refund` 48,237.
+/// Rounded up. They are what a fee PREVIEW is built from - the real charge is
+/// whatever the chain meters, and a different token contract (the real USDT)
+/// will meter its transfers differently.
+pub const ENERGY_LOCK: u64 = 160_000;
+pub const ENERGY_CLAIM: u64 = 70_000;
 pub const ENERGY_REFUND: u64 = 50_000;
 /// A token transfer out of the wallet, to an account that never held it.
 pub const ENERGY_TOKEN_SEND: u64 = 35_000;
@@ -107,12 +108,6 @@ impl TvmLeg {
     pub fn with_chain_id(mut self, chain_id: &str) -> Self {
         self.http = self.http.with_chain_id(chain_id);
         self
-    }
-
-    /// Does any configured endpoint offer the event lookup a revealed secret
-    /// is read from?
-    pub fn has_event_lookup(&self) -> Result<bool> {
-        self.http.has_event_lookup(&Self::b58(self.htlc20))
     }
 
     // --- address helpers -----------------------------------------------------
@@ -437,18 +432,24 @@ impl AccountLeg for TvmLeg {
     }
 
     fn read_revealed_preimage(&self, t: &LegTerms) -> Result<Option<Preimage>> {
-        let id = self.id_for(t)?;
-        let htlc_b58 = Self::b58(self.htlc20);
-        match self.http.claimed_preimage(&htlc_b58, &hex::encode(id))? {
-            Some(s) => {
-                // The engine re-verifies: the revealed secret MUST unlock our leg.
-                if sha256(&s) != t.hashlock {
-                    return Err(LegError::BadPreimage);
-                }
-                Ok(Some(s))
-            }
-            None => Ok(None),
-        }
+        // The contract keeps the secret a claim was made with (`secrets[id]`,
+        // zero until then). It is accepted from any one endpoint, because it
+        // is checked here against the hashlock: a wrong value proves nothing
+        // and is passed over like an endpoint that has not seen the claim yet.
+        let (funder, _) = Self::parties(t)?;
+        let secret = |word: &str| -> Option<Preimage> {
+            let bytes = hex::decode(word.trim_start_matches("0x")).ok()?;
+            let s = Preimage::try_from(bytes.as_slice()).ok()?;
+            (sha256(&s) == t.hashlock).then_some(s)
+        };
+        let hit = self.http.constant_call_proving(
+            &Self::hex41(funder),
+            &Self::hex41(self.htlc20),
+            abi::SIG_SECRETS,
+            &hex::encode(self.id_for(t)?),
+            |word| secret(word).is_some(),
+        )?;
+        Ok(hit.as_deref().and_then(secret))
     }
 
     fn refund(&self, t: &LegTerms) -> Result<Settlement> {

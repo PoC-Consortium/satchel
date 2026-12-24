@@ -137,6 +137,10 @@ async function main() {
   const id = await hc.swapId(H, bobAddr, aliceAddr, AMOUNT, t2);
   await (await hc.connect(bob).newSwap(H, aliceAddr, AMOUNT, t2)).wait();
   ok((await token.balanceOf(await hc.getAddress())) === AMOUNT, "escrow holds 100 USDT after newSwap");
+  ok(BigInt(await hc.secrets(id)) === 0n, "no secret is stored while the entry is unclaimed");
+  // The test token answers like the real USDT on TRON: `false` from a transfer
+  // that succeeded. Every claim and refund below goes through that.
+  ok((await token.connect(bob).transfer.staticCall(aliceAddr, 1n)) === false, "test token: transfer returns false on success, like real USDT");
 
   // wrong preimage must not unlock
   const badS = "0x" + "11".repeat(32);
@@ -149,6 +153,7 @@ async function main() {
   const claimed = claimRc.logs.map((l) => { try { return hc.interface.parseLog(l); } catch { return null; } })
     .find((p) => p && p.name === "Claimed");
   ok(claimed && claimed.args.preimage.toLowerCase() === S, "Claimed event reveals s to the counterparty");
+  ok((await hc.secrets(id)).toLowerCase() === S, "contract state holds s for the counterparty (secrets[id])");
 
   // claimed entry is terminal
   await reverts(hc.connect(alice).claim(H, bobAddr, aliceAddr, AMOUNT, t2, S), "double claim");
@@ -178,6 +183,8 @@ async function main() {
   // see "too early"; the mined block runs at the advanced time and succeeds.
   await (await hc.connect(bob).refund(H2, bobAddr, aliceAddr, AMOUNT, t1, { gasLimit: 200000 })).wait();
   ok((await token.balanceOf(bobAddr)) === bobBefore + AMOUNT, "Bob refunded 100 USDT after timelock");
+  const id2 = await hc.swapId(H2, bobAddr, aliceAddr, AMOUNT, t1);
+  ok(BigInt(await hc.secrets(id2)) === 0n, "a refunded entry never holds a secret");
 
   await g.disconnect();
   console.log(`\nALL CHECKS PASSED (${passed} assertions).`);
