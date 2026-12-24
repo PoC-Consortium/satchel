@@ -426,7 +426,7 @@ export const it: Bundle = {
       "{sym} è un token: si raggiunge tramite un indirizzo pubblico della sua rete, senza nodo e senza wallet da configurare. Il tuo wallet {sym} è un solo indirizzo sul tuo seed Pact. Lì le commissioni di rete si pagano in {gas}, quindi lo stesso indirizzo ha bisogno anche di un po' di {gas}. Prima di salvare qualsiasi cosa, l'indirizzo viene verificato: deve servire la rete corretta e conoscere il token.",
     endpointUrlsLabel: "Indirizzo di rete (uno per riga)",
     endpointUrlsHelp:
-      "Inizia con https:// (o http:// per il tuo nodo). Se ce n'è più di uno, il successivo viene usato quando il primo non risponde.",
+      "Inizia con https:// (o http:// per il tuo nodo). Aggiungine diversi, gestiti da operatori differenti: fino a tre si dividono il lavoro, gli altri sono riserve che subentrano quando uno smette di funzionare.",
     endpointNeedUrl: "Inserisci almeno un indirizzo di rete (https://…).",
     endpointBadUrl: "Un indirizzo di rete deve iniziare con http:// o https:// — ricevuto: {url}",
     validateEndpoint: "Verifica indirizzo",
@@ -676,6 +676,8 @@ export const it: Bundle = {
   relays: {
     title: "Rete",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Indirizzi di rete per {coin}: fino a tre gestiscono il traffico, gli altri sono riserve. Lo stato è osservato solo dal traffico reale; una riserva non viene contattata finché non serve.",
     serversSubtitle: "Server Electrum per {coin} — il server del portafoglio, le viste attive e le riserve fredde. Lo stato è osservato solo dal traffico reale; i server di riserva non vengono mai contattati finché non promossi.",
     healthyCount: "{healthy} / {total} sani",
     roleWallet: "portafoglio",

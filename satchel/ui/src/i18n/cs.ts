@@ -426,7 +426,7 @@ export const cs: Bundle = {
       "{sym} je token: přistupuje se k němu přes veřejnou adresu jeho sítě, bez nastavování uzlu či peněženky. Vaše peněženka {sym} je jedna adresa na vašem Pact seedu. Síťové poplatky se tam platí v {gas}, takže stejná adresa potřebuje i trochu {gas}. Než se cokoli uloží, adresa se zkontroluje: musí obsluhovat správnou síť a znát token.",
     endpointUrlsLabel: "Síťová adresa (jedna na řádek)",
     endpointUrlsHelp:
-      "Začíná https:// (nebo http:// u vašeho vlastního uzlu). Je-li jich více, použije se další, když první neodpovídá.",
+      "Začíná na https:// (nebo http:// u vlastního uzlu). Přidejte jich několik od různých provozovatelů: až tři si dělí práci, ostatní jsou zálohy, které nastoupí, když některá selže.",
     endpointNeedUrl: "Zadejte alespoň jednu síťovou adresu (https://…).",
     endpointBadUrl: "Síťová adresa musí začínat http:// nebo https:// — zadáno: {url}",
     validateEndpoint: "Zkontrolovat adresu",
@@ -681,6 +681,8 @@ export const cs: Bundle = {
   relays: {
     title: "Síť",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Síťové adresy pro {coin}: až tři nesou provoz, ostatní jsou zálohy. Stav se sleduje jen ze skutečného provozu; záloha se nekontaktuje, dokud není potřeba.",
     serversSubtitle: "Electrum servery pro {coin} — server peněženky, aktivní pohledy a studené zálohy. Stav se sleduje jen ze skutečného provozu; záložní servery se nekontaktují, dokud nejsou povýšeny.",
     healthyCount: "{healthy} / {total} v pořádku",
     roleWallet: "peněženka",

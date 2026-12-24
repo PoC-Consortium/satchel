@@ -28,13 +28,28 @@ pub fn build_tvm_leg(coin_id: &str, network: Network, endpoints: Vec<String>) ->
         "only the TVM/TRON account family is wired today (coin {coin_id:?} is {:?})",
         coin.family
     );
+    let quorum = account_quorum(network);
     TvmLeg::from_base58(
         coin_id.to_string(),
         endpoints,
         &p.token_contract,
         &p.htlc_contract,
     )
+    .map(|leg| leg.with_chain_id(&p.chain_id).with_quorum(quorum))
     .map_err(|e| anyhow::anyhow!(e.to_string()))
+}
+
+/// How many endpoints must answer, and agree, before a swap acts on what an
+/// account chain is said to hold (lock state, the chain clock, finality,
+/// receipts): TWO on mainnet, where the endpoints are public services nobody
+/// here runs - one of them alone never decides. ONE on test networks. The
+/// same rule the Bitcoin side applies to public Electrum servers.
+pub fn account_quorum(network: Network) -> usize {
+    if network == Network::Mainnet {
+        2
+    } else {
+        1
+    }
 }
 
 /// Is leg `'a'`/`'b'` of this record an account (contract-settled) coin?

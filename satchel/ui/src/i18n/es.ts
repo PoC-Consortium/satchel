@@ -426,7 +426,7 @@ export const es: Bundle = {
       "{sym} es un token: se accede a él a través de una dirección pública de su red, sin nodo ni cartera que configurar. Tu cartera de {sym} es una única dirección de tu semilla Pact. Allí las comisiones de red se pagan en {gas}, así que la misma dirección necesita también algo de {gas}. Antes de guardar nada, se comprueba la dirección: debe servir la red correcta y conocer el token.",
     endpointUrlsLabel: "Dirección de red (una por línea)",
     endpointUrlsHelp:
-      "Empieza por https:// (o http:// para tu propio nodo). Si hay más de una, se usa la siguiente cuando la primera no responde.",
+      "Empieza por https:// (o http:// para tu propio nodo). Añade varias, gestionadas por operadores distintos: hasta tres se reparten el trabajo, el resto son reservas que entran cuando una falla.",
     endpointNeedUrl: "Introduce al menos una dirección de red (https://…).",
     endpointBadUrl: "Una dirección de red debe empezar por http:// o https:// — recibido: {url}",
     validateEndpoint: "Comprobar dirección",
@@ -680,6 +680,8 @@ export const es: Bundle = {
   relays: {
     title: "Red",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Direcciones de red de {coin}: hasta tres llevan el tráfico, el resto son reservas. La salud se observa solo del tráfico real; una reserva no se contacta hasta que hace falta.",
     serversSubtitle: "Servidores Electrum de {coin} — el servidor de la cartera, las vistas activas y las reservas frías. La salud se observa solo del tráfico real; los servidores en reserva nunca se contactan hasta ser promovidos.",
     healthyCount: "{healthy} / {total} sanos",
     roleWallet: "cartera",

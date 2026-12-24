@@ -120,7 +120,13 @@ async function boot(page: Page, mock: Mock) {
         case "listprivateoffers":
           return { offers: [] };
         case "serverstatus":
-          return { servers: [] };
+          return {
+            servers: [
+              { coin_id: "usdt-tron", url: "https://nile.trongrid.io", state: "healthy", role: "view", latency_ms: 180, requests: 40, failures: 0 },
+              { coin_id: "usdt-tron", url: "https://api.nileex.io", state: "down", role: "standby", retry_in_secs: 40, requests: 3, failures: 3, last_error: "HTTP 429" },
+              { coin_id: "usdt-tron", url: "https://nile.tronstack.io", state: "untested", role: "standby", requests: 0, failures: 0 },
+            ],
+          };
         case "listswaps":
         case "listadaptorswaps":
         case "listpendingtakes":
@@ -296,4 +302,17 @@ test("a swap the fee coin cannot pay for is refused in the review", async ({ pag
   await expect(dialog).toContainText("about 150 TRX");
   await expect(dialog.getByRole("button", { name: "Post offer" })).toBeDisabled();
   expect(errors).toEqual([]);
+});
+
+test("the Network page lists the USDT endpoints with their roles", async ({ page }) => {
+  await boot(page, { usdt: usdt({ servers_total: 3, servers_healthy: 1, servers_down: 1 }) });
+  await page.getByRole("button", { name: "Network", exact: true }).first().click();
+  await page.getByRole("tab", { name: "Tether USD (TRON)" }).click();
+  await expect(page.getByText(/up to three carry the traffic/)).toBeVisible();
+  await expect(page.getByText("1 / 3 healthy")).toBeVisible();
+  for (const url of ["https://nile.trongrid.io", "https://api.nileex.io", "https://nile.tronstack.io"]) {
+    await expect(page.getByText(url)).toBeVisible();
+  }
+  await expect(page.getByText("view", { exact: true })).toBeVisible();
+  await expect(page.getByText("retry in 40s")).toBeVisible();
 });

@@ -426,7 +426,7 @@ export const pl: Bundle = {
       "{sym} to token: łączysz się z nim przez publiczny adres jego sieci, bez węzła i bez portfela do konfigurowania. Twój portfel {sym} to jeden adres na Twoim seedzie Pact. Opłaty sieciowe są tam płacone w {gas}, więc ten sam adres potrzebuje też trochę {gas}. Zanim cokolwiek zostanie zapisane, adres jest sprawdzany: musi obsługiwać właściwą sieć i znać token.",
     endpointUrlsLabel: "Adres sieci (jeden na linię)",
     endpointUrlsHelp:
-      "Zaczyna się od https:// (lub http:// dla własnego węzła). Gdy jest ich więcej, następny jest używany, kiedy pierwszy nie odpowiada.",
+      "Zaczyna się od https:// (lub http:// dla własnego węzła). Dodaj kilka, prowadzonych przez różnych operatorów: maksymalnie trzy dzielą się pracą, pozostałe to rezerwy, które wkraczają, gdy któryś zawiedzie.",
     endpointNeedUrl: "Wpisz co najmniej jeden adres sieci (https://…).",
     endpointBadUrl: "Adres sieci musi zaczynać się od http:// lub https:// — otrzymano: {url}",
     validateEndpoint: "Sprawdź adres",
@@ -678,6 +678,8 @@ export const pl: Bundle = {
   relays: {
     title: "Sieć",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Adresy sieci dla {coin}: maksymalnie trzy obsługują ruch, pozostałe to rezerwy. Stan obserwowany jest wyłącznie z rzeczywistego ruchu; z adresem rezerwowym nie ma kontaktu, dopóki nie jest potrzebny.",
     serversSubtitle: "Serwery Electrum dla {coin} — serwer portfela, aktywne widoki i zimne rezerwy. Stan obserwowany jest wyłącznie z rzeczywistego ruchu; serwery rezerwowe nie są kontaktowane, dopóki nie zostaną awansowane.",
     healthyCount: "{healthy} / {total} sprawnych",
     roleWallet: "portfel",

@@ -426,7 +426,7 @@ export const nl: Bundle = {
       "{sym} is een token: je bereikt het via een openbaar adres van zijn netwerk, zonder node en zonder wallet om in te stellen. Je {sym}-wallet is één adres op je Pact-seed. Netwerkfees worden daar betaald in {gas}, dus hetzelfde adres heeft ook wat {gas} nodig. Voordat er iets wordt opgeslagen, wordt het adres gecontroleerd: het moet het juiste netwerk bedienen en het token kennen.",
     endpointUrlsLabel: "Netwerkadres (één per regel)",
     endpointUrlsHelp:
-      "Begint met https:// (of http:// voor je eigen node). Bij meer dan één wordt het volgende gebruikt als het eerste niet antwoordt.",
+      "Begint met https:// (of http:// voor je eigen node). Voeg er meerdere toe, van verschillende beheerders: maximaal drie verdelen het werk, de rest zijn reserves die inspringen als er een uitvalt.",
     endpointNeedUrl: "Voer minstens één netwerkadres in (https://…).",
     endpointBadUrl: "Een netwerkadres moet beginnen met http:// of https:// — kreeg: {url}",
     validateEndpoint: "Adres controleren",
@@ -678,6 +678,8 @@ export const nl: Bundle = {
   relays: {
     title: "Netwerk",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Netwerkadressen voor {coin}: maximaal drie verwerken het verkeer, de rest zijn reserves. Gezondheid wordt alleen uit echt verkeer afgeleid; een reserve wordt pas benaderd als die nodig is.",
     serversSubtitle: "Electrum-servers voor {coin} — de wallet-server, de actieve views en koude reserves. Gezondheid wordt alleen uit echt verkeer afgeleid; reserveservers worden nooit benaderd tot ze gepromoveerd worden.",
     healthyCount: "{healthy} / {total} gezond",
     roleWallet: "wallet",

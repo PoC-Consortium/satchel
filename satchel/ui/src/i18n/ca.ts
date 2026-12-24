@@ -426,7 +426,7 @@ export const ca: Bundle = {
       "{sym} és un token: s'hi arriba a través d'una adreça pública de la seva xarxa, sense cap node ni cap cartera per configurar. La teva cartera {sym} és una sola adreça de la teva llavor Pact. Allà les comissions de xarxa es paguen en {gas}, de manera que la mateixa adreça també necessita una mica de {gas}. Abans de desar res, es comprova l'adreça: ha de servir la xarxa correcta i conèixer el token.",
     endpointUrlsLabel: "Adreça de xarxa (una per línia)",
     endpointUrlsHelp:
-      "Comença per https:// (o http:// per al teu propi node). Si n'hi ha més d'una, es fa servir la següent quan la primera no respon.",
+      "Comença per https:// (o http:// per al teu propi node). Afegeix-ne diverses, gestionades per operadors diferents: fins a tres es reparteixen la feina, la resta són reserves que entren en joc quan una falla.",
     endpointNeedUrl: "Introdueix almenys una adreça de xarxa (https://…).",
     endpointBadUrl: "Una adreça de xarxa ha de començar per http:// o https:// — s'ha rebut: {url}",
     validateEndpoint: "Comprova l'adreça",
@@ -680,6 +680,8 @@ export const ca: Bundle = {
   relays: {
     title: "Xarxa",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Adreces de xarxa per a {coin}: fins a tres porten el trànsit, la resta són reserves. La salut s'observa només del trànsit real; una reserva no es contacta fins que cal.",
     serversSubtitle: "Servidors Electrum per a {coin} — el servidor del moneder, les vistes actives i les reserves fredes. La salut s'observa només del trànsit real; els servidors en reserva no es contacten fins que són promoguts.",
     healthyCount: "{healthy} / {total} sans",
     roleWallet: "moneder",

@@ -1517,18 +1517,39 @@ impl Engine {
             .filter(|u| !u.is_empty())
             .collect();
         ensure!(!endpoints.is_empty(), "no endpoint given for {coin_id}");
-        // Each endpoint on its own: a list is tried in order, so a wrong
-        // second entry would otherwise hide behind a good first one.
+        let quorum = crate::account::account_quorum(network);
+        ensure!(
+            endpoints.len() >= quorum,
+            "{coin_id} needs at least {quorum} endpoints on this network, run by different \
+             operators: a swap acts only on what {quorum} of them agree on"
+        );
+        // Each endpoint on its own: the list shares the work, so a wrong
+        // entry would otherwise hide behind the good ones.
         let mut head = 0;
-        for endpoint in endpoints {
+        for endpoint in endpoints.iter() {
             ensure!(
                 endpoint.starts_with("http://") || endpoint.starts_with("https://"),
                 "{endpoint:?} is not an http(s) address"
             );
             let leg = crate::account::build_tvm_leg(coin_id, network, vec![endpoint.clone()])?;
-            head = leg
-                .verify_deployment(&params.chain_id)
-                .map_err(|e| anyhow::anyhow!("{endpoint}: {e}"))?;
+            head = leg.verify_deployment(&params.chain_id).map_err(|e| {
+                let e = e.to_string();
+                if e.contains(endpoint.as_str()) {
+                    anyhow::anyhow!("{e}")
+                } else {
+                    anyhow::anyhow!("{endpoint}: {e}")
+                }
+            })?;
+        }
+        // The counterparty's secret is read from the swap contract's events,
+        // and not every endpoint keeps those. A list on which none does could
+        // lock funds and then never see them claimed.
+        let all = crate::account::build_tvm_leg(coin_id, network, endpoints)?;
+        if let Ok(false) = all.has_event_lookup() {
+            bail!(
+                "none of these endpoints offers the event lookup a counterparty's claim is \
+                 read from (TronGrid's do; plain nodes do not) - add one that does"
+            );
         }
         Ok(head)
     }
@@ -1677,6 +1698,11 @@ impl Engine {
                     Some(Err(e)) => format!("error: {e:#}"),
                 };
                 let view = view.and_then(|v| v.ok());
+                let servers = if configured {
+                    account_leg::http::endpoint_status(&self.account_endpoints(&coin.id))
+                } else {
+                    Vec::new()
+                };
                 out.push(serde_json::json!({
                     "id": coin.id,
                     "display_name": coin.display_name,
@@ -1706,6 +1732,10 @@ impl Engine {
                     "gas_decimals": 6,
                     "gas_reserve": account_leg::tvm::TvmLeg::gas_reserve_sun(),
                     "gas_ready": view.as_ref().map(|v| v.gas_ready),
+                    // The endpoint list, as the Network page counts it.
+                    "servers_total": servers.len(),
+                    "servers_healthy": servers.iter().filter(|s| s.state == "healthy").count(),
+                    "servers_down": servers.iter().filter(|s| s.state == "down").count(),
                 }));
             }
             out
@@ -3167,6 +3197,32 @@ impl Engine {
             .coins
             .get(coin_id)
             .with_context(|| format!("coin {coin_id:?} is not configured"))?;
+        // An account coin's endpoints: the same picture, without a wallet
+        // home (there is no wallet connection to keep - every request stands
+        // alone). "view" = one of the active ones.
+        #[cfg(feature = "account-coins")]
+        if crate::is_account_coin(coin_id) {
+            return Ok(
+                account_leg::http::endpoint_status(&self.account_endpoints(coin_id))
+                    .into_iter()
+                    .map(|s| crate::server_health::HealthSnapshot {
+                        coin_id: coin_id.to_string(),
+                        url: s.url,
+                        state: s.state.to_string(),
+                        role: s
+                            .active
+                            .map(|a| if a { "view" } else { "standby" }.to_string()),
+                        retry_in_secs: s.retry_in_secs,
+                        latency_ms: s.latency_ms,
+                        last_ok_secs_ago: s.last_ok_secs_ago,
+                        last_error: s.last_error,
+                        last_error_secs_ago: s.last_error_secs_ago,
+                        requests: s.requests,
+                        failures: s.failures,
+                    })
+                    .collect(),
+            );
+        }
         let urls: Vec<&str> = urls
             .split(',')
             .map(str::trim)

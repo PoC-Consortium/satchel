@@ -426,7 +426,7 @@ export const zhCn: Bundle = {
       "{sym} 是一种代币：通过其网络的公共地址访问，无需设置节点或钱包。你的 {sym} 钱包是你 Pact 种子上的一个地址。那里的网络手续费用 {gas} 支付，因此同一地址还需要有一些 {gas}。在保存任何内容之前，会先检查该地址：它必须服务于正确的网络并识别该代币。",
     endpointUrlsLabel: "网络地址（每行一个）",
     endpointUrlsHelp:
-      "以 https:// 开头（自己的节点可用 http://）。如有多个，第一个无响应时使用下一个。",
+      "以 https:// 开头（你自己的节点可用 http://）。请添加多个由不同运营方提供的地址：最多三个分担工作，其余作为备用，在某个地址失效时接替。",
     endpointNeedUrl: "请至少输入一个网络地址（https://…）。",
     endpointBadUrl: "网络地址必须以 http:// 或 https:// 开头 — 收到的是：{url}",
     validateEndpoint: "检查地址",
@@ -678,6 +678,8 @@ export const zhCn: Bundle = {
   relays: {
     title: "网络",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "{coin} 的网络地址：最多三个承载流量，其余为备用。健康状态仅从真实流量中观测；备用地址在需要之前不会被连接。",
     serversSubtitle: "{coin} 的 Electrum 服务器 — 钱包主服务器、活跃视图和冷备份。健康状态仅从真实流量中观测；备用服务器在被提升前绝不会被连接。",
     healthyCount: "{healthy} / {total} 健康",
     roleWallet: "钱包",

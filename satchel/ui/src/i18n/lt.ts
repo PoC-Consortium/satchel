@@ -426,7 +426,7 @@ export const lt: Bundle = {
       "{sym} yra žetonas: jis pasiekiamas per viešą jo tinklo adresą, nereikia nustatyti nei mazgo, nei piniginės. Jūsų {sym} piniginė yra vienas adresas jūsų Pact sėkloje. Tinklo mokesčiai ten mokami {gas}, todėl tam pačiam adresui reikia ir šiek tiek {gas}. Prieš ką nors įrašant adresas patikrinamas: jis turi aptarnauti tinkamą tinklą ir žinoti žetoną.",
     endpointUrlsLabel: "Tinklo adresas (po vieną eilutėje)",
     endpointUrlsHelp:
-      "Prasideda https:// (arba http://, jei tai jūsų mazgas). Jei adresų keli, kitas naudojamas, kai pirmasis neatsako.",
+      "Prasideda https:// (arba http:// jūsų pačių mazgui). Pridėkite kelis, valdomus skirtingų operatorių: iki trijų dalijasi darbą, kiti yra atsarginiai ir perima darbą, kai kuris nors sutrinka.",
     endpointNeedUrl: "Įveskite bent vieną tinklo adresą (https://…).",
     endpointBadUrl: "Tinklo adresas turi prasidėti http:// arba https:// — gauta: {url}",
     validateEndpoint: "Patikrinti adresą",
@@ -678,6 +678,8 @@ export const lt: Bundle = {
   relays: {
     title: "Tinklas",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "{coin} tinklo adresai: iki trijų aptarnauja srautą, kiti yra atsarginiai. Būsena stebima tik iš tikro srauto; į atsarginį adresą nesikreipiama, kol jo neprireikia.",
     serversSubtitle: "{coin} Electrum serveriai — piniginės serveris, aktyvūs vaizdai ir šaltos atsargos. Būsena stebima tik iš tikro srauto; atsarginiai serveriai nekontaktuojami, kol nepaaukštinami.",
     healthyCount: "{healthy} / {total} sveiki",
     roleWallet: "piniginė",

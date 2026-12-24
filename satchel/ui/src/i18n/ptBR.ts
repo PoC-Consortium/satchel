@@ -426,7 +426,7 @@ export const ptBR: Bundle = {
       "{sym} é um token: o acesso é feito por um endereço público da rede dele, sem node e sem carteira para configurar. Sua carteira de {sym} é um único endereço na sua seed do Pact. As taxas de rede lá são pagas em {gas}, então o mesmo endereço também precisa de um pouco de {gas}. Antes de salvar qualquer coisa, o endereço é verificado: ele precisa atender a rede correta e conhecer o token.",
     endpointUrlsLabel: "Endereço de rede (um por linha)",
     endpointUrlsHelp:
-      "Começa com https:// (ou http:// para o seu próprio node). Com mais de um, o próximo é usado quando o primeiro não responde.",
+      "Começa com https:// (ou http:// para o seu próprio node). Adicione vários, mantidos por operadores diferentes: até três dividem o trabalho, os demais são reservas que assumem quando um falha.",
     endpointNeedUrl: "Informe pelo menos um endereço de rede (https://…).",
     endpointBadUrl: "Um endereço de rede deve começar com http:// ou https:// — recebido: {url}",
     validateEndpoint: "Verificar endereço",
@@ -678,6 +678,8 @@ export const ptBR: Bundle = {
   relays: {
     title: "Rede",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Endereços de rede de {coin}: até três cuidam do tráfego, os demais são reservas. A saúde é observada apenas do tráfego real; uma reserva não é contatada até ser necessária.",
     serversSubtitle: "Servidores Electrum de {coin} — o servidor da carteira, as visões ativas e as reservas frias. A saúde é observada apenas do tráfego real; servidores em espera nunca são contatados até serem promovidos.",
     healthyCount: "{healthy} / {total} saudáveis",
     roleWallet: "carteira",

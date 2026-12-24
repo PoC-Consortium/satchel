@@ -187,7 +187,9 @@ token_contract = "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR"
 htlc_contract = "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea"
 finality_rule = "solid-block"
 locktime_skew_secs = 120
-endpoints = ["https://nile.trongrid.io"]
+# Keyless, and run by more than one operator. The first has the event lookup
+# a counterparty's claim is read from; the other two are plain nodes.
+endpoints = ["https://nile.trongrid.io", "https://api.nileex.io", "https://nile.tronstack.io"]
 "#;
 
 /// Environment variable naming a TOML file of **regtest** deployments, read once

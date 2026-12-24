@@ -426,7 +426,7 @@ export const id: Bundle = {
       "{sym} adalah token: dijangkau melalui alamat publik jaringannya, tanpa node dan tanpa dompet yang perlu diatur. Dompet {sym} Anda adalah satu alamat di seed Pact Anda. Biaya jaringan di sana dibayar dengan {gas}, jadi alamat yang sama juga perlu sedikit {gas}. Sebelum apa pun disimpan, alamat itu diperiksa: harus melayani jaringan yang benar dan mengenali token tersebut.",
     endpointUrlsLabel: "Alamat jaringan (satu per baris)",
     endpointUrlsHelp:
-      "Diawali https:// (atau http:// untuk node Anda sendiri). Jika lebih dari satu, alamat berikutnya dipakai saat yang pertama tidak menjawab.",
+      "Diawali dengan https:// (atau http:// untuk node Anda sendiri). Tambahkan beberapa, yang dijalankan oleh operator berbeda: hingga tiga berbagi beban kerja, sisanya menjadi cadangan yang mengambil alih saat salah satu gagal.",
     endpointNeedUrl: "Masukkan setidaknya satu alamat jaringan (https://…).",
     endpointBadUrl: "Alamat jaringan harus diawali http:// atau https:// — yang didapat: {url}",
     validateEndpoint: "Periksa alamat",
@@ -678,6 +678,8 @@ export const id: Bundle = {
   relays: {
     title: "Jaringan",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Alamat jaringan untuk {coin}: hingga tiga menangani lalu lintas, sisanya cadangan. Kesehatan diamati hanya dari lalu lintas nyata; cadangan tidak dihubungi sampai dibutuhkan.",
     serversSubtitle: "Server Electrum untuk {coin} — server dompet, tampilan aktif, dan cadangan dingin. Kesehatan diamati hanya dari lalu lintas nyata; server cadangan tidak pernah dihubungi sampai dipromosikan.",
     healthyCount: "{healthy} / {total} sehat",
     roleWallet: "dompet",

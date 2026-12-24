@@ -426,7 +426,7 @@ export const tr: Bundle = {
       "{sym} bir token'dır: ağının herkese açık bir adresi üzerinden erişilir; kurulacak düğüm veya cüzdan yoktur. {sym} cüzdanınız, Pact seed'inizdeki tek bir adrestir. Oradaki ağ ücretleri {gas} ile ödenir, bu yüzden aynı adreste bir miktar {gas} da bulunmalıdır. Herhangi bir şey kaydedilmeden önce adres kontrol edilir: doğru ağa hizmet etmeli ve token'ı tanımalıdır.",
     endpointUrlsLabel: "Ağ adresi (her satıra bir tane)",
     endpointUrlsHelp:
-      "https:// ile başlar (kendi düğümünüz için http://). Birden fazla varsa, ilki yanıt vermediğinde sıradaki kullanılır.",
+      "https:// ile başlar (kendi düğümünüz için http://). Farklı işletmecilere ait birkaç adres ekleyin: en fazla üçü işi paylaşır, kalanlar biri devre dışı kaldığında devreye giren yedeklerdir.",
     endpointNeedUrl: "En az bir ağ adresi girin (https://…).",
     endpointBadUrl: "Ağ adresi http:// veya https:// ile başlamalı — gelen: {url}",
     validateEndpoint: "Adresi kontrol et",
@@ -678,6 +678,8 @@ export const tr: Bundle = {
   relays: {
     title: "Ağ",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "{coin} için ağ adresleri: en fazla üçü trafiği taşır, kalanlar yedektir. Sağlık yalnızca gerçek trafikten gözlemlenir; bir yedekle, ihtiyaç duyulana dek iletişim kurulmaz.",
     serversSubtitle: "{coin} için Electrum sunucuları — cüzdan sunucusu, etkin görünümler ve soğuk yedekler. Sağlık yalnızca gerçek trafikten gözlemlenir; yedek sunucularla terfi edilene dek iletişim kurulmaz.",
     healthyCount: "{healthy} / {total} sağlıklı",
     roleWallet: "cüzdan",

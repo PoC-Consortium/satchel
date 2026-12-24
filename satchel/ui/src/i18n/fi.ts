@@ -426,7 +426,7 @@ export const fi: Bundle = {
       "{sym} on token: siihen päästään sen verkon julkisen osoitteen kautta, eikä solmua tai lompakkoa tarvitse määrittää. {sym}-lompakkosi on yksi osoite Pact-seedilläsi. Verkkomaksut maksetaan siellä kolikolla {gas}, joten sama osoite tarvitsee myös hieman {gas}-saldoa. Ennen kuin mitään tallennetaan, osoite tarkistetaan: sen on palveltava oikeaa verkkoa ja tunnettava token.",
     endpointUrlsLabel: "Verkko-osoite (yksi per rivi)",
     endpointUrlsHelp:
-      "Alkaa https:// (tai http://, jos käytät omaa solmua). Jos osoitteita on useita, seuraavaa käytetään, kun ensimmäinen ei vastaa.",
+      "Alkaa merkeillä https:// (tai http://, jos kyseessä on oma solmusi). Lisää useita, eri ylläpitäjien tarjoamia: enintään kolme jakaa työn, loput ovat varalla ja tulevat tilalle, kun jokin lakkaa toimimasta.",
     endpointNeedUrl: "Syötä vähintään yksi verkko-osoite (https://…).",
     endpointBadUrl: "Verkko-osoitteen on alettava http:// tai https:// — saatiin: {url}",
     validateEndpoint: "Tarkista osoite",
@@ -681,6 +681,8 @@ export const fi: Bundle = {
   relays: {
     title: "Verkko",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "{coin}-kolikon verkko-osoitteet: enintään kolme hoitaa liikenteen, loput ovat varalla. Kunto havaitaan vain oikeasta liikenteestä; varaosoitteeseen ei oteta yhteyttä ennen kuin sitä tarvitaan.",
     serversSubtitle: "{coin}-kolikon Electrum-palvelimet — lompakon palvelin, aktiiviset näkymät ja kylmät varapalvelimet. Kunto havaitaan vain oikeasta liikenteestä; varapalvelimiin ei oteta yhteyttä ennen ylennystä.",
     healthyCount: "{healthy} / {total} kunnossa",
     roleWallet: "lompakko",

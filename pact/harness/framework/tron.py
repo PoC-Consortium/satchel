@@ -57,6 +57,10 @@ HELPER = os.path.join(HELPER_DIR, "scripts", "regtest.mjs")
 #   * mine() just waits for the network's next block.
 LIVE = os.environ.get("PACT_TRON_LIVE", "") not in ("", "0")
 LIVE_URL = "https://nile.trongrid.io"
+# What the daemons are given on the live network: the catalog's default list,
+# three keyless endpoints of different operators. (The harness's own calls
+# keep to the one above.)
+LIVE_ENDPOINTS = [LIVE_URL, "https://api.nileex.io", "https://nile.tronstack.io"]
 LIVE_CHAIN_ID = os.environ.get("PACT_TRON_CHAIN_ID", "0xcd8690dc")
 LIVE_USDT = os.environ.get("PACT_TRON_USDT", "TVGrQRyVFLNcM7vJYWAMtYrGiEpfLjhkSR")
 LIVE_HTLC = os.environ.get("PACT_TRON_HTLC", "TKc1kCtCVHbdGDMBreXEKtbAN4g8UDXeea")
@@ -181,6 +185,8 @@ class TronNode:
 
     def coin(self):
         """The `(coin_id, url)` entry for Pactd(extra_coins=[...])."""
+        if self.live and not os.environ.get("PACT_TRON_URL"):
+            return (COIN_ID, ",".join(LIVE_ENDPOINTS))
         return (COIN_ID, self.url)
 
     def env(self):

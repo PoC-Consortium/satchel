@@ -426,7 +426,7 @@ export const de: Bundle = {
       "{sym} ist ein Token: Er wird über eine öffentliche Adresse seines Netzwerks erreicht, ohne dass eine Node oder eine Wallet eingerichtet werden muss. Deine {sym}-Wallet ist eine einzige Adresse auf deinem Pact-Seed. Netzwerkgebühren werden dort in {gas} bezahlt, deshalb braucht dieselbe Adresse auch etwas {gas}. Bevor etwas gespeichert wird, wird die Adresse geprüft: Sie muss das richtige Netzwerk bedienen und den Token kennen.",
     endpointUrlsLabel: "Netzwerkadresse (eine pro Zeile)",
     endpointUrlsHelp:
-      "Beginnt mit https:// (oder http:// für deine eigene Node). Bei mehreren wird die nächste verwendet, wenn die erste nicht antwortet.",
+      "Beginnt mit https:// (oder http:// für deine eigene Node). Füge mehrere hinzu, die von verschiedenen Betreibern stammen: Bis zu drei teilen sich die Arbeit, die übrigen sind Backups, die einspringen, wenn eine ausfällt.",
     endpointNeedUrl: "Gib mindestens eine Netzwerkadresse ein (https://…).",
     endpointBadUrl: "Eine Netzwerkadresse muss mit http:// oder https:// beginnen — erhalten: {url}",
     validateEndpoint: "Adresse prüfen",
@@ -681,6 +681,8 @@ export const de: Bundle = {
   relays: {
     title: "Netzwerk",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Netzwerkadressen für {coin}: Bis zu drei tragen den Verkehr, die übrigen sind Backups. Der Zustand wird nur aus echtem Verkehr beobachtet; ein Backup wird erst kontaktiert, wenn es gebraucht wird.",
     serversSubtitle: "Electrum-Server für {coin} — der Wallet-Server, die aktiven Views und kalte Backups. Der Zustand wird nur aus echtem Verkehr beobachtet; Standby-Server werden nie kontaktiert, bis sie befördert werden.",
     healthyCount: "{healthy} / {total} gesund",
     roleWallet: "Wallet",

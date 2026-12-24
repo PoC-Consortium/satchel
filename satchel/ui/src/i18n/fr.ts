@@ -426,7 +426,7 @@ export const fr: Bundle = {
       "{sym} est un jeton : on y accède par une adresse publique de son réseau, sans nœud ni portefeuille à configurer. Votre portefeuille {sym} est une seule adresse sur votre seed Pact. Les frais de réseau y sont payés en {gas}, la même adresse a donc aussi besoin d'un peu de {gas}. Avant tout enregistrement, l'adresse est vérifiée : elle doit desservir le bon réseau et connaître le jeton.",
     endpointUrlsLabel: "Adresse réseau (une par ligne)",
     endpointUrlsHelp:
-      "Commence par https:// (ou http:// pour votre propre nœud). S'il y en a plusieurs, la suivante est utilisée quand la première ne répond pas.",
+      "Commence par https:// (ou http:// pour votre propre nœud). Ajoutez-en plusieurs, gérées par des opérateurs différents : jusqu'à trois se partagent le travail, les autres sont des réserves qui prennent le relais quand l'une tombe en panne.",
     endpointNeedUrl: "Saisissez au moins une adresse réseau (https://…).",
     endpointBadUrl: "Une adresse réseau doit commencer par http:// ou https:// — reçu : {url}",
     validateEndpoint: "Vérifier l'adresse",
@@ -680,6 +680,8 @@ export const fr: Bundle = {
   relays: {
     title: "Réseau",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Adresses réseau pour {coin} : jusqu'à trois assurent le trafic, les autres sont des réserves. L'état est observé uniquement à partir du trafic réel ; une réserve n'est pas contactée tant qu'elle n'est pas nécessaire.",
     serversSubtitle: "Serveurs Electrum pour {coin} — le serveur du portefeuille, les vues actives et les réserves froides. L'état est observé uniquement à partir du trafic réel ; les serveurs en réserve ne sont jamais contactés avant leur promotion.",
     healthyCount: "{healthy} / {total} sains",
     roleWallet: "portefeuille",

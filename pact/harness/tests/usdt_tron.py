@@ -137,10 +137,12 @@ class Rig:
         return live.rpc("getbalance", PAIR)["balance_sat"]
 
 
-def tron_party(name, h, tron, btc_wallet, trx=START_TRX, **kwargs):
+def tron_party(name, h, tron, btc_wallet, trx=START_TRX, endpoints=None, **kwargs):
     """A party with BTC and USDT-TRON attached. Its TRON account is funded with
-    gas (TRX) only; USDT goes to whoever sells it."""
-    party = h.rig.party(name, btc_wallet, extra_coins=[tron.coin()],
+    gas (TRX) only; USDT goes to whoever sells it. `endpoints`: its own list
+    of TRON endpoints instead of the one node."""
+    coin = (COIN_ID, ",".join(endpoints)) if endpoints else tron.coin()
+    party = h.rig.party(name, btc_wallet, extra_coins=[coin],
                         extra_env=tron.env(), **kwargs).start()
     h.rig.fund(party)
     party.tron_address = party.rpc("getnewaddress", COIN_ID)["address"]
@@ -1537,9 +1539,31 @@ def test_wallet(h):
     before it is saved, the fee preview answers for a USDT pair, and both the
     USDT and the TRX leave the wallet account by a plain send."""
     tron = TronNode(h.workdir).start()
-    alice = tron_party("alice", h, tron, EMPTY_BTC_WALLET)
+    # Alice's list starts with an address nothing listens on and ends with
+    # another: everything below has to work around the first, and never needs
+    # the last.
+    dead_first, dead_last = "http://127.0.0.1:9", "http://127.0.0.1:19"
+    alice = tron_party("alice", h, tron, EMPTY_BTC_WALLET,
+                       endpoints=[dead_first, tron.url, dead_last])
     bob = tron_party("bob", h, tron, FUNDED_BTC_WALLET)
     try:
+        # -- the endpoint list, as the Network page shows it -----------------
+        # Health is learned from traffic: before any, nothing is known.
+        cold = alice.rpc("serverstatus", COIN_ID)["servers"]
+        assert all(s["state"] == "untested" for s in cold), cold
+        entry = next(c for c in alice.rpc("listcoins")["coins"] if c["id"] == COIN_ID)
+        assert entry["status"] == "ok" and entry["servers_total"] == 3, entry
+        assert entry["servers_healthy"] == 1 and entry["servers_down"] >= 1, entry
+        servers = {s["url"]: s for s in alice.rpc("serverstatus", COIN_ID)["servers"]}
+        assert list(servers) == [dead_first, tron.url.rstrip("/"), dead_last], servers
+        assert servers[dead_first]["state"] == "down", servers
+        assert servers[dead_first]["role"] == "standby", servers
+        assert servers[tron.url.rstrip("/")]["state"] == "healthy", servers
+        assert servers[tron.url.rstrip("/")]["role"] == "view", servers
+        # Reachable or not, the last one was never asked: the live one did.
+        assert servers[dead_last]["requests"] <= 1, servers
+        print(f"[e2e] endpoints: {[(s['url'], s['state'], s.get('role')) for s in servers.values()]}")
+
         # -- the endpoint check behind "Save" in coin setup -----------------
         ok = alice.rpc("validatecoin", COIN_ID, tron.url)
         assert ok["ok"] and ok["tip_height"] >= 0, ok

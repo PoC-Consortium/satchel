@@ -615,6 +615,52 @@ demand, the full suite runs on every combination.
 - Sending USDT/TRX out of the wallet account, and the Satchel UI for all of it.
 - Mainnet: deploy + audit `PactHtlcTrc20`, then add the mainnet catalog entry.
 
+## Endpoints: a list, three active, agreement (2026-12-24)
+
+A TRON endpoint is somebody else's node behind an HTTP address. The coin takes
+a LIST of them and treats it as the Bitcoin side treats public Electrum
+servers (#98-#102): absence is tolerated freely, disagreement never.
+`account-leg/src/http.rs`, tests in `account-leg/tests/endpoints.rs`.
+
+| | |
+|---|---|
+| Active set | up to 3 of the list carry traffic; the rest are standbys, not contacted until one of the three fails. Sticky: a recovered endpoint does not push its replacement out. |
+| Health | learned from real traffic only. A failure (no connection, timeout, an HTTP error such as "too many requests") opens a backoff window, 5 s doubling to 5 min. |
+| Network check | before an endpoint is asked anything else, it is asked for its first block; one that serves another network is set aside. |
+| Reads a swap decision rests on | lock state (head and final), the chain clock, the final block, a transaction's receipt: put to every active endpoint. `quorum` must answer and ALL answers must be the same; two against one is still a disagreement and the read fails, to be retried on the next tick. Clock: within 60 s, the earliest wins. Final block: the lowest wins. Receipt: an endpoint that has not seen the transaction does not veto. |
+| Quorum | 2 on mainnet (and coin setup refuses a list shorter than that), 1 on test networks: `account::account_quorum`. |
+| Display reads | balances, energy, prices: the first endpoint that answers. |
+| Broadcast | through every active endpoint; one acceptance is enough. |
+| The revealed secret | self-verifying, so one endpoint is enough; every endpoint of the list that has the lookup is asked. |
+| Status | `serverstatus <coin>` and the Network page: per endpoint state, role (`view` = active, `standby`), latency, last error. `listcoins` carries the counts. |
+
+**The open weakness: where the secret is read from.** The contract emits the
+secret in a `Claimed` event and keeps nothing in storage. Events are served by
+TronGrid-style endpoints only (`/v1/contracts/…/events`); a plain java-tron
+node has no such lookup. So however long the list, today the read that a
+USDT seller's money depends on has ONE keyless provider. Coin setup refuses a
+list on which no endpoint has the lookup. The fix that removes the dependency
+is to have `claim` store the secret (`mapping(bytes32 => bytes32)`, one
+storage write, about 20,000 energy = 2 TRX at 100 sun) so that it is a
+contract-state read every node answers - a contract change, to be decided
+before the audit.
+
+Keyless endpoints that answered on 2026-12-24 (one request each):
+
+| Network | Endpoint | Event lookup |
+|---|---|---|
+| Nile | `https://nile.trongrid.io` | yes |
+| Nile | `https://api.nileex.io` | no |
+| Nile | `https://nile.tronstack.io` | no |
+| Mainnet | `https://api.trongrid.io` (throttled without a key) | yes |
+| Mainnet | `https://api.tronstack.io` | no |
+| Mainnet | `https://tron-rpc.publicnode.com` | no |
+| Mainnet | `https://tron-mainnet.gateway.tatum.io` | no |
+
+The three Nile ones are the testnet default. Ankr, Chainstack, GetBlock,
+NOWNodes and dRPC wanted a key or do not speak this API. TronGrid and
+TronStack may share an operator - not verified.
+
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all
   terms; `watch_for_reveal` re-checks `sha256(s)==H`).

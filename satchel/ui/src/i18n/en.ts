@@ -444,7 +444,7 @@ export const en = {
       "{sym} is a token: it is reached through a public address of its network, with no node and no wallet to set up. Your {sym} wallet is one address on your Pact seed. Network fees there are paid in {gas}, so the same address needs some {gas} as well. Before anything is saved, the address is checked: it must serve the right network and know the token.",
     endpointUrlsLabel: "Network address (one per line)",
     endpointUrlsHelp:
-      "Starts with https:// (or http:// for your own node). With more than one, the next is used when the first does not answer.",
+      "Starts with https:// (or http:// for your own node). Add several, run by different operators: up to three share the work, the rest are backups that step in when one fails.",
     endpointNeedUrl: "Enter at least one network address (https://…).",
     endpointBadUrl: "A network address must start with http:// or https:// — got: {url}",
     validateEndpoint: "Check address",
@@ -708,6 +708,8 @@ export const en = {
     // server tabs, issue #100).
     subtitle: "Live connectivity to your Nostr relays — the network your offers and takes travel over. Add or remove relays in Settings → Network.",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Network addresses for {coin}: up to three carry the traffic, the rest are backups. Health is observed from live traffic only; a backup is not contacted until it is needed.",
     serversSubtitle: "Electrum servers for {coin} — the wallet home, the active views, and cold backups. Health is observed from live traffic only; standby servers are never contacted until promoted.",
     healthyCount: "{healthy} / {total} healthy",
     roleWallet: "wallet",

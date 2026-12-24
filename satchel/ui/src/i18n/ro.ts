@@ -426,7 +426,7 @@ export const ro: Bundle = {
       "{sym} este un token: se ajunge la el printr-o adresă publică a rețelei lui, fără nod și fără portofel de configurat. Portofelul tău {sym} este o singură adresă pe seed-ul tău Pact. Taxele de rețea se plătesc acolo în {gas}, așa că aceeași adresă are nevoie și de puțin {gas}. Înainte de a salva orice, adresa este verificată: trebuie să deservească rețeaua corectă și să cunoască tokenul.",
     endpointUrlsLabel: "Adresă de rețea (una pe linie)",
     endpointUrlsHelp:
-      "Începe cu https:// (sau http:// pentru propriul tău nod). Dacă sunt mai multe, următoarea este folosită când prima nu răspunde.",
+      "Începe cu https:// (sau http:// pentru propriul tău nod). Adaugă mai multe, administrate de operatori diferiți: cel mult trei își împart munca, restul sunt rezerve care intervin când una cade.",
     endpointNeedUrl: "Introdu cel puțin o adresă de rețea (https://…).",
     endpointBadUrl: "O adresă de rețea trebuie să înceapă cu http:// sau https:// — primit: {url}",
     validateEndpoint: "Verifică adresa",
@@ -678,6 +678,8 @@ export const ro: Bundle = {
   relays: {
     title: "Rețea",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Adrese de rețea pentru {coin}: cel mult trei duc traficul, restul sunt rezerve. Starea se observă doar din traficul real; o rezervă nu este contactată până nu este nevoie de ea.",
     serversSubtitle: "Servere Electrum pentru {coin} — serverul portofelului, vederile active și rezervele reci. Starea se observă doar din traficul real; serverele de rezervă nu sunt contactate până nu sunt promovate.",
     healthyCount: "{healthy} / {total} sănătoase",
     roleWallet: "portofel",

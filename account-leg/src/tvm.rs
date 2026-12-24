@@ -95,6 +95,26 @@ impl TvmLeg {
         self
     }
 
+    /// Require `quorum` agreeing endpoints for every read a swap decision
+    /// rests on (lock state, the chain clock, finality, receipts).
+    pub fn with_quorum(mut self, quorum: usize) -> Self {
+        self.http = self.http.with_quorum(quorum);
+        self
+    }
+
+    /// Name the network every endpoint must serve; one that serves another is
+    /// set aside before it is asked anything else.
+    pub fn with_chain_id(mut self, chain_id: &str) -> Self {
+        self.http = self.http.with_chain_id(chain_id);
+        self
+    }
+
+    /// Does any configured endpoint offer the event lookup a revealed secret
+    /// is read from?
+    pub fn has_event_lookup(&self) -> Result<bool> {
+        self.http.has_event_lookup(&Self::b58(self.htlc20))
+    }
+
     // --- address helpers -----------------------------------------------------
 
     fn addr_of(a20: [u8; 20]) -> TronAddress {
@@ -360,7 +380,7 @@ impl AccountLeg for TvmLeg {
 
         let ret = self
             .http
-            .constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, false)?;
+            .constant_call_agreed(&owner, &htlc, abi::SIG_LOCKS, &param, false)?;
         let lock = match abi::decode_lock(
             &hex::decode(ret.trim_start_matches("0x")).unwrap_or_default(),
         ) {
@@ -383,7 +403,7 @@ impl AccountLeg for TvmLeg {
         // Finality: is the same state visible in solidified state?
         let solid = self
             .http
-            .constant_call(&owner, &htlc, abi::SIG_LOCKS, &param, true)?;
+            .constant_call_agreed(&owner, &htlc, abi::SIG_LOCKS, &param, true)?;
         let solid =
             abi::decode_lock(&hex::decode(solid.trim_start_matches("0x")).unwrap_or_default())
                 .filter(|l| l.amount != 0);

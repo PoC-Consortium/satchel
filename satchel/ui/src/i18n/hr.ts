@@ -426,7 +426,7 @@ export const hr: Bundle = {
       "{sym} je token: do njega se dolazi preko javne adrese njegove mreže, bez čvora i bez novčanika koje treba postavljati. Vaš {sym} novčanik jedna je adresa na vašem Pact seedu. Mrežne naknade ondje se plaćaju u {gas}, pa ista adresa treba i nešto {gas}. Prije nego što se išta spremi, adresa se provjerava: mora posluživati pravu mrežu i poznavati token.",
     endpointUrlsLabel: "Mrežna adresa (jedna po retku)",
     endpointUrlsHelp:
-      "Počinje s https:// (ili http:// za vlastiti čvor). Ako ih je više, sljedeća se koristi kad prva ne odgovara.",
+      "Počinje s https:// (ili http:// za vlastiti čvor). Dodajte ih nekoliko, od različitih operatera: do tri dijele posao, ostale su pričuvne i uskaču kada neka zakaže.",
     endpointNeedUrl: "Unesite barem jednu mrežnu adresu (https://…).",
     endpointBadUrl: "Mrežna adresa mora počinjati s http:// ili https:// — dobiveno: {url}",
     validateEndpoint: "Provjeri adresu",
@@ -678,6 +678,8 @@ export const hr: Bundle = {
   relays: {
     title: "Mreža",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Mrežne adrese za {coin}: do tri nose promet, ostale su pričuvne. Stanje se prati samo iz stvarnog prometa; pričuvna adresa se ne kontaktira dok ne zatreba.",
     serversSubtitle: "Electrum poslužitelji za {coin} — poslužitelj novčanika, aktivni pogledi i hladne pričuve. Stanje se prati samo iz stvarnog prometa; pričuvni poslužitelji se ne kontaktiraju dok ne budu promaknuti.",
     healthyCount: "{healthy} / {total} zdravo",
     roleWallet: "novčanik",
