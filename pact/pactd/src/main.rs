@@ -2136,6 +2136,12 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             // first, each entry txid/direction/amount/fee/confirmations/time.
             // Core-backed coins refuse (their wallet stays read-only here).
             let chain = p.str(0, "chain")?;
+            // An account coin: its history comes from a network address that
+            // keeps one, in its own shape (token and fee-coin rows).
+            #[cfg(feature = "account-coins")]
+            if libswap::is_account_coin(&parse_coin(&chain)?) {
+                return blocking(app, move |e| e.account_history(net, &parse_coin(&chain)?)).await;
+            }
             let txs = blocking(app, move |e| {
                 e.wallet_transactions(net, &parse_coin(&chain)?)
             })

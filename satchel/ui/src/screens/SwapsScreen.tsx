@@ -275,11 +275,16 @@ function SwapAudit({ s }: { s: Swap }) {
           {isAccountCoin(leg.coin) ? (
             // An account coin's lock is an entry in the swap contract, not a
             // transaction output: the contract is where to look it up.
-            <TxLine
-              label={t("swaps.audit.contract")}
-              txid={coins.find((c) => c.id === leg.coin)?.htlc_contract}
-              copy={copy}
-            />
+            <>
+              <TxLine
+                label={t("swaps.audit.contract")}
+                txid={coins.find((c) => c.id === leg.coin)?.htlc_contract}
+                copy={copy}
+              />
+              {leg.mine && s.account_lock_txid && (
+                <TxLine label={t("swaps.audit.funding")} txid={s.account_lock_txid} copy={copy} />
+              )}
+            </>
           ) : (
             <TxLine label={t("swaps.audit.funding")} txid={leg.fund} copy={copy} />
           )}

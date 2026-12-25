@@ -338,3 +338,33 @@ fn a_proof_is_taken_from_any_one_endpoint_standbys_included() {
         .constant_call_proving("41", "41", "secrets(bytes32)", "ab", proves)
         .is_err());
 }
+
+#[test]
+fn history_comes_from_the_first_endpoint_that_keeps_one() {
+    // A plain node: no account index. Not a fault, so it stays healthy.
+    let plain = node(|p| (!p.starts_with("/v1/")).then(|| head(1, 100)));
+    let indexed = node(|p| {
+        if p.starts_with("/v1/accounts/TMe/transactions/trc20") {
+            assert!(p.contains("contract_address=TToken"), "{p}");
+            Some(json!({ "data": [{ "transaction_id": "aa" }] }))
+        } else if p.starts_with("/v1/accounts/TMe/transactions") {
+            Some(json!({ "data": [{ "txID": "bb" }, { "txID": "cc" }] }))
+        } else {
+            Some(head(1, 100))
+        }
+    });
+    let list = urls(&[&plain, &indexed]);
+    let http = TronHttp::new(list.clone());
+    let pages = http.account_history("TMe", "TToken", 50).unwrap().unwrap();
+    assert_eq!((pages.native.len(), pages.token.len()), (2, 1));
+    assert_eq!(pages.solid_ms, 100_000);
+    assert!(endpoint_status(&list).iter().all(|s| s.state != "down"));
+
+    // Nobody keeps one: that is an answer.
+    let none = TronHttp::new(urls(&[&plain]));
+    assert!(none.account_history("TMe", "TToken", 50).unwrap().is_none());
+    // Nobody answers: an error, not "no history".
+    assert!(TronHttp::new(vec![dead()])
+        .account_history("TMe", "TToken", 50)
+        .is_err());
+}

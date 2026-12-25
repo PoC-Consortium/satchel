@@ -272,6 +272,33 @@ impl TvmLeg {
         Ok(u128::from_str_radix(ret.trim_start_matches("0x"), 16).unwrap_or(0))
     }
 
+    /// The wallet account's recent history, newest first, for display.
+    /// `None`: none of the endpoints keeps an account index.
+    pub fn history(&self, limit: usize) -> Result<Option<Vec<crate::history::Row>>> {
+        let me = self.funder_addr20()?;
+        let Some(pages) =
+            self.http
+                .account_history(&Self::b58(me), &Self::b58(self.token20), limit)?
+        else {
+            return Ok(None);
+        };
+        let sel = crate::history::Selectors {
+            lock: abi::selector(abi::SIG_NEW_SWAP),
+            claim: abi::selector(abi::SIG_CLAIM),
+            refund: abi::selector(abi::SIG_REFUND),
+            approve: abi::selector(abi::SIG_APPROVE),
+            transfer: abi::selector(abi::SIG_TRANSFER),
+        };
+        Ok(Some(crate::history::rows(
+            me,
+            self.token20,
+            self.htlc20,
+            &sel,
+            &pages,
+            limit,
+        )))
+    }
+
     /// Native balance of an account (TRON: sun) — what pays for energy.
     pub fn native_balance(&self, who20: [u8; 20]) -> Result<u64> {
         let sun = self.http.balance_sun(&Self::b58(who20))?;
@@ -339,7 +366,7 @@ impl AccountLeg for TvmLeg {
         // 1. approve the HTLC to pull exactly `amount`.
         self.send_call(self.token20, abi::calldata_approve(self.htlc20, t.amount))?;
         // 2. lock it under the hashlock.
-        self.send_call(
+        let tx = self.send_call(
             self.htlc20,
             abi::calldata_new_swap(t.hashlock, receiver, t.amount, t.locktime),
         )?;
@@ -347,6 +374,7 @@ impl AccountLeg for TvmLeg {
         Ok(FundingRef::Contract {
             contract: self.htlc20,
             id,
+            tx: Some(tx),
         })
     }
 
@@ -358,6 +386,7 @@ impl AccountLeg for TvmLeg {
                 Some(FundingRef::Contract {
                     contract: self.htlc20,
                     id: self.id_for(t)?,
+                    tx: None,
                 }),
                 finality,
             )),

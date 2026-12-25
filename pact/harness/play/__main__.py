@@ -39,6 +39,9 @@ from framework.market import (  # noqa: E402
     BOB_OFFERS,
     BOB_USDT_BUY_OFFERS,
     BOB_USDT_SELL_OFFERS,
+    DAVE_DRILL_OFFERS,
+    DRILL_TIMELOCKS,
+    Deserter,
     CAROL_LTC_OFFERS,
     CAROL_OFFERS,
     OBSERVER_BOB_OFFERS,
@@ -190,6 +193,8 @@ def print_banner(args, board, relay, electrs_list, tag):
             "", "  USDT on TRON: Bob sells and buys USDT for BTC on the board, and",
             "  takes any offer of yours that involves USDT. Your USDT wallet is",
             "  given USDT and TRX once it exists (after the wizard).",
+            "  Refund drill: take Dave's offer (0.0007 BTC for 63 USDT). He locks",
+            "  his BTC and walks away; your USDT comes back after about 8 minutes.",
         ]
     if args.first_run:
         pass
@@ -361,6 +366,15 @@ def run_regtest(args):
                           auto_fund=True, tick_secs=2,
                           coin_confs=confs, extra_coins=carol_extra, **conn).start()
             bots = [bob, carol]
+            dave = None
+            if tron:
+                # Shares Bob's node wallets; his TRON account only pays fees.
+                dave = Party("dave", h, h.workdir, "bob_btcx", "bob_btc",
+                             auto_fund=True, tick_secs=2, coin_confs=confs,
+                             extra_coins=[tron.coin()], extra_env=tron.env(),
+                             **conn).start()
+                tron.fund(dave.rpc("getnewaddress", TRON_COIN)["address"], trx=1_000)
+                bots.append(dave)
 
             # --- the book ---------------------------------------------------
             if observer:
@@ -374,7 +388,10 @@ def run_regtest(args):
                               Book(carol, "ltc-sell", CAROL_LTC_OFFERS, pin_proto="pact-htlc-v1")]
             if tron:
                 books += [Book(bob, "usdt-sell", BOB_USDT_SELL_OFFERS, pin_proto="pact-htlc-v1"),
-                          Book(bob, "usdt-buy", BOB_USDT_BUY_OFFERS, pin_proto="pact-htlc-v1")]
+                          Book(bob, "usdt-buy", BOB_USDT_BUY_OFFERS, pin_proto="pact-htlc-v1"),
+                          Book(dave, "refund drill (Dave)", DAVE_DRILL_OFFERS,
+                               pin_proto="pact-htlc-v1", timelocks=DRILL_TIMELOCKS)]
+            deserter = Deserter(dave, tag=tag) if dave else None
             market = Market(books, tag=tag)
             market.post_now()
 
@@ -397,13 +414,14 @@ def run_regtest(args):
                     obs_net = os.path.join(obs_base, "regtest")
                     satchel.wipe_pactd_state(obs_net)
                     satchel.write_satchel_json(
-                        obs_net, compose_alice_coins(args), board_urls=[],
+                        obs_net, compose_alice_coins(args, tron), board_urls=[],
                         nostr_relays=[relay.ws_url],
                         listen_port=satchel.OBSERVER_PORT, tick_secs=5,
                         ui_extra={"onboarded": True})
-                    exe = (satchel.build_satchel_exe() if not args.no_build else
-                           os.path.join(binaries.REPO_DIR, "satchel", "target",
-                                        "debug", "satchel" + binaries.EXE))
+                    exe = os.environ.get("PACT_SATCHEL_EXE") or (
+                        satchel.build_satchel_exe() if not args.no_build else
+                        os.path.join(binaries.REPO_DIR, "satchel", "target",
+                                     "debug", "satchel" + binaries.EXE))
                     # Staggered: each window spawns ITS OWN managed pactd —
                     # wait for each backend before the next so they never race.
                     main_proc = satchel.launch_built(
@@ -413,7 +431,8 @@ def run_regtest(args):
                         raise RuntimeError("Alice's pactd never came up on :9739 "
                                            f"(see {satchel.LOG_DIR}/satchel-alice.err.log)")
                     obs_proc = satchel.launch_built(
-                        exe, "regtest", data_dir=obs_base,
+                        os.environ.get("PACT_SATCHEL_OBSERVER_EXE") or exe,
+                        "regtest", data_dir=obs_base,
                         webview_dir=os.path.join(obs_base, "webview2"),
                         log_prefix="satchel-observer")
                     if not satchel.wait_health(satchel.OBSERVER_PORT):
@@ -477,6 +496,8 @@ def run_regtest(args):
                         faucet.run_once()
                     if tron:
                         tron.mine()
+                    if deserter:
+                        deserter.poll()
                     if tron_faucet:
                         tron_faucet.run_once()
                     if autotaker:

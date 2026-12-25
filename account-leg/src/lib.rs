@@ -17,6 +17,7 @@
 //! re-checks every agreed term before it reports a lock present.
 
 pub mod abi;
+pub mod history;
 pub mod http;
 pub mod tvm;
 
@@ -88,8 +89,17 @@ pub struct LegTerms {
 /// Opaque funded-lock handle. UTXO: an outpoint. Account: `(contract, swap-id)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FundingRef {
-    Utxo { txid: [u8; 32], vout: u32 },
-    Contract { contract: [u8; 20], id: [u8; 32] },
+    Utxo {
+        txid: [u8; 32],
+        vout: u32,
+    },
+    /// `tx`: the transaction that made the lock, known only to the side
+    /// that sent it. A lock read back from the contract has none.
+    Contract {
+        contract: [u8; 20],
+        id: [u8; 32],
+        tx: Option<[u8; 32]>,
+    },
 }
 
 /// Confirmation state, abstracting UTXO depth vs account-chain finality.

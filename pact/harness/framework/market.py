@@ -82,6 +82,14 @@ BOB_USDT_BUY_OFFERS = [
     ("btc:0.001", "usdt-tron:89"),
 ]
 
+# The refund drill: Dave sells BTC for USDT, locks his BTC and walks away.
+# Whoever took the offer has locked USDT by then and gets it back when the
+# short timelock runs out - the refund, by hand, in a few minutes.
+DAVE_DRILL_OFFERS = [
+    ("btc:0.0007", "usdt-tron:63"),
+]
+DRILL_TIMELOCKS = (13 * 60, 8 * 60)
+
 DEFAULT_TIMELOCKS = (4 * 3600, 2 * 3600)  # (t1_secs, t2_secs)
 
 
@@ -93,7 +101,8 @@ class Book:
     to the target count. Live offers keep their IDs, so a take never races a
     repost."""
 
-    def __init__(self, party, key, offers, pin_proto=None):
+    def __init__(self, party, key, offers, pin_proto=None, timelocks=DEFAULT_TIMELOCKS):
+        self.timelocks = timelocks
         self.party = party
         self.key = key
         self.offers = list(offers)
@@ -110,7 +119,7 @@ class Book:
         for i, (give, get) in enumerate(self.offers[:max(0, deficit)]):
             proto = self.pin_proto or PROTOCOLS[i % len(PROTOCOLS)]
             try:
-                t1, t2 = DEFAULT_TIMELOCKS
+                t1, t2 = self.timelocks
                 r = self.party.rpc("boardpostoffer", give, get, t1, t2, proto)
                 self.posted.append(r["offer_id"])
             except Exception as e:  # noqa: BLE001
@@ -232,6 +241,29 @@ class TronFaucet:
         except Exception as e:  # noqa: BLE001
             print(f"[{self.tag}] TRON faucet skipped: {e}")
         return self.done
+
+
+class Deserter:
+    """Stops a bot for good once one of its swaps has its first lock on chain:
+    the counterparty is then left with a swap that can only be refunded."""
+
+    def __init__(self, party, tag="pg"):
+        self.party = party
+        self.tag = tag
+        self.gone = False
+
+    def poll(self):
+        if self.gone:
+            return
+        try:
+            swaps = self.party.rpc("listswaps")
+        except Exception:  # noqa: BLE001
+            return
+        if any(s["state"] == "funded_a" for s in swaps):
+            self.gone = True
+            self.party.stop()
+            print(f"[{self.tag}] {self.party.name} locked his side and walked away - "
+                  "the swap he was in can only be refunded now")
 
 
 class AutoTaker:

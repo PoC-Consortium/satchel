@@ -1228,6 +1228,10 @@ impl RescuedRecord {
     }
 }
 
+/// How far back the account-coin activity list reaches.
+#[cfg(feature = "account-coins")]
+const ACCOUNT_HISTORY_ROWS: usize = 50;
+
 impl Engine {
     pub fn open(
         data_dir: &Path,
@@ -1642,6 +1646,47 @@ impl Engine {
         Ok(hex::encode(txid))
     }
 
+    /// The wallet account's recent history on an account coin, newest first:
+    /// token and fee-coin transfers, the swap steps, and what each cost.
+    /// `available: false` when none of the coin's network addresses keeps a
+    /// history of accounts. For display: one address's word is taken.
+    #[cfg(feature = "account-coins")]
+    pub fn account_history(&self, network: Network, coin_id: &str) -> Result<Value> {
+        let seed = self.store.seed()?;
+        let leg = crate::account::build_tvm_wallet_leg(
+            &seed,
+            coin_id,
+            network,
+            self.account_endpoints(coin_id),
+        )?;
+        let rows = leg
+            .history(ACCOUNT_HISTORY_ROWS)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        let Some(rows) = rows else {
+            return Ok(
+                serde_json::json!({ "kind": "account", "available": false, "transactions": [] }),
+            );
+        };
+        let rows: Vec<Value> = rows
+            .into_iter()
+            .map(|r| {
+                serde_json::json!({
+                    "txid": r.txid,
+                    "timestamp": r.time_secs,
+                    "what": r.kind.as_str(),
+                    "native": r.native,
+                    "amount": r.amount.to_string(),
+                    "incoming": r.incoming,
+                    "counterparty": r.counterparty.map(account_leg::tvm::base58_from_addr20),
+                    "fee_native": r.fee_native,
+                    "confirmed": r.confirmed,
+                    "failed": r.failed,
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({ "kind": "account", "available": true, "transactions": rows }))
+    }
+
     /// Is a swap with a leg on this account coin still on its way?
     #[cfg(feature = "account-coins")]
     fn has_open_account_swap(&self, coin_id: &str) -> Result<bool> {
@@ -2038,12 +2083,20 @@ impl Engine {
 
         let (existing, _finality) = adapter.verify_funding(&terms).map_err(to_anyhow)?;
         let adopted = existing.is_some();
+        let mut lock_txid = None;
         if !adopted {
             adapter.preflight(&terms).map_err(to_anyhow)?;
-            adapter.fund(&terms).map_err(to_anyhow)?;
+            if let account_leg::FundingRef::Contract { tx: Some(tx), .. } =
+                adapter.fund(&terms).map_err(to_anyhow)?
+            {
+                lock_txid = Some(hex::encode(tx));
+            }
         }
 
         let mut updated = rec.clone();
+        if lock_txid.is_some() {
+            updated.account_lock_txid = lock_txid;
+        }
         updated.state = match leg {
             'a' => State::FundedA,
             _ => State::FundedB,
@@ -3941,6 +3994,7 @@ impl Engine {
             adopted: false,
             settled: false,
             settlement_loss: false,
+            account_lock_txid: None,
         };
         // Structural check on our own offer before anything is persisted.
         ensure!(t2 < t1, "spec §7.1: T2 must be < T1");
@@ -4069,6 +4123,7 @@ impl Engine {
             adopted: false,
             settled: false,
             settlement_loss: false,
+            account_lock_txid: None,
         };
         // Both locks must be constructible from the agreed terms before any
         // state exists (for an account leg: two distinct account parties).
@@ -15986,8 +16041,14 @@ mod tests {
             let fr = account_leg::FundingRef::Contract {
                 contract: [9u8; 20],
                 id: Self::id(t),
+                tx: Some([7u8; 32]),
             };
-            st.funded = Some(fr.clone());
+            // The chain keeps the lock, not the transaction that made it.
+            st.funded = Some(account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: Self::id(t),
+                tx: None,
+            });
             Ok(fr)
         }
         fn verify_funding(
@@ -16104,6 +16165,11 @@ mod tests {
         );
         // Idempotency probe, then the gas gate, then the lock.
         assert_eq!(mock.calls(), vec!["verify_funding", "preflight", "fund"]);
+        // The lock's transaction is kept for the swap's on-chain detail, and
+        // the output pointers stay empty: nothing may read it as a UTXO.
+        let kept = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(kept.account_lock_txid, Some("07".repeat(32)));
+        assert!(kept.htlc_b_txid.is_none());
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();
@@ -16144,6 +16210,7 @@ mod tests {
         mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
             contract: [9u8; 20],
             id: [7u8; 32],
+            tx: None,
         });
 
         let mut rec = crate::account::sample_account_record(None); // participant
@@ -16161,6 +16228,9 @@ mod tests {
         // already-locked leg also skips the deadline abort and the leg-A
         // re-verify: the money is committed, there is nothing left to decide.
         assert_eq!(mock.calls(), vec!["verify_funding", "verify_funding"]);
+        // An adopted lock: we did not see its transaction.
+        let kept = engine.store.get(&rec.swap_id).unwrap();
+        assert!(kept.account_lock_txid.is_none());
 
         super::clear_account_leg_hook();
         std::fs::remove_dir_all(dir).ok();
@@ -16294,6 +16364,7 @@ mod tests {
         mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
             contract: [9u8; 20],
             id: [7u8; 32],
+            tx: None,
         });
         assert!(engine.reverify_leg_a_before_funding_b(&rec).is_err());
         // Locked and final: go.
@@ -16324,6 +16395,7 @@ mod tests {
         mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
             contract: [9u8; 20],
             id: [7u8; 32],
+            tx: None,
         });
         rec.swap_id = "crash".into();
         engine.store.put(&rec).unwrap();
@@ -16721,6 +16793,7 @@ mod tests {
             st.funded = Some(account_leg::FundingRef::Contract {
                 contract: [9u8; 20],
                 id: [7u8; 32],
+                tx: None,
             });
             st.refunded = true;
         }
@@ -16758,6 +16831,7 @@ mod tests {
         mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
             contract: [9u8; 20],
             id: [7u8; 32],
+            tx: None,
         });
         assert!(matches!(verdict(), LegVerdict::FundedLive { confs: 0 }));
         mock.st.borrow_mut().funding_final = true;
@@ -17282,6 +17356,7 @@ mod tests {
             st.funded = Some(account_leg::FundingRef::Contract {
                 contract: [9u8; 20],
                 id: [7u8; 32],
+                tx: None,
             });
             st.funding_final = true;
         }
@@ -17338,6 +17413,7 @@ mod tests {
             st.funded = Some(account_leg::FundingRef::Contract {
                 contract: [9u8; 20],
                 id: [7u8; 32],
+                tx: None,
             });
             st.funding_final = true;
         }

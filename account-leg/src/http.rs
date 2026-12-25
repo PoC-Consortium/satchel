@@ -192,6 +192,16 @@ pub fn endpoint_status(endpoints: &[String]) -> Vec<EndpointStatus> {
 
 enum Req<'a> {
     Post(&'a str, Value),
+    Get(String),
+}
+
+/// What an endpoint's account index returned for one account: its own
+/// transactions, the transfers of one token, and the time of the latest
+/// irreversible block, all from the same endpoint.
+pub struct HistoryPages {
+    pub native: Vec<Value>,
+    pub token: Vec<Value>,
+    pub solid_ms: u64,
 }
 
 #[derive(Clone)]
@@ -217,11 +227,13 @@ fn agent() -> &'static ureq::Agent {
 /// One request to one endpoint, no bookkeeping. `Err` carries the HTTP status
 /// when there was one.
 fn raw(base: &str, req: &Req) -> std::result::Result<Value, (Option<u16>, String)> {
-    let Req::Post(path, body) = req;
-    let sent = agent()
-        .post(&format!("{base}{path}"))
-        .set("content-type", "application/json")
-        .send_json(body.clone());
+    let sent = match req {
+        Req::Post(path, body) => agent()
+            .post(&format!("{base}{path}"))
+            .set("content-type", "application/json")
+            .send_json(body.clone()),
+        Req::Get(path) => agent().get(&format!("{base}{path}")).call(),
+    };
     match sent {
         Ok(resp) => resp.into_json::<Value>().map_err(|e| (None, e.to_string())),
         Err(ureq::Error::Status(code, _)) => Err((Some(code), format!("HTTP {code}"))),
@@ -302,6 +314,22 @@ impl TronHttp {
     /// One request to one endpoint, with the network check before the first
     /// use and the outcome recorded in its health.
     fn ask(&self, c: &Cell, req: &Req) -> std::result::Result<Value, String> {
+        self.on_our_network(c)?;
+        let started = Instant::now();
+        match raw(&c.url, req) {
+            Ok(v) => {
+                c.ok(started.elapsed());
+                Ok(v)
+            }
+            Err((_, e)) => {
+                c.failed(&e, None);
+                Err(named(&c.url, &e))
+            }
+        }
+    }
+
+    /// The network check, made once per endpoint before its first use.
+    fn on_our_network(&self, c: &Cell) -> std::result::Result<(), String> {
         if let Some(want) = &self.chain_tail {
             let known = c.health.lock().unwrap().chain_ok;
             if known != Some(true) {
@@ -327,16 +355,80 @@ impl TronHttp {
                 }
             }
         }
-        let started = Instant::now();
-        match raw(&c.url, req) {
-            Ok(v) => {
-                c.ok(started.elapsed());
-                Ok(v)
+        Ok(())
+    }
+
+    /// An account's recent history, from the first endpoint that keeps an
+    /// index of accounts (TronGrid's `/v1/accounts` routes; a plain node has
+    /// none). `Ok(None)`: no configured endpoint keeps one.
+    ///
+    /// For display only. One endpoint's word is taken, so nothing here may
+    /// decide a payment: balances and swap state come from the agreed reads.
+    /// An endpoint without the index is not at fault, so this does not touch
+    /// the health the swap traffic goes by.
+    pub fn account_history(
+        &self,
+        addr_b58: &str,
+        token_b58: &str,
+        limit: usize,
+    ) -> Result<Option<HistoryPages>> {
+        let page = |c: &Cell, path: String| match raw(&c.url, &Req::Get(path)) {
+            Ok(v) => match v["data"].as_array() {
+                Some(rows) => Ok(Some(rows.clone())),
+                None => Ok(None),
+            },
+            // No such route (or not for the public): this endpoint has no index.
+            Err((Some(400..=404), _)) => Ok(None),
+            Err((_, e)) => Err(named(&c.url, &e)),
+        };
+        let mut last = None;
+        for url in &self.endpoints {
+            let c = cell(url);
+            if let Err(e) = self.on_our_network(&c) {
+                last = Some(e);
+                continue;
             }
-            Err((_, e)) => {
-                c.failed(&e, None);
-                Err(named(&c.url, &e))
+            let got = (|| {
+                let Some(native) = page(
+                    &c,
+                    format!("/v1/accounts/{addr_b58}/transactions?limit={limit}"),
+                )?
+                else {
+                    return Ok(None);
+                };
+                let Some(token) = page(
+                    &c,
+                    format!(
+                        "/v1/accounts/{addr_b58}/transactions/trc20?limit={limit}\
+                         &contract_address={token_b58}"
+                    ),
+                )?
+                else {
+                    return Ok(None);
+                };
+                let solid = raw(
+                    &c.url,
+                    &Req::Post("/walletsolidity/getnowblock", serde_json::json!({})),
+                )
+                .map_err(|(_, e)| named(&c.url, &e))?;
+                let solid_ms = solid["block_header"]["raw_data"]["timestamp"]
+                    .as_u64()
+                    .unwrap_or(0);
+                Ok::<_, String>(Some(HistoryPages {
+                    native,
+                    token,
+                    solid_ms,
+                }))
+            })();
+            match got {
+                Ok(Some(pages)) => return Ok(Some(pages)),
+                Ok(None) => {}
+                Err(e) => last = Some(e),
             }
+        }
+        match last {
+            Some(e) => Err(LegError::Transport(e)),
+            None => Ok(None),
         }
     }
 

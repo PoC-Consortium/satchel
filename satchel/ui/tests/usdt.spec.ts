@@ -47,6 +47,7 @@ const usdt = (over: Record<string, unknown> = {}) => ({
 interface Mock {
   usdt: Record<string, unknown>;
   swaps?: Record<string, unknown>[];
+  history?: Record<string, unknown>;
 }
 
 async function boot(page: Page, mock: Mock) {
@@ -133,6 +134,8 @@ async function boot(page: Page, mock: Mock) {
               { coin_id: "usdt-tron", url: "https://nile.tronstack.io", state: "untested", role: "standby", requests: 0, failures: 0 },
             ],
           };
+        case "listtransactions":
+          return mock.history ?? { kind: "account", available: false, transactions: [] };
         case "listswaps":
           return mock.swaps ?? [];
         case "listadaptorswaps":
@@ -358,6 +361,7 @@ test("a swap names the token by its symbol and points at the swap contract", asy
     created_at: 1_899_980_000,
     htlc_a_txid: "cd".repeat(32),
     htlc_b_txid: null,
+    account_lock_txid: "ef".repeat(32),
     counterparty_identity: "npub1other",
   };
   await boot(page, { usdt: usdt(), swaps: [swap] });
@@ -367,4 +371,63 @@ test("a swap names the token by its symbol and points at the swap contract", asy
   await page.getByRole("button", { name: "Show on-chain detail" }).first().click();
   await expect(page.getByText("Swap contract")).toBeVisible();
   await expect(page.getByText("TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ")).toBeVisible();
+  // Our own lock is a contract call: its transaction is shown beside it.
+  await expect(page.getByText("ef".repeat(32))).toBeVisible();
+});
+
+test("activity lists token and fee-coin movements and the steps of a swap", async ({ page }) => {
+  const errors = watchErrors(page);
+  const row = (over: Record<string, unknown>) => ({
+    txid: "aa".repeat(32),
+    timestamp: 1_798_149_066,
+    what: "received",
+    native: false,
+    amount: "0",
+    incoming: false,
+    counterparty: "TGoCA3VBr768ratffn81w5LYezVysjcods",
+    fee_native: null,
+    confirmed: true,
+    failed: false,
+    ...over,
+  });
+  const history = {
+    kind: "account",
+    available: true,
+    transactions: [
+      row({ txid: "01".repeat(32), what: "swap_claim", amount: "44000000", incoming: true, counterparty: "TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ", fee_native: 7_700_000, confirmed: false }),
+      row({ txid: "02".repeat(32), what: "swap_lock", amount: "36400000", counterparty: "TC2eukPTDe1w2SoRUPYYfabpxfmi7FgkVZ", fee_native: 13_382_000 }),
+      row({ txid: "03".repeat(32), what: "approve", fee_native: 2_300_000 }),
+      row({ txid: "04".repeat(32), what: "received", native: true, amount: "300000000", incoming: true }),
+      row({ txid: "05".repeat(32), what: "sent", amount: "5500000", fee_native: 4_000_000, failed: true }),
+    ],
+  };
+  await boot(page, { usdt: usdt(), history });
+  await page.getByRole("button", { name: "Wallets", exact: true }).click();
+  const card = page.locator(".MuiCard-root", { hasText: "Tether USD (TRON)" });
+  await card.getByRole("button", { name: "Activity", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const rows = dialog.locator("tbody tr");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText("Received from a swap");
+  await expect(rows.nth(0)).toContainText("pending");
+  await expect(rows.nth(0)).toContainText("+44.0 USDT");
+  await expect(rows.nth(0)).toContainText("7.7");
+  await expect(rows.nth(0)).toContainText("Swap contract");
+  await expect(rows.nth(1)).toContainText("Locked for a swap");
+  await expect(rows.nth(1)).toContainText("−36.4 USDT");
+  await expect(rows.nth(1)).toContainText("13.382");
+  await expect(rows.nth(2)).toContainText("Swap allowance");
+  await expect(rows.nth(3)).toContainText("+300 TRX");
+  await expect(rows.nth(3)).toContainText("TGoCA3…sjcods");
+  await expect(rows.nth(4)).toContainText("failed");
+  await expect(dialog).toContainText("comes from a single network address");
+  expect(errors).toEqual([]);
+});
+
+test("activity says so when no network address keeps a history", async ({ page }) => {
+  await boot(page, { usdt: usdt() });
+  await page.getByRole("button", { name: "Wallets", exact: true }).click();
+  const card = page.locator(".MuiCard-root", { hasText: "Tether USD (TRON)" });
+  await card.getByRole("button", { name: "Activity", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("keeps a transaction history");
 });

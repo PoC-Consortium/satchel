@@ -238,6 +238,26 @@ def test_usdt_for_btc(h):
         assert usdt_balance(alice) == 0, usdt_balance(alice)
         assert usdt_balance(bob) == USDT_UNITS, usdt_balance(bob)
         expect_gain(h, btc_before, "alice", slack=20_000)
+
+        # What the app shows afterwards. The side that locked the USDT kept
+        # the transaction of its lock; the other side never saw one.
+        mine = next(r for r in alice.rpc("listswaps") if r["state"] == "completed")
+        theirs = next(r for r in bob.rpc("listswaps") if r["state"] == "completed")
+        lock_txid = mine["account_lock_txid"]
+        assert len(lock_txid) == 64 and mine["htlc_a_txid"] is None, mine
+        assert theirs["account_lock_txid"] is None, theirs
+        # The activity list names the steps and what each cost.
+        tron.mine()
+        sold = alice.rpc("listtransactions", COIN_ID)
+        got = bob.rpc("listtransactions", COIN_ID)
+        assert sold["available"] and got["available"], (sold, got)
+        lock = next(t for t in sold["transactions"] if t["txid"] == lock_txid)
+        assert lock["what"] == "swap_lock" and lock["fee_native"] is not None, lock
+        assert (lock["amount"], lock["incoming"], lock["native"]) == (str(USDT_UNITS), False, False), lock
+        assert any(t["what"] == "approve" for t in sold["transactions"]), sold
+        claim = next(t for t in got["transactions"] if t["what"] == "swap_claim")
+        assert (claim["amount"], claim["incoming"]) == (str(USDT_UNITS), True), claim
+        assert claim["fee_native"] is not None, claim
         print("[e2e] USDT-for-BTC swap OK")
     finally:
         alice.stop()

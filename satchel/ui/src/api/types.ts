@@ -244,6 +244,9 @@ export interface Swap {
    *  v2 `funding_*_txid`. */
   fund_a_txid?: string | null;
   fund_b_txid?: string | null;
+  /** The transaction with which this wallet locked an account-coin leg (a
+   *  contract call). Absent for the counterparty's lock. */
+  account_lock_txid?: string | null;
   /** unix seconds (C2) — served by pactd's listswaps/getswap. Old records that
    *  predate the field default to 0; history falls back to list order for those. */
   created_at?: number;
@@ -541,6 +544,33 @@ export interface WalletTx {
   vsize: number;
   confirmations: number;
   timestamp?: number | null;
+}
+
+/** One row of an account coin's activity (`listtransactions`): a transfer of
+ *  the token or of the fee coin, a swap step, or another call the account
+ *  paid for. */
+export interface AccountTx {
+  txid: string;
+  timestamp: number;
+  what:
+    | "received"
+    | "sent"
+    | "swap_lock"
+    | "swap_claim"
+    | "swap_refund"
+    | "swap_in"
+    | "approve"
+    | "call";
+  /** true: the amount is in the fee coin (TRX); false: in the token. */
+  native: boolean;
+  /** Smallest units, a decimal string; "0" for a row that moved nothing. */
+  amount: string;
+  incoming: boolean;
+  counterparty?: string | null;
+  /** What this account paid for the transaction, in the fee coin's units. */
+  fee_native?: number | null;
+  confirmed: boolean;
+  failed: boolean;
 }
 
 /** Fee preview for the send form (`estimatesendfee`): raw estimator answers

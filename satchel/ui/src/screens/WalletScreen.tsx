@@ -7,6 +7,7 @@ import { useT } from "../i18n";
 import { EmptyState } from "../components/StatusViews";
 import CoinGlyph from "../components/CoinGlyph";
 import { ActivityDialog, ReceiveDialog, SendDialog } from "../dialogs/WalletActions";
+import { AccountActivityDialog } from "../dialogs/AccountActivity";
 import { AccountSendDialog } from "../dialogs/AccountSend";
 import { C } from "../theme";
 import type { CoinInfo } from "../api/types";
@@ -267,7 +268,7 @@ function WalletCard({
               {t("wallets.sendGas", { gas: c.gas_symbol ?? "" })}
             </Button>
           )}
-          {c.nodeless && (
+          {(c.nodeless || account) && (
             <Button size="small" color="inherit" onClick={() => setDialog("activity")}>
               {t("wallets.activity")}
             </Button>
@@ -292,7 +293,10 @@ function WalletCard({
           onSent={onChanged}
         />
       )}
-      {dialog === "activity" && <ActivityDialog coin={c} onClose={() => setDialog(null)} />}
+      {dialog === "activity" && !account && <ActivityDialog coin={c} onClose={() => setDialog(null)} />}
+      {dialog === "activity" && account && (
+        <AccountActivityDialog coin={c} onClose={() => setDialog(null)} />
+      )}
     </Card>
   );
 }

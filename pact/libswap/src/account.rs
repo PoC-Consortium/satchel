@@ -313,6 +313,7 @@ pub(crate) fn sample_account_record_side(
         adopted: false,
         settled: false,
         settlement_loss: false,
+        account_lock_txid: None,
     }
 }
 
@@ -411,6 +412,7 @@ mod tests {
             let fr = FundingRef::Contract {
                 contract: [9u8; 20],
                 id: Self::id(t),
+                tx: None,
             };
             *self.funded.borrow_mut() = Some(fr.clone());
             Ok(fr)
