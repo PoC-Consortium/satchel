@@ -58,6 +58,7 @@ export const uk: Bundle = {
     pricePlaceholder: "ціна за одиницю",
     balance: "Баланс: {amt} {sym}",
     balanceLoading: "Баланс: …",
+    tooManyDecimals: "{sym} має щонайбільше {n} знаків після коми.",
     noCoins: "Монети не налаштовані",
     legDown: "Одна з цих монет не підключена — перевірте її в Налаштування → Монети перед публікацією.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const uk: Bundle = {
     coinUnconfigured: "{name} — не налаштовано",
     viaNode: "вузол RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "мережевий endpoint",
+    coinOkPlain: "{name} — підключено · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Релеї Nostr — підключено {up}/{total}",
     relaysDown: "Релеї Nostr — жоден із {total} не підключено",
@@ -389,6 +392,7 @@ export const uk: Bundle = {
     noPairs: "Немає доступних пар.",
     notSetUp: "Не налаштовано",
     connectedTip: "Підключено · tip {tip}",
+    connectedPlain: "Підключено",
     connError: "Помилка з'єднання",
     setUp: "Налаштувати",
     editConnection: "Редагувати з'єднання",
@@ -416,6 +420,23 @@ export const uk: Bundle = {
     checking: "Перевірка вузла…",
     genesisOk: "Генезис збігся — це правильний ланцюг",
     genesisDetail: "висота tip {tip} · генезис {hash}…",
+    endpointOk: "Правильна мережа — токен і контракт свопу на місці",
+    endpointDetail: "блок {tip}",
+    setupIntroAccount:
+      "{sym} — це токен: доступ до нього йде через публічну адресу його мережі, без вузла й без гаманця, які треба було б налаштовувати. Ваш гаманець {sym} — це одна адреса на вашому Pact seed. Мережеві комісії там сплачуються в {gas}, тож на тій самій адресі потрібно мати й трохи {gas}. Перш ніж щось зберегти, адресу перевіряють: вона має обслуговувати правильну мережу й знати токен.",
+    endpointUrlsLabel: "Мережева адреса (по одній у рядку)",
+    endpointUrlsHelp:
+      "Починається з https:// (або http:// для власного вузла). Додайте кілька адрес від різних операторів: до трьох ділять роботу між собою, решта — резервні й підключаються, коли одна з них відмовляє.",
+    endpointNeedUrl: "Введіть хоча б одну мережеву адресу (https://…).",
+    endpointBadUrl: "Мережева адреса має починатися з http:// або https:// — отримано: {url}",
+    validateEndpoint: "Перевірити адресу",
+    capContract: "Контракт токена",
+    capContractTip:
+      "{sym} блокується в контракті у власній мережі на час свопу. Торгується проти монет, які можуть забезпечити свій бік Стандартним свопом.",
+    connEndpointLocal: "Endpoint (локальний)",
+    connEndpointRemote: "Endpoint (публічний)",
+    connEndpointTip:
+      "Доступ через HTTP-адресу мережі. Гаманець — це одна адреса на вашому Pact seed.",
     genesisBad: "Відхилено — не зберігаємо",
     errorShort: "помилка",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const uk: Bundle = {
     walletDefaultHint:
       "Для цієї монети не задано гаманець, тож RPC використовують гаманець вузла за замовчуванням. Задайте один у Налаштування → Монети, щоб прив'язати кожен виклик до конкретного гаманця.",
     balanceLabel: "Баланс {symbol}",
+    accountSeedHint:
+      "Ваш гаманець {sym} — це одна адреса, виведена з вашого Pact seed. Відновлення seed відновлює і його.",
+    gasLine: "{amt} {gas} на комісії",
+    gasTip:
+      "Мережеві комісії за {sym} сплачуються в {gas} з тієї самої адреси. Своп вимагає, щоб на адресі було близько {need} {gas}; насправді своп коштує значно менше.",
+    gasShortTip:
+      "Недостатньо {gas} для торгівлі {sym}: своп вимагає, щоб на адресі було близько {need} {gas} на мережеві комісії. Надішліть {gas} на адресу цього гаманця (Отримати).",
+    sendGas: "Надіслати {gas}",
+    receiveIntroAccount:
+      "Це ваша єдина адреса {sym}. Вона не змінюється. {gas} для сплати мережевих комісій надходить на ту саму адресу.",
+    accountFee: "Орієнтовна мережева комісія: ~{fee} {gas}, сплачується з {gas} цього гаманця.",
+    accountNoGas:
+      "У цьому гаманці замало {gas}, щоб оплатити переказ {sym}. Спершу поповніть {gas}.",
+    accountSending: "Надсилання — очікуємо підтвердження мережі…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "гаманець на Pact seed",
     pactSeedHint:
@@ -572,6 +607,19 @@ export const uk: Bundle = {
     activityPending: "очікує",
     activitySent: "Надіслано",
     activityReceived: "Отримано",
+    activityWhat: "Що",
+    activityAmountPlain: "Сума",
+    activityFeeIn: "Комісія ({gas})",
+    activityWith: "Від / кому",
+    activitySwapLock: "Заблоковано для свопу",
+    activitySwapClaim: "Отримано зі свопу",
+    activitySwapRefund: "Повернено зі свопу",
+    activitySwapIn: "Від контракту свопу",
+    activityApprove: "Дозвіл для свопу",
+    activityCall: "Виклик контракту",
+    activityFailed: "не вдалося",
+    activityNoIndex: "Жодна з мережевих адрес, налаштованих для {sym}, не зберігає історію транзакцій, тому тут нічого показати. Балансам і свопам вона не потрібна.",
+    activitySource: "Цей список отримано з однієї мережевої адреси, і він слугує лише для інформації. Баланси та свопи перевіряються за кількома.",
     bump: "Прискорити",
     bumpHint: "Заплатіть вищу комісію, щоб ця транзакція в очікуванні підтвердилася швидше (RBF).",
     bumpTitle: "Підвищити комісію ({sym})",
@@ -643,6 +691,8 @@ export const uk: Bundle = {
   relays: {
     title: "Мережа",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Мережеві адреси для {coin}: до трьох обслуговують трафік, решта — резервні. Стан спостерігається лише за реальним трафіком; резервна адреса не опитується, доки не знадобиться.",
     serversSubtitle: "Сервери Electrum для {coin} — сервер гаманця, активні огляди та холодний резерв. Стан спостерігається лише за реальним трафіком; резервні сервери не опитуються, доки не будуть задіяні.",
     healthyCount: "{healthy} / {total} справні",
     roleWallet: "гаманець",
@@ -719,6 +769,7 @@ export const uk: Bundle = {
       youLocked: "ви заблокували",
       theyLocked: "вони заблокували",
       funding: "Фінансування",
+      contract: "Контракт свопу",
       received: "Отримано",
       refunded: "Повернено",
       pending: "ще не в ланцюзі",
@@ -736,11 +787,16 @@ export const uk: Bundle = {
     total: "Комісії загалом: близько {give} + {get}",
     details: "Показати деталі",
     hideDetails: "Сховати деталі",
+    accountSide: "{sym} · сплачується в {coin}",
   },
   funds: {
     checking: "Перевірка коштів…",
     insufficient:
       "Недостатньо {sym} для фінансування цього свопу — потрібно ~{need} {sym} (сума + комісія фінансування), у гаманці є {have} {sym}.",
+    gasNote:
+      "Мережеві комісії на боці {sym} сплачуються в {gas} з вашого гаманця (у ньому {have} {gas}).",
+    gasShort:
+      "Недостатньо {gas} для торгівлі {sym}: своп вимагає, щоб у вашому гаманці було близько {need} {gas} на мережеві комісії, а в ньому {have} {gas}. Спершу надішліть {gas} на свою адресу {sym}.",
   },
   wizard: {
     back: "Назад",

@@ -12,6 +12,7 @@ import { useApp } from "../AppContext";
 import { useT } from "../i18n";
 import { useTakeConfirm } from "../hooks/useTakeConfirm";
 import { decodeSlipForDisplay, looksLikeSlip } from "../format-slip";
+import { fmtBare } from "../format";
 
 export default function PrivateReceiveScreen() {
   const { log, coins, symOf } = useApp();
@@ -89,7 +90,8 @@ export default function PrivateReceiveScreen() {
                 {t("takeSlip.previewLabel")}
               </Typography>
               <Typography sx={{ fontFamily: "monospace", fontSize: 13 }}>
-                {preview.body.get_amount} {symOf(preview.body.get_asset)} → {preview.body.give_amount}{" "}
+                {fmtBare(preview.body.get_amount, preview.body.get_asset)} {symOf(preview.body.get_asset)} →{" "}
+                {fmtBare(preview.body.give_amount, preview.body.give_asset)}{" "}
                 {symOf(preview.body.give_asset)}
               </Typography>
             </Box>

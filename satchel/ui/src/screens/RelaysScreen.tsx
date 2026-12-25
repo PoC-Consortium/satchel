@@ -6,7 +6,7 @@ import { useApp } from "../AppContext";
 import { useNavigate } from "../ui/nav";
 import { useT } from "../i18n";
 import { EmptyState } from "../components/StatusViews";
-import { formatBytes, uptimeSince } from "../format";
+import { formatBytes, isAccountCoin, uptimeSince } from "../format";
 import { C } from "../theme";
 import type { RelayStatus, ServerStatus } from "../api/types";
 
@@ -67,6 +67,7 @@ export default function RelaysScreen() {
         <ServersTab
           coinId={active}
           coinName={serverCoins.find((c) => c.id === active)?.display_name ?? active}
+          account={isAccountCoin(active)}
         />
       )}
     </Box>
@@ -223,7 +224,7 @@ function RelayRow({ r, last }: { r: RelayStatus; last: boolean }) {
         </Typography>
         {/* latency */}
         <Typography sx={{ flex: "none", width: 64, textAlign: "right", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-          {r.latency_ms != null ? t("relays.ms", { ms: r.latency_ms }) : "—"}
+          {r.latency_ms != null ? t("relays.ms", { ms: Math.round(r.latency_ms) }) : "—"}
         </Typography>
         {/* uptime */}
         <Typography sx={{ flex: "none", width: 72, textAlign: "right", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
@@ -236,7 +237,7 @@ function RelayRow({ r, last }: { r: RelayStatus; last: boolean }) {
 
 // ---- Electrum servers per coin (issue #100) ---------------------------------
 
-function ServersTab({ coinId, coinName }: { coinId: string; coinName: string }) {
+function ServersTab({ coinId, coinName, account }: { coinId: string; coinName: string; account: boolean }) {
   const t = useT();
   const [rows, setRows] = useState<ServerStatus[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -273,7 +274,7 @@ function ServersTab({ coinId, coinName }: { coinId: string; coinName: string }) 
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
         <Typography sx={{ flex: 1, minWidth: 0, color: "text.secondary", fontSize: 13 }}>
-          {t("relays.serversSubtitle", { coin: coinName })}
+          {t(account ? "relays.endpointsSubtitle" : "relays.serversSubtitle", { coin: coinName })}
         </Typography>
         {total > 0 && (
           <Typography sx={{ fontSize: 13, color: healthy > 0 ? "success.main" : "warning.main", fontWeight: 600 }}>
@@ -387,7 +388,7 @@ function ServerRow({ r, last }: { r: ServerStatus; last: boolean }) {
         </Typography>
         {/* latency */}
         <Typography sx={{ flex: "none", width: 64, textAlign: "right", fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-          {r.latency_ms != null ? t("relays.ms", { ms: r.latency_ms }) : "—"}
+          {r.latency_ms != null ? t("relays.ms", { ms: Math.round(r.latency_ms) }) : "—"}
         </Typography>
       </Box>
     </Tooltip>

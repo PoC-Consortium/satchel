@@ -31,8 +31,14 @@ import {
   baseQuote,
   canonicalAmount,
   decimalSeparator,
+  decimalsOf,
+  denomFor,
   denomLabel,
   denomUnitSats,
+  fractionDigits,
+  isAccountCoin,
+  toUnits,
+  unitsOf,
   DENOMS,
   fmtBare,
   fmtCash,
@@ -48,7 +54,7 @@ import {
   type Denom,
 } from "../format";
 import FeePreview from "./FeePreview";
-import { LockFundsGate } from "./InsufficientFunds";
+import { GasNotice, LockFundsGate } from "./InsufficientFunds";
 import { C } from "../theme";
 
 // Timelock presets — raw T1/T2 hours are too low-level (and dangerous) to ask a
@@ -77,6 +83,12 @@ const TTL_LABEL_KEY: Record<number, string> = {
 // The Corkboard persists its selected pair here; the form defaults to it so you
 // land on the pair you were just looking at.
 const CORKBOARD_PAIR_KEY = "satchel.corkboard.pair";
+/** Which of two coins is a token on a contract chain (for offerProtocols). */
+const accountSides = (a: { kind?: string }, b: { kind?: string }) => ({
+  give: a.kind === "account",
+  get: b.kind === "account",
+});
+
 // localStorage key the Corkboard denom (useDenom) persists under — we read it to
 // decide whether to honour it or fall back to our per-base default.
 const CORKBOARD_DENOM_KEY = "satchel.denom";
@@ -127,7 +139,7 @@ export default function OfferForm({
       for (let j = i + 1; j < configured.length; j++) {
         const a = configured[i];
         const b = configured[j];
-        if (!offerProtocols(a.capabilities, b.capabilities).preferred) continue;
+        if (!offerProtocols(a.capabilities, b.capabilities, accountSides(a, b)).preferred) continue;
         const { base, quote } = baseQuote(a.id, b.id);
         opts.push({ key: pairKey(a.id, b.id), base, quote });
       }
@@ -147,7 +159,7 @@ export default function OfferForm({
   // Price unit is the SAME shared preference the Corkboard uses (useDenom) — the
   // form always mirrors it, so the two can never drift. We only SEED it (below)
   // when it was never chosen, from our per-base default.
-  const { denom, setDenom } = useDenom();
+  const { denom: denomPref, setDenom } = useDenom();
   const onDenom = (d: Denom) => setDenom(d);
   const [proto, setProto] = useState<string | null>(null); // explicit override
   const [term, setTerm] = useState<Term>("medium");
@@ -169,6 +181,8 @@ export default function OfferForm({
   const pair = useMemo(() => pairs.find((p) => p.key === pairKeySel), [pairs, pairKeySel]);
   const base = pair?.base ?? "";
   const quote = pair?.quote ?? "";
+  // The sub-unit choice is a Bitcoin-family convention; a token is priced whole.
+  const denom = denomFor(denomPref, quote);
   // Bind the sidebar Cashrate entry to this form's quote coin (issue #56).
   useFxContext(quote);
 
@@ -192,7 +206,7 @@ export default function OfferForm({
       for (const c of configured) {
         try {
           const r = await rpc<{ balance_sat: number }>("getbalance", [c.id]);
-          if (alive) setBalances((b) => ({ ...b, [c.id]: fmtBare(r.balance_sat) }));
+          if (alive) setBalances((b) => ({ ...b, [c.id]: fmtBare(r.balance_sat, c.id) }));
         } catch {
           /* node maybe down — leave blank */
         }
@@ -212,13 +226,13 @@ export default function OfferForm({
   const priceNum = parseAmount(price);
   // quote sats = baseCoin × (quote-sats per base-coin); price is in `denom` units.
   const quoteSats =
-    baseNum > 0 && priceNum > 0 ? Math.round(baseNum * priceNum * denomUnitSats(denom)) : 0;
-  const baseSats = baseNum > 0 ? Math.round(baseNum * 1e8) : 0;
+    baseNum > 0 && priceNum > 0 ? Math.round(baseNum * priceNum * denomUnitSats(denom, quote)) : 0;
+  const baseSats = baseNum > 0 ? toUnits(baseNum, base) : 0;
   // The raw quote-per-base in whole quote coin, for the "= 0.0000043 BTC/BTCX" hint.
-  const rawPriceCoin = priceNum > 0 ? (priceNum * denomUnitSats(denom)) / 1e8 : 0;
+  const rawPriceCoin = priceNum > 0 ? (priceNum * denomUnitSats(denom, quote)) / unitsOf(quote) : 0;
 
-  const giveStr = side === "sell" ? canonicalAmount(baseAmt) : fmtBare(quoteSats);
-  const wantStr = side === "sell" ? fmtBare(quoteSats) : canonicalAmount(baseAmt);
+  const giveStr = side === "sell" ? canonicalAmount(baseAmt) : fmtBare(quoteSats, quote);
+  const wantStr = side === "sell" ? fmtBare(quoteSats, quote) : canonicalAmount(baseAmt);
   const giveSat = side === "sell" ? baseSats : quoteSats;
   const wantSat = side === "sell" ? quoteSats : baseSats;
 
@@ -250,13 +264,20 @@ export default function OfferForm({
   const baseCaps = useMemo(() => configured.find((c) => c.id === base)?.capabilities, [configured, base]);
   const quoteCaps = useMemo(() => configured.find((c) => c.id === quote)?.capabilities, [configured, quote]);
   const { options: protoOptions, preferred } = useMemo(
-    () => (base && quote ? offerProtocols(baseCaps, quoteCaps) : { options: [], preferred: null }),
+    () =>
+      base && quote
+        ? offerProtocols(baseCaps, quoteCaps, { give: isAccountCoin(base), get: isAccountCoin(quote) })
+        : { options: [], preferred: null },
     [baseCaps, quoteCaps, base, quote],
   );
   const effProto = proto && protoOptions.includes(proto) ? proto : preferred;
   const protoLabel = (p: string) => (p === PROTOCOL_V2 ? t("coins.protoPrivate") : t("makeOffer.protoStandard"));
 
-  const valid = !!base && !!quote && !legDown && baseNum > 0 && quoteSats > 0 && !!effProto;
+  // More fraction digits than the coin has would be refused by the engine
+  // (a token counts in fewer than Bitcoin's eight): say so in the field.
+  const tooFine = fractionDigits(baseAmt) > decimalsOf(base);
+  const valid =
+    !!base && !!quote && !legDown && baseNum > 0 && quoteSats > 0 && !!effProto && !tooFine;
 
   const unitLabel = quote ? denomLabel(quote, symOf(quote), denom) : "";
 
@@ -323,6 +344,7 @@ export default function OfferForm({
           </Box>
           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("makeOffer.note")}</Typography>
           <FeePreview giveCoin={giveCoin} getCoin={wantCoin} />
+          <GasNotice pair={[giveCoin, wantCoin]} />
           <LockFundsGate lockCoin={giveCoin} otherCoin={wantCoin} amountSat={giveSat} />
         </Box>
       ),
@@ -389,8 +411,11 @@ export default function OfferForm({
         inputMode="decimal"
         autoComplete="off"
         slotProps={{ input: { endAdornment: <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{symOf(base)}</Typography> } }}
+        error={tooFine}
         helperText={
-          base
+          tooFine
+            ? t("makeOffer.tooManyDecimals", { sym: symOf(base), n: decimalsOf(base) })
+            : base
             ? balances[base] !== undefined
               ? t("makeOffer.balance", { amt: balances[base], sym: symOf(base) })
               : t("makeOffer.balanceLoading")
@@ -411,8 +436,8 @@ export default function OfferForm({
             inputMode="decimal"
             autoComplete="off"
           />
-          <Select size="small" value={denom} onChange={(e) => onDenom(e.target.value as Denom)} sx={{ minWidth: 96 }}>
-            {DENOMS.map((d) => (
+          <Select size="small" value={denom} disabled={denomFor("sat", quote) !== "sat"} onChange={(e) => onDenom(e.target.value as Denom)} sx={{ minWidth: 96 }}>
+            {DENOMS.filter((d) => denomFor(d, quote) === d).map((d) => (
               <MenuItem key={d} value={d}>
                 {quote ? denomLabel(quote, symOf(quote), d) : d}
               </MenuItem>

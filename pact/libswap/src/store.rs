@@ -139,6 +139,13 @@ pub struct SwapRecord {
     /// redeemed by the counterparty. Refunded is terminal, not a recovery of funds.
     #[serde(default)]
     pub settlement_loss: bool,
+    /// The transaction with which WE locked an account leg (a contract call,
+    /// not an output: the `htlc_*` pointers stay empty for such a leg). For
+    /// display only; the lock itself is found by its terms. Absent when the
+    /// lock was adopted from the chain (a crash before this was written, a
+    /// takeover) and for the counterparty's lock.
+    #[serde(default)]
+    pub account_lock_txid: Option<String>,
 }
 
 /// One party's durable view of one **v2** (adaptor) swap (spec v2 §9).
@@ -1316,6 +1323,7 @@ mod tests {
             adopted: false,
             settled: false,
             settlement_loss: false,
+            account_lock_txid: None,
         }
     }
 

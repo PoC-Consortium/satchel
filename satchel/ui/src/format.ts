@@ -14,19 +14,75 @@ import type {
 } from "./api/types";
 import { tr } from "./i18n";
 
-/** sats → bare decimal string, trailing zeros trimmed (keeps one after the dot). */
-export const fmtBare = (n: number): string =>
-  (n / 1e8).toFixed(8).replace(/0+$/, "").replace(/\.$/, ".0");
+// ---- decimals per coin ------------------------------------------------------
+// Every amount is an integer count of the coin's smallest unit. For the
+// Bitcoin family that is the satoshi (8 decimals); a token counts in its own
+// (USDT: 6). The coin list (`listcoins`) says which, and is recorded here so
+// plain helpers can scale an amount by its coin id. Unknown coin: 8.
+
+const _decimals: Record<string, number> = {};
+const _kinds: Record<string, string> = {};
+const _symbols: Record<string, string> = {};
+
+/** Record what `listcoins` says about each coin (called on every refresh). */
+export function setCoinMeta(
+  coins: { id: string; decimals?: number; kind?: string; symbol?: string }[],
+): void {
+  for (const c of coins) {
+    if (c.symbol) _symbols[c.id] = c.symbol;
+    if (typeof c.decimals === "number") _decimals[c.id] = c.decimals;
+    if (c.kind) _kinds[c.id] = c.kind;
+  }
+}
+
+/** A coin's ticker symbol ("USDT" for `usdt-tron`); the id in capitals when
+ *  the coin list has not named it. */
+export const symbolFor = (coin?: string): string =>
+  (coin ? _symbols[coin] : undefined) ?? String(coin ?? "?").toUpperCase();
+
+/** Decimal places of a coin's amounts (8 when unknown). */
+export const decimalsOf = (coin?: string): number => (coin ? _decimals[coin] : undefined) ?? 8;
+
+/** Smallest units in one whole coin. */
+export const unitsOf = (coin?: string): number => 10 ** decimalsOf(coin);
+
+/** An account coin (a token on a contract chain, e.g. USDT on TRON) as
+ *  opposed to a Bitcoin-family coin. */
+export const isAccountCoin = (coin?: string): boolean => !!coin && _kinds[coin] === "account";
+
+/** A typed amount in whole coins → the coin's smallest units. */
+export const toUnits = (amount: number, coin?: string): number => Math.round(amount * unitsOf(coin));
+
+/** How many fraction digits a typed amount has ("1.25" → 2). */
+export function fractionDigits(s: string): number {
+  const i = s.trim().search(/[.,]/);
+  return i < 0 ? 0 : s.trim().length - i - 1;
+}
+
+/** smallest units → bare decimal string, trailing zeros trimmed (keeps one
+ *  after the dot). `coin` picks the scale (8 decimals when omitted). */
+export const fmtBare = (n: number, coin?: string): string =>
+  (n / unitsOf(coin)).toFixed(decimalsOf(coin)).replace(/0+$/, "").replace(/\.$/, ".0");
 
 /** sats → coin amount with ALWAYS 8 fraction digits (e.g. "0.00100000"), for
  *  fee displays where the full precision should be visible and not trimmed.
  *  Locale-aware separator + no grouping, matching the sat/vB rate line. */
-export const fmtFee = (n: number): string =>
+export const fmtFee = (n: number, coin?: string): string =>
   new Intl.NumberFormat(undefined, {
-    minimumFractionDigits: 8,
-    maximumFractionDigits: 8,
+    minimumFractionDigits: decimalsOf(coin),
+    maximumFractionDigits: decimalsOf(coin),
     useGrouping: false,
-  }).format(n / 1e8);
+  }).format(n / unitsOf(coin));
+
+/** A fee paid in an account chain's own coin (TRON: sun → TRX), with as many
+ *  fraction digits as carry information, at most three. */
+export const fmtNative = (n: number, decimals = 6): string =>
+  new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(n / 10 ** decimals);
+
+/** The same amount written like a wallet balance ([`fmtBare`]: a dot, no
+ *  grouping), for where it stands next to one. */
+export const fmtNativeBare = (n: number, decimals = 6): string =>
+  (n / 10 ** decimals).toFixed(3).replace(/\.?0+$/, "");
 
 /** A decimal sat/vB feerate at the estimator's full sat/kvB resolution:
  *  locale separator, up to 3 fraction digits, trailing zeros trimmed —
@@ -35,8 +91,8 @@ export const fmtFeeRate = (rate: number): string =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(rate);
 
 /** sats → "1.5 POCX" style with the asset symbol appended. */
-export const fmtAmt = (n: number, asset: string): string =>
-  `${fmtBare(n)} ${String(asset).toUpperCase()}`;
+export const fmtAmt = (n: number, asset: string, coin?: string): string =>
+  `${fmtBare(n, coin)} ${String(asset).toUpperCase()}`;
 
 // ---- locale-aware amount entry --------------------------------------------
 // Amount fields accept ONLY digits and the SYSTEM locale's decimal separator
@@ -103,7 +159,8 @@ export function canonicalAmount(s: string): string {
 
 /** sats → bare decimal string in the SYSTEM locale (decimal separator swapped),
  *  for read-only computed amounts shown next to locale-aware inputs. */
-export const fmtBareLocale = (n: number): string => fmtBare(n).replace(".", decimalSeparator());
+export const fmtBareLocale = (n: number, coin?: string): string =>
+  fmtBare(n, coin).replace(".", decimalSeparator());
 
 // ---- offer protocol selection (mirrors engine::board_offer_protocol) -------
 // A maker may pin a swap protocol on an offer; the board carries it in the offer
@@ -122,7 +179,15 @@ export const PROTOCOL_V2 = "pact-htlc-v2";
 export function offerProtocols(
   give: Capabilities | undefined,
   get: Capabilities | undefined,
+  account?: { give: boolean; get: boolean },
 ): { options: string[]; preferred: string | null } {
+  // A token on a contract chain swaps by the classic hashlock only, and only
+  // against a coin that can carry one (mirrors Engine::account_pairs).
+  if (account?.give || account?.get) {
+    const other = account.give ? get : give;
+    const ok = account.give !== account.get && !!other?.cltv;
+    return { options: ok ? [PROTOCOL_V1] : [], preferred: ok ? PROTOCOL_V1 : null };
+  }
   // v1 HTLC needs only CLTV on both legs — the engine wraps the script in
   // P2WSH where the chain has SegWit and in classic P2SH where it doesn't.
   // Mirrors libswap registry::protocols_for.
@@ -226,11 +291,12 @@ export const pairKey = (a: string, b: string): string => [a, b].sort().join("|")
 // stable base (the thing being priced) and quote (the unit of price). Rule:
 // the higher-ranked coin is the quote; price = quote per 1 base. PoCX sits
 // lowest, so PoCX markets read "PoCX in BTC" — the question a holder asks.
+// A dollar token ranks highest: against it every coin reads as its dollar price.
 
 /** Quote priority, low → high rank. Higher rank wins the quote slot. Coins not
  *  listed rank below all of these (so a known major stays the quote against an
  *  unknown), with ties broken alphabetically for determinism. */
-const QUOTE_PRIORITY = ["btcx", "doge", "ltc", "btc"];
+const QUOTE_PRIORITY = ["btcx", "doge", "ltc", "btc", "usdt-tron"];
 
 export const quoteRank = (coinId: string): number => QUOTE_PRIORITY.indexOf(coinId);
 
@@ -250,7 +316,8 @@ export interface BookEntry {
   priceKey: string;
   /** numeric quote-per-base, for sorting and display. */
   price: number;
-  /** base-coin size in sats (what the level's depth bar measures). */
+  /** base-coin size in the base coin's smallest units (what the level's
+   *  depth bar measures). */
   sizeSat: number;
 }
 
@@ -284,7 +351,9 @@ export function bookEntry(b: OfferBody, base: string, quote: string): BookEntry 
   const n = Math.round(numSat);
   const d = Math.round(denSat);
   const g = gcd(n, d) || 1;
-  return { side, priceKey: `${n / g}/${d / g}`, price: numSat / denSat, sizeSat };
+  // Whole quote coins per whole base coin: each side in its own decimals.
+  const price = numSat / unitsOf(quote) / (denSat / unitsOf(base));
+  return { side, priceKey: `${n / g}/${d / g}`, price, sizeSat };
 }
 
 /** Format a quote-per-base price with enough significant figures to be exact,
@@ -333,7 +402,7 @@ export function offerCash(
         ];
   for (const l of legs) {
     const r = rateOf(l.coin);
-    if (r != null) return (l.sat / 1e8) * r;
+    if (r != null) return (l.sat / unitsOf(l.coin)) * r;
   }
   return null;
 }
@@ -385,13 +454,21 @@ export const DENOMS: Denom[] = ["coin", "milli", "micro", "sat"];
 /** sats in one unit of each denomination (coin = 1e8 sats). */
 const DENOM_SATS: Record<Denom, number> = { coin: 1e8, milli: 1e5, micro: 1e2, sat: 1 };
 
-/** Sats in one unit of denomination `d`. For converting a price/amount typed in
- *  a chosen denom back to exact sats (offer form's unit'd price field). */
-export const denomUnitSats = (d: Denom): number => DENOM_SATS[d];
+/** The denomination that applies to `coin`: the sub-units (m-, µ-, sat) are a
+ *  Bitcoin-family convention; any other coin is always shown whole. */
+export const denomFor = (d: Denom, coin?: string): Denom =>
+  decimalsOf(coin) === 8 && !isAccountCoin(coin) ? d : "coin";
+
+/** Smallest units of `coin` in one unit of denomination `d`. For converting a
+ *  price/amount typed in a chosen denom back to exact units (offer form's
+ *  unit'd price field). */
+export const denomUnitSats = (d: Denom, coin?: string): number =>
+  denomFor(d, coin) === "coin" ? unitsOf(coin) : DENOM_SATS[d];
 
 /** Per-coin unit label. BTC uses the familiar bits/sat names; other coins fall
  *  back to m-/µ- prefixes on their symbol (atomic unit shown as "sat"). */
 export function denomLabel(coinId: string, sym: string, d: Denom): string {
+  d = denomFor(d, coinId);
   const btc = coinId === "btc";
   if (d === "coin") return sym;
   if (d === "milli") return "m" + sym;
@@ -400,24 +477,25 @@ export function denomLabel(coinId: string, sym: string, d: Denom): string {
 }
 
 /** A sats amount as a bare number string in the chosen denomination. */
-export function fmtDenom(sats: number, d: Denom): string {
-  const v = sats / DENOM_SATS[d];
+export function fmtDenom(sats: number, d: Denom, coin?: string): string {
+  d = denomFor(d, coin);
+  const v = sats / denomUnitSats(d, coin);
   // Locale-aware (decimal separator + grouping): sat is a grouped integer, finer
   // units keep up to 8 fraction digits with trailing zeros trimmed by Intl.
   return new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: d === "sat" ? 0 : 8,
+    maximumFractionDigits: d === "sat" ? 0 : Math.min(8, decimalsOf(coin)),
   }).format(v);
 }
 
 /** A quote-per-base price (in whole quote coin) re-expressed in denomination d
  *  of the quote, then formatted. e.g. 0.0000436 BTC/PoCX → "4,360" in sat. */
-export function fmtPriceDenom(price: number, d: Denom): string {
-  return fmtPrice(price * (1e8 / DENOM_SATS[d]));
+export function fmtPriceDenom(price: number, d: Denom, coin?: string): string {
+  return fmtPrice(price * (1e8 / DENOM_SATS[denomFor(d, coin)]));
 }
 
 export const commas = (n: number | undefined): string => Number(n ?? 0).toLocaleString();
 
-export const COIN_GLYPH: Record<string, string> = { btc: "₿", btcx: "◈" };
+export const COIN_GLYPH: Record<string, string> = { btc: "₿", btcx: "◈", "usdt-tron": "₮" };
 export const glyph = (c: { id: string; symbol?: string }): string =>
   COIN_GLYPH[c.id] || (c.symbol || "?").slice(0, 1);
 

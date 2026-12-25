@@ -104,9 +104,12 @@ function CoinHealth({ c }: { c: CoinInfo }) {
   // Show HOW the coin connects (rc10): Electrum for a nodeless coin, node RPC
   // otherwise — the header is the one place the connection kind is always in
   // view. Only meaningful once configured (ok/err), not for "not set up".
-  const via = c.nodeless ? t("header.viaElectrum") : t("header.viaNode");
+  const account = c.kind === "account";
+  const via = account ? t("header.viaEndpoint") : c.nodeless ? t("header.viaElectrum") : t("header.viaNode");
   const title = ok
-    ? t("header.coinOk", { name: c.display_name, via, tip: commas(c.tip_height) })
+    ? account
+      ? t("header.coinOkPlain", { name: c.display_name, via })
+      : t("header.coinOk", { name: c.display_name, via, tip: commas(c.tip_height) })
     : err
       ? t("header.coinError", { name: c.display_name, via, status: c.status ?? "error" })
       : t("header.coinUnconfigured", { name: c.display_name });

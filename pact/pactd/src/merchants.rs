@@ -754,6 +754,7 @@ mod tests {
             adopted: false,
             settled: false,
             settlement_loss: false,
+            account_lock_txid: None,
         }
     }
 

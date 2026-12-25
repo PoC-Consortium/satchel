@@ -58,6 +58,7 @@ export const ro: Bundle = {
     pricePlaceholder: "preț unitar",
     balance: "Sold: {amt} {sym}",
     balanceLoading: "Sold: …",
+    tooManyDecimals: "{sym} are cel mult {n} zecimale.",
     noCoins: "Nicio monedă configurată",
     legDown: "Una dintre aceste monede nu este conectată — verific-o în Setări → Monede înainte de a posta.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const ro: Bundle = {
     coinUnconfigured: "{name} — neconfigurat",
     viaNode: "nod RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "endpoint de rețea",
+    coinOkPlain: "{name} — conectat · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relay-uri Nostr — {up}/{total} conectate",
     relaysDown: "Relay-uri Nostr — niciunul din {total} conectat",
@@ -389,6 +392,7 @@ export const ro: Bundle = {
     noPairs: "Nicio pereche disponibilă.",
     notSetUp: "Neconfigurat",
     connectedTip: "Conectat · tip {tip}",
+    connectedPlain: "Conectat",
     connError: "Eroare de conexiune",
     setUp: "Configurează",
     editConnection: "Editează conexiunea",
@@ -416,6 +420,23 @@ export const ro: Bundle = {
     checking: "Se verifică nodul…",
     genesisOk: "Genesis se potrivește — acesta este lanțul corect",
     genesisDetail: "înălțime tip {tip} · genesis {hash}…",
+    endpointOk: "Rețeaua corectă — tokenul și contractul de swap sunt acolo",
+    endpointDetail: "bloc {tip}",
+    setupIntroAccount:
+      "{sym} este un token: se ajunge la el printr-o adresă publică a rețelei lui, fără nod și fără portofel de configurat. Portofelul tău {sym} este o singură adresă pe seed-ul tău Pact. Taxele de rețea se plătesc acolo în {gas}, așa că aceeași adresă are nevoie și de puțin {gas}. Înainte de a salva orice, adresa este verificată: trebuie să deservească rețeaua corectă și să cunoască tokenul.",
+    endpointUrlsLabel: "Adresă de rețea (una pe linie)",
+    endpointUrlsHelp:
+      "Începe cu https:// (sau http:// pentru propriul tău nod). Adaugă mai multe, administrate de operatori diferiți: cel mult trei își împart munca, restul sunt rezerve care intervin când una cade.",
+    endpointNeedUrl: "Introdu cel puțin o adresă de rețea (https://…).",
+    endpointBadUrl: "O adresă de rețea trebuie să înceapă cu http:// sau https:// — primit: {url}",
+    validateEndpoint: "Verifică adresa",
+    capContract: "Contract de token",
+    capContractTip:
+      "{sym} este blocat într-un contract pe propria rețea pe durata unui swap. Se tranzacționează cu monede care își pot susține partea cu un swap Standard.",
+    connEndpointLocal: "Endpoint (local)",
+    connEndpointRemote: "Endpoint (public)",
+    connEndpointTip:
+      "Se ajunge la ea prin adresa HTTP a rețelei. Portofelul este o singură adresă pe seed-ul tău Pact.",
     genesisBad: "Respins — nu se salvează",
     errorShort: "eroare",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const ro: Bundle = {
     walletDefaultHint:
       "Niciun portofel setat pentru această monedă, deci RPC-urile folosesc portofelul implicit al nodului. Setează unul în Setări → Monede pentru a limita fiecare apel la un portofel specific.",
     balanceLabel: "Sold {symbol}",
+    accountSeedHint:
+      "Portofelul tău {sym} este o singură adresă derivată din seed-ul tău Pact. Restaurarea seed-ului îl restaurează.",
+    gasLine: "{amt} {gas} pentru taxe",
+    gasTip:
+      "Taxele de rețea pentru {sym} se plătesc în {gas} de pe aceeași adresă. Un swap cere ca adresa să dețină aproximativ {need} {gas}; costul real al unui swap este mult mai mic.",
+    gasShortTip:
+      "Nu este suficient {gas} pentru a tranzacționa {sym}: un swap cere ca adresa să dețină aproximativ {need} {gas} pentru taxele de rețea. Trimite {gas} la adresa acestui portofel (Primește).",
+    sendGas: "Trimite {gas}",
+    receiveIntroAccount:
+      "Aceasta este singura ta adresă {sym}. Nu se schimbă. {gas} care plătește taxele de rețea se primește pe aceeași adresă.",
+    accountFee: "Taxă de rețea estimată: ~{fee} {gas}, plătită din {gas}-ul acestui portofel.",
+    accountNoGas:
+      "Acest portofel deține prea puțin {gas} pentru a plăti un transfer de {sym}. Alimentează mai întâi cu {gas}.",
+    accountSending: "Se trimite — se așteaptă confirmarea rețelei…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "portofel pe seed-ul Pact",
     pactSeedHint:
@@ -572,6 +607,19 @@ export const ro: Bundle = {
     activityPending: "în așteptare",
     activitySent: "Trimis",
     activityReceived: "Primit",
+    activityWhat: "Ce",
+    activityAmountPlain: "Sumă",
+    activityFeeIn: "Taxă ({gas})",
+    activityWith: "De la / către",
+    activitySwapLock: "Blocat pentru un swap",
+    activitySwapClaim: "Primit dintr-un swap",
+    activitySwapRefund: "Rambursat dintr-un swap",
+    activitySwapIn: "Din contractul de swap",
+    activityApprove: "Autorizare pentru swap",
+    activityCall: "Apel de contract",
+    activityFailed: "eșuat",
+    activityNoIndex: "Niciuna dintre adresele de rețea configurate pentru {sym} nu păstrează un istoric al tranzacțiilor, așa că aici nu este nimic de afișat. Soldurile și swap-urile nu au nevoie de el.",
+    activitySource: "Această listă provine de la o singură adresă de rețea și are doar rol informativ. Soldurile și swap-urile sunt verificate la mai multe.",
     bump: "Mărește",
     bumpHint: "Plătește o taxă mai mare ca această tranzacție în așteptare să se confirme mai repede (RBF).",
     bumpTitle: "Mărește taxa ({sym})",
@@ -643,6 +691,8 @@ export const ro: Bundle = {
   relays: {
     title: "Rețea",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Adrese de rețea pentru {coin}: cel mult trei duc traficul, restul sunt rezerve. Starea se observă doar din traficul real; o rezervă nu este contactată până nu este nevoie de ea.",
     serversSubtitle: "Servere Electrum pentru {coin} — serverul portofelului, vederile active și rezervele reci. Starea se observă doar din traficul real; serverele de rezervă nu sunt contactate până nu sunt promovate.",
     healthyCount: "{healthy} / {total} sănătoase",
     roleWallet: "portofel",
@@ -719,6 +769,7 @@ export const ro: Bundle = {
       youLocked: "tu ai blocat",
       theyLocked: "ei au blocat",
       funding: "Finanțare",
+      contract: "Contract de swap",
       received: "Primit",
       refunded: "Rambursat",
       pending: "încă nu este on-chain",
@@ -736,11 +787,16 @@ export const ro: Bundle = {
     total: "Comisioane totale: circa {give} + {get}",
     details: "Arată detaliile",
     hideDetails: "Ascunde detaliile",
+    accountSide: "{sym} · plătit în {coin}",
   },
   funds: {
     checking: "Se verifică fondurile…",
     insufficient:
       "Insuficient {sym} pentru a finanța acest swap — ai nevoie de ~{need} {sym} (sumă + comision de finanțare), portofelul are {have} {sym}.",
+    gasNote:
+      "Taxele de rețea de pe partea {sym} se plătesc în {gas} din portofelul tău (deține {have} {gas}).",
+    gasShort:
+      "Nu este suficient {gas} pentru a tranzacționa {sym}: un swap cere ca portofelul tău să dețină aproximativ {need} {gas} pentru taxele de rețea, iar el deține {have} {gas}. Trimite mai întâi {gas} la adresa ta {sym}.",
   },
   wizard: {
     back: "Înapoi",

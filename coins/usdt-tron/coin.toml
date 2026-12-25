@@ -1,0 +1,44 @@
+# USDT on TRON (TRC-20) — account-chain coin pack TEMPLATE.
+#
+# NOT shipped: it is deliberately absent from coins/index.toml, and account
+# coins are not yet wired into the runtime registry/resolver/engine dispatch
+# (that is the P2/P3 build; see docs/design/usdt-tron.md). This file is the
+# reference for the `kind = "tron-trc20"` schema read by
+# pact-coins::account::parse_account_pack, and the shape a pack takes once the
+# family adapter lands.
+#
+# Safety-critical fields (decimals, token_contract, htlc_contract, chain_id,
+# finality_rule, locktime_skew_secs) are claims about consensus and are bound
+# into the token fingerprint (spec/protocol-tron.md §7). The htlc_contract MUST
+# be the audited, pinned PactHtlcTrc20 deployment on that network.
+# Source/date of each value belongs in a comment here, as the UTXO packs do.
+
+pack_version = 1
+kind = "tron-trc20"
+coin_id = "usdt-tron"
+display_name = "Tether USD (TRON)"
+symbol = "USDT"
+decimals = 6                        # USDT on TRON is 6 decimals, NOT 8
+bip32_coin_type = 195               # SLIP-44 TRX
+icon = "icon.svg"
+
+[mainnet]
+chain_id = "0x2b6653dc"             # TRON mainnet chain id (728126428)
+token_contract = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"   # USDT (official)
+htlc_contract = "TBD-AUDITED-MAINNET-DEPLOYMENT"        # pin after audit + deploy
+finality_rule = "solid-block"       # DPoS: irreversible once solidified (~19 blocks)
+locktime_skew_secs = 120            # SR block.timestamp leeway; widens §7.4 margins
+
+[testnet]                           # Nile
+chain_id = "0xcd8690dc"             # Nile chain id (3448148188)
+token_contract = "TBD-NILE-USDT"    # choose/point at a Nile test token
+htlc_contract = "TBD-NILE-DEPLOYMENT"
+finality_rule = "solid-block"
+locktime_skew_secs = 120
+
+# connection (app concern, ignored by the engine parser): default endpoints the
+# coin-setup form pre-fills — TronGrid by default, plus optional own java-tron.
+[mainnet.connection]
+trongrid = ["https://api.trongrid.io"]
+[testnet.connection]
+trongrid = ["https://nile.trongrid.io", "https://api.nileex.io"]

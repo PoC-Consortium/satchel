@@ -186,6 +186,9 @@ impl ChainBackend for BdkWalletBackend {
 
     fn fee_rate_for(&self, conf_target: u16, _conservative: bool) -> Result<u64> {
         // Electrum has no economical/conservative mode distinction.
+        if let Some(kvb) = crate::chain::test_feerate_kvb(self.params().network) {
+            return Ok(kvb / 1000);
+        }
         self.chain().fee_rate_for(conf_target)
     }
 
@@ -193,6 +196,9 @@ impl ChainBackend for BdkWalletBackend {
         // Delegate to the Electrum chain's PRECISE sat/kvB estimate (not the
         // integer-rounded trait default) — the funding nurse prices its RBF off
         // this, and the field-stranded funding was on this bdk/Electrum path.
+        if let Some(kvb) = crate::chain::test_feerate_kvb(self.params().network) {
+            return Ok(kvb);
+        }
         self.chain().fee_rate_for_kvb(conf_target)
     }
 

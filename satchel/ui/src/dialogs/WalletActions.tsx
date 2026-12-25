@@ -34,6 +34,7 @@ import {
   fmtFeeRate,
   isActive,
   parseAmount,
+  toUnits,
   sanitizeAmountInput,
 } from "../format";
 import { C } from "../theme";
@@ -71,7 +72,11 @@ export function ReceiveDialog({ coin, onClose }: { coin: CoinInfo; onClose: () =
       <DialogTitle>{t("wallets.receiveTitle", { sym: coin.symbol })}</DialogTitle>
       <DialogContent>
         <DialogContentText sx={{ mb: 2 }}>
-          {coin.nodeless ? t("wallets.receiveIntro") : t("wallets.receiveIntroRpc")}
+          {coin.kind === "account"
+            ? t("wallets.receiveIntroAccount", { sym: coin.symbol, gas: coin.gas_symbol ?? "" })
+            : coin.nodeless
+              ? t("wallets.receiveIntro")
+              : t("wallets.receiveIntroRpc")}
         </DialogContentText>
         {err ? (
           <Alert icon={false} variant="outlined" severity="error">
@@ -134,9 +139,11 @@ export function ReceiveDialog({ coin, onClose }: { coin: CoinInfo; onClose: () =
           </Button>
           </>
         )}
-        <Typography sx={{ color: "text.secondary", fontSize: 12, mt: 1.5 }}>
-          {t("wallets.receiveFreshNote")}
-        </Typography>
+        {coin.kind !== "account" && (
+          <Typography sx={{ color: "text.secondary", fontSize: 12, mt: 1.5 }}>
+            {t("wallets.receiveFreshNote")}
+          </Typography>
+        )}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t("wallets.close")}</Button>
@@ -316,7 +323,7 @@ export function SendDialog({
   const [confirming, setConfirming] = useState(false);
   const fee = useFeeChoice(coin.id);
 
-  const amountSat = sendAll ? (balanceSat ?? 0) : Math.round(parseAmount(amount) * 1e8);
+  const amountSat = sendAll ? (balanceSat ?? 0) : toUnits(parseAmount(amount), coin.id);
   // The preview fee, at the assumed typical size — display + overspend guard
   // only; the wallet computes the real fee when it builds the tx.
   const feeSat = fee.rate != null ? Math.round(fee.rate * ASSUMED_SEND_VSIZE) : null;
@@ -491,7 +498,7 @@ export function SendDialog({
 }
 
 /** One label/value line of the send confirmation summary. */
-function ConfirmRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+export function ConfirmRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <Box sx={{ display: "flex", gap: 2, py: 0.5, alignItems: "baseline" }}>
       <Typography sx={{ fontSize: 12.5, color: "text.secondary", minWidth: 130 }}>{label}</Typography>

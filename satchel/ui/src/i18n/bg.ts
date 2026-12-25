@@ -58,6 +58,7 @@ export const bg: Bundle = {
     pricePlaceholder: "единична цена",
     balance: "Баланс: {amt} {sym}",
     balanceLoading: "Баланс: …",
+    tooManyDecimals: "{sym} има най-много {n} знака след десетичната запетая.",
     noCoins: "Няма конфигурирани монети",
     legDown: "Една от тези монети не е свързана — проверете я в Настройки → Монети преди публикуване.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const bg: Bundle = {
     coinUnconfigured: "{name} — не е настроена",
     viaNode: "нода RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "мрежова крайна точка",
+    coinOkPlain: "{name} — свързана · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr релета — {up}/{total} свързани",
     relaysDown: "Nostr релета — нито едно от {total} не е свързано",
@@ -389,6 +392,7 @@ export const bg: Bundle = {
     noPairs: "Няма налични двойки.",
     notSetUp: "Не е настроена",
     connectedTip: "Свързана · връх {tip}",
+    connectedPlain: "Свързана",
     connError: "Грешка при свързване",
     setUp: "Настрой",
     editConnection: "Редактирай връзката",
@@ -416,6 +420,23 @@ export const bg: Bundle = {
     checking: "Проверка на възела…",
     genesisOk: "Genesis съвпадна — това е правилната верига",
     genesisDetail: "височина на върха {tip} · genesis {hash}…",
+    endpointOk: "Правилната мрежа — токенът и договорът за суап са налице",
+    endpointDetail: "блок {tip}",
+    setupIntroAccount:
+      "{sym} е токен: достъпва се през публичен адрес на своята мрежа, без възел и без портфейл за настройване. Вашият {sym} портфейл е един адрес на вашия Pact seed. Мрежовите такси там се плащат в {gas}, затова същият адрес има нужда и от малко {gas}. Преди да се запази каквото и да е, адресът се проверява: трябва да обслужва правилната мрежа и да познава токена.",
+    endpointUrlsLabel: "Мрежов адрес (по един на ред)",
+    endpointUrlsHelp:
+      "Започва с https:// (или http:// за собствен възел). Добавете няколко, поддържани от различни оператори: до три си поделят работата, останалите са резервни и се включват, когато някой откаже.",
+    endpointNeedUrl: "Въведете поне един мрежов адрес (https://…).",
+    endpointBadUrl: "Мрежовият адрес трябва да започва с http:// или https:// — получено: {url}",
+    validateEndpoint: "Провери адреса",
+    capContract: "Договор на токена",
+    capContractTip:
+      "{sym} се заключва в договор в собствената си мрежа за времето на суапа. Търгува се срещу монети, които могат да обезпечат своята страна със Стандартен суап.",
+    connEndpointLocal: "Крайна точка (локална)",
+    connEndpointRemote: "Крайна точка (публична)",
+    connEndpointTip:
+      "Достъпва се през HTTP адреса на мрежата. Портфейлът е един адрес на вашия Pact seed.",
     genesisBad: "Отхвърлено — не се запазва",
     errorShort: "грешка",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const bg: Bundle = {
     walletDefaultHint:
       "Няма зададен портфейл за тази монета, така че RPC-тата използват портфейла по подразбиране на възела. Задайте такъв в Настройки → Монети, за да ограничите всяко извикване до конкретен портфейл.",
     balanceLabel: "Баланс {symbol}",
+    accountSeedHint:
+      "Вашият {sym} портфейл е един адрес, изведен от вашия Pact seed. Възстановяването на seed-а възстановява и него.",
+    gasLine: "{amt} {gas} за такси",
+    gasTip:
+      "Мрежовите такси за {sym} се плащат в {gas} от същия адрес. Суапът изисква адресът да държи около {need} {gas}; реалната цена на един суап е много по-малка.",
+    gasShortTip:
+      "Недостатъчно {gas} за търговия с {sym}: суапът изисква адресът да държи около {need} {gas} за мрежовите такси. Изпратете {gas} на адреса на този портфейл (Получи).",
+    sendGas: "Изпрати {gas}",
+    receiveIntroAccount:
+      "Това е вашият единствен {sym} адрес. Той не се променя. {gas}, с които се плащат мрежовите такси, се получават на същия адрес.",
+    accountFee: "Прогнозна мрежова такса: ~{fee} {gas}, платена от {gas} в този портфейл.",
+    accountNoGas:
+      "Този портфейл има твърде малко {gas}, за да плати превод на {sym}. Първо добавете {gas}.",
+    accountSending: "Изпращане — изчаква се потвърждение от мрежата…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "портфейл на Pact seed",
     pactSeedHint:
@@ -574,6 +609,19 @@ export const bg: Bundle = {
     activityPending: "чакаща",
     activitySent: "Изпратено",
     activityReceived: "Получено",
+    activityWhat: "Какво",
+    activityAmountPlain: "Сума",
+    activityFeeIn: "Такса ({gas})",
+    activityWith: "От / до",
+    activitySwapLock: "Заключено за суап",
+    activitySwapClaim: "Получено от суап",
+    activitySwapRefund: "Върнато от суап",
+    activitySwapIn: "От договора за суап",
+    activityApprove: "Разрешение за суап",
+    activityCall: "Извикване на договор",
+    activityFailed: "неуспешно",
+    activityNoIndex: "Нито един от мрежовите адреси, зададени за {sym}, не пази история на транзакциите, затова тук няма какво да се покаже. Балансите и суаповете не се нуждаят от нея.",
+    activitySource: "Този списък идва от един-единствен мрежов адрес и е само за ваша информация. Балансите и суаповете се проверяват през няколко.",
     bump: "Ускори",
     bumpHint:
       "Платете по-висока такса, за да се потвърди тази чакаща транзакция по-скоро (RBF).",
@@ -647,6 +695,8 @@ export const bg: Bundle = {
   relays: {
     title: "Мрежа",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Мрежови адреси за {coin}: до три поемат трафика, останалите са резервни. Състоянието се наблюдава само от реалния трафик; резервен адрес не се търси, докато не потрябва.",
     serversSubtitle: "Electrum сървъри за {coin} — сървърът на портфейла, активните изгледи и студен резерв. Състоянието се наблюдава само от реалния трафик; резервните сървъри не се търсят, докато не бъдат повишени.",
     healthyCount: "{healthy} / {total} здрави",
     roleWallet: "портфейл",
@@ -723,6 +773,7 @@ export const bg: Bundle = {
       youLocked: "вие заключихте",
       theyLocked: "те заключиха",
       funding: "Финансиране",
+      contract: "Договор за суап",
       received: "Получено",
       refunded: "Върнато",
       pending: "още не е on-chain",
@@ -740,11 +791,16 @@ export const bg: Bundle = {
     total: "Такси общо: около {give} + {get}",
     details: "Покажи подробности",
     hideDetails: "Скрий подробности",
+    accountSide: "{sym} · плаща се в {coin}",
   },
   funds: {
     checking: "Проверка на средствата…",
     insufficient:
       "Недостатъчно {sym} за финансиране на този суап — нужни са ~{need} {sym} (количество + такса за финансиране), портфейлът има {have} {sym}.",
+    gasNote:
+      "Мрежовите такси от страната на {sym} се плащат в {gas} от вашия портфейл (той има {have} {gas}).",
+    gasShort:
+      "Недостатъчно {gas} за търговия с {sym}: суапът изисква портфейлът ви да държи около {need} {gas} за мрежовите такси, а той има {have} {gas}. Първо изпратете {gas} на вашия {sym} адрес.",
   },
   wizard: {
     back: "Назад",

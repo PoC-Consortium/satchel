@@ -17,7 +17,7 @@ import type { Swap } from "../api/types";
 // when there's something to act on. Swap LOGIC stays in pactd — these buttons
 // just call its RPCs.
 
-// Funding, redeem and refund are all automatic (--auto-fund + the scheduler) and
+// Funding, redeem and refund are all automatic (pactd's scheduler) and
 // chain-gated (confirmations, timelocks) — a manual button can never make them
 // happen sooner or differently, only fail or double-act. So the only genuine human
 // action is backing out BEFORE any funds are committed (Cancel = abort the
@@ -91,7 +91,7 @@ export default function ActiveSwaps() {
   async function takeover(group: Swap[], machine: string) {
     const prefund = group.some(canCancel);
     const ok = await confirm({
-      title: t("swaps.takeoverTitle"),
+      title: t("swaps.takeoverTitle", { machine }),
       body:
         t("swaps.takeoverBody", { machine }) +
         (prefund ? "\n\n" + t("swaps.takeoverPrefundNote") : ""),
@@ -235,7 +235,7 @@ function ActiveSwapRow({
   readOnly?: boolean;
 }) {
   const t = useT();
-  const { identity } = useApp();
+  const { identity, symOf } = useApp();
   const { maker, taker } = swapParties(s, identity);
   const refundAt = s.role === "initiator" ? s.t1 : s.t2;
   // While finalizing the state is `completed` but it isn't done — show "finalizing".
@@ -266,7 +266,8 @@ function ActiveSwapRow({
         <CounterpartyTag id={taker.id} you={taker.you} size={18} />
       </Box>
       <Typography sx={{ fontFamily: C.mono, fontWeight: 600, fontSize: 13 }}>
-        {fmtAmt(s.amount_a, asset(s.chain_a))} → {fmtAmt(s.amount_b, asset(s.chain_b))}
+        {fmtAmt(s.amount_a, symOf(asset(s.chain_a)), asset(s.chain_a))} →{" "}
+        {fmtAmt(s.amount_b, symOf(asset(s.chain_b)), asset(s.chain_b))}
       </Typography>
 
       {/* The plain-language swap story (frontend narrate()) — kept verbatim,

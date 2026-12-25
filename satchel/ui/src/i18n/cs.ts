@@ -58,6 +58,7 @@ export const cs: Bundle = {
     pricePlaceholder: "jednotková cena",
     balance: "Zůstatek: {amt} {sym}",
     balanceLoading: "Zůstatek: …",
+    tooManyDecimals: "{sym} má nejvýše {n} desetinných míst.",
     noCoins: "Žádné mince nejsou nakonfigurované",
     legDown: "Jedna z těchto mincí není připojena — zkontrolujte ji v Nastavení → Mince před vystavením.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const cs: Bundle = {
     coinUnconfigured: "{name} — nenastaveno",
     viaNode: "uzel RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "síťový endpoint",
+    coinOkPlain: "{name} — připojeno · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr relaye — {up}/{total} připojeno",
     relaysDown: "Nostr relaye — žádný z {total} připojen",
@@ -389,6 +392,7 @@ export const cs: Bundle = {
     noPairs: "Žádné páry nejsou k dispozici.",
     notSetUp: "Nenastaveno",
     connectedTip: "Připojeno · tip {tip}",
+    connectedPlain: "Připojeno",
     connError: "Chyba připojení",
     setUp: "Nastavit",
     editConnection: "Upravit připojení",
@@ -416,6 +420,23 @@ export const cs: Bundle = {
     checking: "Kontrola uzlu…",
     genesisOk: "Genesis souhlasí — toto je správný řetězec",
     genesisDetail: "výška tipu {tip} · genesis {hash}…",
+    endpointOk: "Správná síť — token i swapový kontrakt tam jsou",
+    endpointDetail: "blok {tip}",
+    setupIntroAccount:
+      "{sym} je token: přistupuje se k němu přes veřejnou adresu jeho sítě, bez nastavování uzlu či peněženky. Vaše peněženka {sym} je jedna adresa na vašem Pact seedu. Síťové poplatky se tam platí v {gas}, takže stejná adresa potřebuje i trochu {gas}. Než se cokoli uloží, adresa se zkontroluje: musí obsluhovat správnou síť a znát token.",
+    endpointUrlsLabel: "Síťová adresa (jedna na řádek)",
+    endpointUrlsHelp:
+      "Začíná na https:// (nebo http:// u vlastního uzlu). Přidejte jich několik od různých provozovatelů: až tři si dělí práci, ostatní jsou zálohy, které nastoupí, když některá selže.",
+    endpointNeedUrl: "Zadejte alespoň jednu síťovou adresu (https://…).",
+    endpointBadUrl: "Síťová adresa musí začínat http:// nebo https:// — zadáno: {url}",
+    validateEndpoint: "Zkontrolovat adresu",
+    capContract: "Kontrakt tokenu",
+    capContractTip:
+      "{sym} je po dobu swapu uzamčen v kontraktu ve své vlastní síti. Obchoduje se proti mincím, které dokážou svou stranu zajistit Standardním swapem.",
+    connEndpointLocal: "Endpoint (lokální)",
+    connEndpointRemote: "Endpoint (veřejný)",
+    connEndpointTip:
+      "Přistupuje se přes HTTP adresu sítě. Peněženka je jedna adresa na vašem Pact seedu.",
     genesisBad: "Odmítnuto — neukládá se",
     errorShort: "chyba",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const cs: Bundle = {
     walletDefaultHint:
       "Pro tuto minci není nastavena žádná peněženka, takže RPC používají výchozí peněženku uzlu. Nastavte ji v Nastavení → Mince, abyste vázali každé volání na konkrétní peněženku.",
     balanceLabel: "zůstatek {symbol}",
+    accountSeedHint:
+      "Vaše peněženka {sym} je jedna adresa odvozená z vašeho Pact seedu. Obnovením seedu obnovíte i ji.",
+    gasLine: "{amt} {gas} na poplatky",
+    gasTip:
+      "Síťové poplatky za {sym} se platí v {gas} ze stejné adresy. Swap vyžaduje, aby adresa držela přibližně {need} {gas}; skutečná cena swapu je mnohem nižší.",
+    gasShortTip:
+      "Nedostatek {gas} k obchodování s {sym}: swap vyžaduje, aby adresa držela přibližně {need} {gas} na síťové poplatky. Pošlete {gas} na adresu této peněženky (Přijmout).",
+    sendGas: "Odeslat {gas}",
+    receiveIntroAccount:
+      "Toto je vaše jediná adresa {sym}. Nemění se. Na stejnou adresu přijímáte i {gas}, kterým se platí síťové poplatky.",
+    accountFee: "Odhadovaný síťový poplatek: ~{fee} {gas}, placeno z {gas} v této peněžence.",
+    accountNoGas:
+      "Tato peněženka má příliš málo {gas} na zaplacení převodu {sym}. Nejprve doplňte {gas}.",
+    accountSending: "Odesílání — čeká se na potvrzení sítí…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "peněženka pact seedu",
     pactSeedHint:
@@ -574,6 +609,19 @@ export const cs: Bundle = {
     activityPending: "čeká",
     activitySent: "Odesláno",
     activityReceived: "Přijato",
+    activityWhat: "Co",
+    activityAmountPlain: "Částka",
+    activityFeeIn: "Poplatek ({gas})",
+    activityWith: "Od / komu",
+    activitySwapLock: "Uzamčeno pro swap",
+    activitySwapClaim: "Přijato ze swapu",
+    activitySwapRefund: "Vráceno ze swapu",
+    activitySwapIn: "Ze swapového kontraktu",
+    activityApprove: "Povolení pro swap",
+    activityCall: "Volání kontraktu",
+    activityFailed: "selhalo",
+    activityNoIndex: "Žádná ze síťových adres nastavených pro {sym} neuchovává historii transakcí, takže zde není co zobrazit. Zůstatky a swapy ji nepotřebují.",
+    activitySource: "Tento seznam pochází z jediné síťové adresy a slouží jen pro vaši informaci. Zůstatky a swapy se ověřují u několika.",
     bump: "Navýšit",
     bumpHint: "Zaplaťte vyšší poplatek, aby se tato čekající transakce potvrdila dříve (RBF).",
     bumpTitle: "Navýšit poplatek ({sym})",
@@ -646,6 +694,8 @@ export const cs: Bundle = {
   relays: {
     title: "Síť",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Síťové adresy pro {coin}: až tři nesou provoz, ostatní jsou zálohy. Stav se sleduje jen ze skutečného provozu; záloha se nekontaktuje, dokud není potřeba.",
     serversSubtitle: "Electrum servery pro {coin} — server peněženky, aktivní pohledy a studené zálohy. Stav se sleduje jen ze skutečného provozu; záložní servery se nekontaktují, dokud nejsou povýšeny.",
     healthyCount: "{healthy} / {total} v pořádku",
     roleWallet: "peněženka",
@@ -722,6 +772,7 @@ export const cs: Bundle = {
       youLocked: "uzamkli jste",
       theyLocked: "uzamkli oni",
       funding: "Financování",
+      contract: "Swapový kontrakt",
       received: "Přijato",
       refunded: "Vráceno",
       pending: "zatím není on-chain",
@@ -739,11 +790,16 @@ export const cs: Bundle = {
     total: "Poplatky celkem: asi {give} + {get}",
     details: "Zobrazit podrobnosti",
     hideDetails: "Skrýt podrobnosti",
+    accountSide: "{sym} · placeno v {coin}",
   },
   funds: {
     checking: "Kontrola prostředků…",
     insufficient:
       "Nedostatek {sym} na financování tohoto swapu — potřeba ~{need} {sym} (množství + poplatek za financování), peněženka má {have} {sym}.",
+    gasNote:
+      "Síťové poplatky na straně {sym} se platí v {gas} z vaší peněženky (má {have} {gas}).",
+    gasShort:
+      "Nedostatek {gas} k obchodování s {sym}: swap vyžaduje, aby vaše peněženka držela přibližně {need} {gas} na síťové poplatky, a má {have} {gas}. Nejprve pošlete {gas} na svou adresu {sym}.",
   },
   wizard: {
     back: "Zpět",

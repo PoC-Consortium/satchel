@@ -119,8 +119,16 @@ class Pactd:
             cmd += ["--board-url", self.board_url]
         if self.nostr_relays:
             cmd += ["--nostr-relay", self.nostr_relays]
-        if self.auto_fund:
-            cmd += ["--auto-fund"]
+        # pactd locks by itself unless told not to. The scenarios step through
+        # a standard swap by hand (`fund` at the moment they choose), so the
+        # harness default is the manual switch.
+        # A released binary (`pactd_bin`, the upgrade suite) still has the
+        # old opt-in flag.
+        if self.pactd_bin:
+            if self.auto_fund:
+                cmd += ["--auto-fund"]
+        elif not self.auto_fund:
+            cmd += ["--manual-fund"]
         # pactd stderr -> a per-party log file (was DEVNULL). Cheap, and it makes
         # a misbehaving daemon debuggable without re-plumbing the harness.
         os.makedirs(self.data_dir, exist_ok=True)

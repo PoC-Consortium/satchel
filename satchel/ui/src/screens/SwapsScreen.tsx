@@ -18,7 +18,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useApp } from "../AppContext";
 import { useT } from "../i18n";
-import { asset, fmtAmt, isActive, isFinalizing, isTerminal, settlementLeg, swapParties } from "../format";
+import { asset, fmtAmt, isAccountCoin, isActive, isFinalizing, isTerminal, settlementLeg, swapParties } from "../format";
 import { dumpSwap } from "../api/tauri";
 import { narrate } from "./narrate";
 import SwapProgressLine from "../components/SwapProgressLine";
@@ -152,7 +152,7 @@ function SwapSection({
 
 function SwapRow({ s }: { s: Swap }) {
   const t = useT();
-  const { identity } = useApp();
+  const { identity, symOf } = useApp();
   const { maker, taker } = swapParties(s, identity);
   const [open, setOpen] = useState(false);
   // While finalizing, the state is `completed` but it isn't done — show
@@ -188,7 +188,8 @@ function SwapRow({ s }: { s: Swap }) {
           <CounterpartyTag id={taker.id} you={taker.you} />
         </TableCell>
         <TableCell>
-          {fmtAmt(s.amount_a, asset(s.chain_a))} → {fmtAmt(s.amount_b, asset(s.chain_b))}
+          {fmtAmt(s.amount_a, symOf(asset(s.chain_a)), asset(s.chain_a))} →{" "}
+          {fmtAmt(s.amount_b, symOf(asset(s.chain_b)), asset(s.chain_b))}
         </TableCell>
         <TableCell>
           <Chip
@@ -233,7 +234,7 @@ function SwapRow({ s }: { s: Swap }) {
 // secret — this is a self-contained record of how YOUR funds moved.
 function SwapAudit({ s }: { s: Swap }) {
   const t = useT();
-  const { showToast } = useApp();
+  const { showToast, symOf, coins } = useApp();
   const copy = async (txid: string) => {
     try {
       await navigator.clipboard.writeText(txid);
@@ -269,9 +270,24 @@ function SwapAudit({ s }: { s: Swap }) {
       {legs.map((leg) => (
         <Box key={leg.key} sx={{ pl: 1, mb: 0.75 }}>
           <Typography sx={{ fontSize: 12, color: "text.primary" }}>
-            {fmtAmt(leg.amount, leg.coin)} · {leg.mine ? t("swaps.audit.youLocked") : t("swaps.audit.theyLocked")}
+            {fmtAmt(leg.amount, symOf(leg.coin), leg.coin)} · {leg.mine ? t("swaps.audit.youLocked") : t("swaps.audit.theyLocked")}
           </Typography>
-          <TxLine label={t("swaps.audit.funding")} txid={leg.fund} copy={copy} />
+          {isAccountCoin(leg.coin) ? (
+            // An account coin's lock is an entry in the swap contract, not a
+            // transaction output: the contract is where to look it up.
+            <>
+              <TxLine
+                label={t("swaps.audit.contract")}
+                txid={coins.find((c) => c.id === leg.coin)?.htlc_contract}
+                copy={copy}
+              />
+              {leg.mine && s.account_lock_txid && (
+                <TxLine label={t("swaps.audit.funding")} txid={s.account_lock_txid} copy={copy} />
+              )}
+            </>
+          ) : (
+            <TxLine label={t("swaps.audit.funding")} txid={leg.fund} copy={copy} />
+          )}
           {s.final_txid && settleOn === leg.key && (
             <TxLine label={settleLabel} txid={s.final_txid} copy={copy} />
           )}

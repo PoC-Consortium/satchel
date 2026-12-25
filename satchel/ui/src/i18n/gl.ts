@@ -58,6 +58,7 @@ export const gl: Bundle = {
     pricePlaceholder: "prezo unitario",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym} admite como máximo {n} decimais.",
     noCoins: "Non hai moedas configuradas",
     legDown: "Unha destas moedas non está conectada — revísaa en Axustes → Moedas antes de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const gl: Bundle = {
     coinUnconfigured: "{name} — sen configurar",
     viaNode: "nodo RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "endpoint de rede",
+    coinOkPlain: "{name} — conectada · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relés Nostr — {up}/{total} conectados",
     relaysDown: "Relés Nostr — ningún de {total} conectado",
@@ -389,6 +392,7 @@ export const gl: Bundle = {
     noPairs: "Non hai pares dispoñibles.",
     notSetUp: "Sen configurar",
     connectedTip: "Conectada · tip {tip}",
+    connectedPlain: "Conectada",
     connError: "Erro de conexión",
     setUp: "Configurar",
     editConnection: "Editar conexión",
@@ -416,6 +420,23 @@ export const gl: Bundle = {
     checking: "Comprobando o nodo…",
     genesisOk: "Xénese coincidente — esta é a cadea correcta",
     genesisDetail: "altura tip {tip} · xénese {hash}…",
+    endpointOk: "Rede correcta — o token e o contrato de intercambio están aí",
+    endpointDetail: "bloque {tip}",
+    setupIntroAccount:
+      "{sym} é un token: accédese a el a través dun enderezo público da súa rede, sen nodo nin carteira que configurar. A túa carteira de {sym} é un único enderezo da túa semente Pact. Alí as comisións de rede páganse en {gas}, así que o mesmo enderezo precisa tamén algo de {gas}. Antes de gardar nada, compróbase o enderezo: debe servir a rede correcta e coñecer o token.",
+    endpointUrlsLabel: "Enderezo de rede (un por liña)",
+    endpointUrlsHelp:
+      "Comeza por https:// (ou http:// para o teu propio nodo). Engade varios, xestionados por operadores distintos: ata tres repártense o traballo, o resto son reservas que entran cando un falla.",
+    endpointNeedUrl: "Introduce polo menos un enderezo de rede (https://…).",
+    endpointBadUrl: "Un enderezo de rede debe comezar por http:// ou https:// — recibido: {url}",
+    validateEndpoint: "Comprobar enderezo",
+    capContract: "Contrato do token",
+    capContractTip:
+      "{sym} queda bloqueado nun contrato da súa propia rede mentres dura un intercambio. Intercámbiase con moedas que poden cumprir a súa parte cun intercambio Estándar.",
+    connEndpointLocal: "Endpoint (local)",
+    connEndpointRemote: "Endpoint (público)",
+    connEndpointTip:
+      "Accédese a través do enderezo HTTP da rede. A carteira é un único enderezo da túa semente Pact.",
     genesisBad: "Rexeitado — non se garda",
     errorShort: "erro",
     // Structured connection form (CoinSetup v2).
@@ -508,6 +529,20 @@ export const gl: Bundle = {
     walletDefaultHint:
       "Non hai carteira definida para esta moeda, polo que as RPC usan a carteira predeterminada do nodo. Define unha en Axustes → Moedas para acoutar cada chamada a unha carteira concreta.",
     balanceLabel: "saldo de {symbol}",
+    accountSeedHint:
+      "A túa carteira de {sym} é un único enderezo derivado da túa semente Pact. Ao restaurar a semente, restáurase tamén.",
+    gasLine: "{amt} {gas} para comisións",
+    gasTip:
+      "As comisións de rede de {sym} páganse en {gas} desde o mesmo enderezo. Un intercambio pide que o enderezo teña uns {need} {gas}; o que custa realmente un intercambio é moito menos.",
+    gasShortTip:
+      "Non hai {gas} dabondo para operar con {sym}: un intercambio pide que o enderezo teña uns {need} {gas} para as súas comisións de rede. Envía {gas} ao enderezo desta carteira (Recibir).",
+    sendGas: "Enviar {gas}",
+    receiveIntroAccount:
+      "Este é o teu único enderezo de {sym}. Non cambia. Os {gas} que pagan as comisións de rede recíbense no mesmo enderezo.",
+    accountFee: "Comisión de rede estimada: ~{fee} {gas}, pagada cos {gas} desta carteira.",
+    accountNoGas:
+      "Esta carteira ten moi poucos {gas} para pagar unha transferencia de {sym}. Primeiro recarga {gas}.",
+    accountSending: "Enviando — agardando a confirmación da rede…",
     pactSeed: "carteira de semente Pact",
     pactSeedHint:
       "Esta moeda funciona sen nodo: a súa carteira vive na túa semente Pact, sincronizada desde servidores Electrum — non fai falla ningún nodo. Enviar, recibir e o historial están aquí mesmo.",
@@ -570,6 +605,19 @@ export const gl: Bundle = {
     activityPending: "pendente",
     activitySent: "Enviado",
     activityReceived: "Recibido",
+    activityWhat: "Que",
+    activityAmountPlain: "Importe",
+    activityFeeIn: "Comisión ({gas})",
+    activityWith: "De / a",
+    activitySwapLock: "Bloqueado para un intercambio",
+    activitySwapClaim: "Recibido dun intercambio",
+    activitySwapRefund: "Reembolsado dun intercambio",
+    activitySwapIn: "Do contrato de intercambio",
+    activityApprove: "Autorización de intercambio",
+    activityCall: "Chamada a un contrato",
+    activityFailed: "fallou",
+    activityNoIndex: "Ningún dos enderezos de rede configurados para {sym} conserva un historial de transaccións, así que aquí non hai nada que amosar. Os saldos e os intercambios non o precisan.",
+    activitySource: "Esta lista procede dun único enderezo de rede e é informativa. Os saldos e os intercambios compróbanse con varios.",
     bump: "Acelerar",
     bumpHint: "Paga unha comisión máis alta para que esta transacción pendente se confirme antes (RBF).",
     bumpTitle: "Subir a comisión ({sym})",
@@ -641,6 +689,8 @@ export const gl: Bundle = {
   relays: {
     title: "Rede",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Enderezos de rede para {coin}: ata tres levan o tráfico, o resto son reservas. A saúde obsérvase só do tráfico real; unha reserva non se contacta ata que fai falta.",
     serversSubtitle: "Servidores Electrum para {coin} — o servidor da carteira, as vistas activas e as reservas frías. A saúde obsérvase só do tráfico real; os servidores en reserva nunca se contactan ata seren promovidos.",
     healthyCount: "{healthy} / {total} sans",
     roleWallet: "carteira",
@@ -717,6 +767,7 @@ export const gl: Bundle = {
       youLocked: "ti bloqueaches",
       theyLocked: "eles bloquearon",
       funding: "Financiamento",
+      contract: "Contrato de intercambio",
       received: "Recibido",
       refunded: "Reembolsado",
       pending: "aínda non en cadea",
@@ -734,11 +785,16 @@ export const gl: Bundle = {
     total: "Comisións en total: uns {give} + {get}",
     details: "Amosar detalles",
     hideDetails: "Ocultar detalles",
+    accountSide: "{sym} · págase en {coin}",
   },
   funds: {
     checking: "Comprobando os fondos…",
     insufficient:
       "Non hai {sym} dabondo para financiar este intercambio — precísanse ~{need} {sym} (cantidade + comisión de financiamento), a carteira ten {have} {sym}.",
+    gasNote:
+      "As comisións de rede do lado de {sym} páganse en {gas} desde a túa carteira (ten {have} {gas}).",
+    gasShort:
+      "Non hai {gas} dabondo para operar con {sym}: un intercambio pide que a túa carteira teña uns {need} {gas} para as súas comisións de rede, e ten {have} {gas}. Envía primeiro {gas} ao teu enderezo de {sym}.",
   },
   wizard: {
     back: "Atrás",

@@ -118,8 +118,8 @@ export default function ReviveOffersDialog() {
       // stamps `created` now). protocol/ttl at 4/5 are optional — null keeps
       // the engine defaults, mirroring PostOfferScreen.
       const params = [
-        `${b.give_asset}:${fmtBare(b.give_amount)}`,
-        `${b.get_asset}:${fmtBare(b.get_amount)}`,
+        `${b.give_asset}:${fmtBare(b.give_amount, b.give_asset)}`,
+        `${b.get_asset}:${fmtBare(b.get_amount, b.get_asset)}`,
         b.t1_secs,
         b.t2_secs,
         b.protocol ?? null,
@@ -208,11 +208,11 @@ export default function ReviveOffersDialog() {
               >
                 <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Typography sx={{ fontFamily: C.mono, fontSize: 13 }}>
-                    {fmtBare(b.give_amount)} {symOf(b.give_asset)}
+                    {fmtBare(b.give_amount, b.give_asset)} {symOf(b.give_asset)}
                     <Box component="span" sx={{ color: "text.secondary" }}>
                       {" → "}
                     </Box>
-                    {fmtBare(b.get_amount)} {symOf(b.get_asset)}
+                    {fmtBare(b.get_amount, b.get_asset)} {symOf(b.get_asset)}
                   </Typography>
                   <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
                     {t("format.posted", { age: ago(m.created || b.created || 0) })}

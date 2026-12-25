@@ -58,6 +58,7 @@ export const fi: Bundle = {
     pricePlaceholder: "yksikköhinta",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym}: enintään {n} desimaalia.",
     noCoins: "Ei määritettyjä kolikoita",
     legDown: "Yhtä näistä kolikoista ei ole yhdistetty — tarkista se kohdasta Asetukset → Kolikot ennen julkaisua.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const fi: Bundle = {
     coinUnconfigured: "{name} — ei määritetty",
     viaNode: "solmu-RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "verkon päätepiste",
+    coinOkPlain: "{name} — yhdistetty · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr-releet — {up}/{total} yhdistetty",
     relaysDown: "Nostr-releet — yhtään {total}:sta ei yhdistetty",
@@ -389,6 +392,7 @@ export const fi: Bundle = {
     noPairs: "Ei pareja saatavilla.",
     notSetUp: "Ei määritetty",
     connectedTip: "Yhdistetty · kärki {tip}",
+    connectedPlain: "Yhdistetty",
     connError: "Yhteysvirhe",
     setUp: "Määritä",
     editConnection: "Muokkaa yhteyttä",
@@ -416,6 +420,23 @@ export const fi: Bundle = {
     checking: "Tarkistetaan solmua…",
     genesisOk: "Genesis täsmäsi — tämä on oikea ketju",
     genesisDetail: "kärjen korkeus {tip} · genesis {hash}…",
+    endpointOk: "Oikea verkko — token ja swap-sopimus löytyvät sieltä",
+    endpointDetail: "lohko {tip}",
+    setupIntroAccount:
+      "{sym} on token: siihen päästään sen verkon julkisen osoitteen kautta, eikä solmua tai lompakkoa tarvitse määrittää. {sym}-lompakkosi on yksi osoite Pact-seedilläsi. Verkkomaksut maksetaan siellä kolikolla {gas}, joten sama osoite tarvitsee myös hieman {gas}-saldoa. Ennen kuin mitään tallennetaan, osoite tarkistetaan: sen on palveltava oikeaa verkkoa ja tunnettava token.",
+    endpointUrlsLabel: "Verkko-osoite (yksi per rivi)",
+    endpointUrlsHelp:
+      "Alkaa merkeillä https:// (tai http://, jos kyseessä on oma solmusi). Lisää useita, eri ylläpitäjien tarjoamia: enintään kolme jakaa työn, loput ovat varalla ja tulevat tilalle, kun jokin lakkaa toimimasta.",
+    endpointNeedUrl: "Syötä vähintään yksi verkko-osoite (https://…).",
+    endpointBadUrl: "Verkko-osoitteen on alettava http:// tai https:// — saatiin: {url}",
+    validateEndpoint: "Tarkista osoite",
+    capContract: "Token-sopimus",
+    capContractTip:
+      "{sym} lukitaan swapin ajaksi sopimukseen omassa verkossaan. Sitä vaihdetaan kolikoihin, jotka pystyvät hoitamaan oman puolensa Vakio-swapilla.",
+    connEndpointLocal: "Päätepiste (paikallinen)",
+    connEndpointRemote: "Päätepiste (julkinen)",
+    connEndpointTip:
+      "Yhteys verkon HTTP-osoitteen kautta. Lompakko on yksi osoite Pact-seedilläsi.",
     genesisBad: "Hylätty — ei tallenneta",
     errorShort: "virhe",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const fi: Bundle = {
     walletDefaultHint:
       "Tälle kolikolle ei ole asetettu lompakkoa, joten RPC:t käyttävät solmun oletuslompakkoa. Aseta sellainen kohdassa Asetukset → Kolikot rajataksesi jokaisen kutsun tiettyyn lompakkoon.",
     balanceLabel: "{symbol}-saldo",
+    accountSeedHint:
+      "{sym}-lompakkosi on yksi Pact-seedistäsi johdettu osoite. Seedin palauttaminen palauttaa myös sen.",
+    gasLine: "{amt} {gas} maksuihin",
+    gasTip:
+      "Tokenin {sym} verkkomaksut maksetaan samasta osoitteesta kolikolla {gas}. Swap edellyttää, että osoitteessa on noin {need} {gas}; swapin todellinen hinta on paljon pienempi.",
+    gasShortTip:
+      "{gas} ei riitä {sym}-kauppaan: swap edellyttää, että osoitteessa on noin {need} {gas} verkkomaksuja varten. Lähetä {gas} tämän lompakon osoitteeseen (Vastaanota).",
+    sendGas: "Lähetä {gas}",
+    receiveIntroAccount:
+      "Tämä on ainoa {sym}-osoitteesi. Se ei muutu. Verkkomaksuihin käytettävä {gas} vastaanotetaan samaan osoitteeseen.",
+    accountFee: "Arvioitu verkkomaksu: ~{fee} {gas}, maksetaan tämän lompakon {gas}-saldosta.",
+    accountNoGas:
+      "Tässä lompakossa on liian vähän {gas}-saldoa {sym}-siirron maksamiseen. Lisää ensin {gas}.",
+    accountSending: "Lähetetään — odotetaan verkon vahvistusta…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "pact-seed-lompakko",
     pactSeedHint:
@@ -574,6 +609,19 @@ export const fi: Bundle = {
     activityPending: "odottaa",
     activitySent: "Lähetetty",
     activityReceived: "Vastaanotettu",
+    activityWhat: "Mitä",
+    activityAmountPlain: "Määrä",
+    activityFeeIn: "Maksu ({gas})",
+    activityWith: "Keneltä / kenelle",
+    activitySwapLock: "Lukittu swapia varten",
+    activitySwapClaim: "Vastaanotettu swapista",
+    activitySwapRefund: "Palautettu swapista",
+    activitySwapIn: "Swap-sopimuksesta",
+    activityApprove: "Swap-valtuutus",
+    activityCall: "Sopimuskutsu",
+    activityFailed: "epäonnistui",
+    activityNoIndex: "Yksikään kohteelle {sym} määritetyistä verkko-osoitteista ei säilytä tapahtumahistoriaa, joten täällä ei ole mitään näytettävää. Saldot ja swapit eivät tarvitse sitä.",
+    activitySource: "Tämä luettelo tulee yhdestä verkko-osoitteesta ja on vain tiedoksi. Saldot ja swapit tarkistetaan useammasta.",
     bump: "Korota",
     bumpHint: "Maksa korkeampi maksu, jotta tämä odottava transaktio vahvistuu nopeammin (RBF).",
     bumpTitle: "Korota maksua ({sym})",
@@ -646,6 +694,8 @@ export const fi: Bundle = {
   relays: {
     title: "Verkko",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "{coin}-kolikon verkko-osoitteet: enintään kolme hoitaa liikenteen, loput ovat varalla. Kunto havaitaan vain oikeasta liikenteestä; varaosoitteeseen ei oteta yhteyttä ennen kuin sitä tarvitaan.",
     serversSubtitle: "{coin}-kolikon Electrum-palvelimet — lompakon palvelin, aktiiviset näkymät ja kylmät varapalvelimet. Kunto havaitaan vain oikeasta liikenteestä; varapalvelimiin ei oteta yhteyttä ennen ylennystä.",
     healthyCount: "{healthy} / {total} kunnossa",
     roleWallet: "lompakko",
@@ -722,6 +772,7 @@ export const fi: Bundle = {
       youLocked: "lukitsit",
       theyLocked: "he lukitsivat",
       funding: "Rahoitus",
+      contract: "Swap-sopimus",
       received: "Vastaanotettu",
       refunded: "Palautettu",
       pending: "ei vielä ketjussa",
@@ -739,11 +790,16 @@ export const fi: Bundle = {
     total: "Kulut yhteensä: noin {give} + {get}",
     details: "Näytä tiedot",
     hideDetails: "Piilota tiedot",
+    accountSide: "{sym} · maksetaan kolikolla {coin}",
   },
   funds: {
     checking: "Tarkistetaan varoja…",
     insufficient:
       "Ei tarpeeksi {sym} tämän swapin rahoittamiseen — tarvitaan ~{need} {sym} (määrä + rahoitusmaksu), lompakossa on {have} {sym}.",
+    gasNote:
+      "{sym}-puolen verkkomaksut maksetaan lompakostasi kolikolla {gas} (siinä on {have} {gas}).",
+    gasShort:
+      "{gas} ei riitä {sym}-kauppaan: swap edellyttää, että lompakossasi on noin {need} {gas} verkkomaksuja varten, ja siinä on {have} {gas}. Lähetä ensin {gas} {sym}-osoitteeseesi.",
   },
   wizard: {
     back: "Takaisin",

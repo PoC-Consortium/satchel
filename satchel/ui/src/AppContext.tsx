@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { errMsg, getCoinIcon, inTauri, listMerchants, rpc } from "./api/tauri";
-import { adaptorToSwap, fmtBare, isActive, pendingTakeToSwap, v1ToSwap } from "./format";
+import { adaptorToSwap, fmtBare, isActive, pendingTakeToSwap, setCoinMeta, v1ToSwap } from "./format";
 import { notifySwapEvents, updateTray } from "./notify";
 import { tr, useI18n } from "./i18n";
 import { showsCoin } from "./brand";
@@ -286,9 +286,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const r = await rpc<{ coins: CoinInfo[] }>("listcoins");
       r.coins = r.coins.filter((c) => showsCoin(c.id));
+      setCoinMeta(r.coins);
       setCoins(r.coins);
       setCoinsLoaded(true);
       r.coins.forEach((c) => setSymbol(c.id, c.symbol));
+      // An account coin's balance comes with the coin list, so its card
+      // follows this poll (as its fee-coin line does) and a deposit shows
+      // without leaving the page.
+      setBalances((b) => {
+        let next = b;
+        for (const c of r.coins) {
+          if (c.kind !== "account" || c.balance == null) continue;
+          const sat = Number(c.balance);
+          if (!Number.isFinite(sat) || b[c.id]?.sat === sat) continue;
+          if (next === b) next = { ...b };
+          next[c.id] = { text: fmtBare(sat, c.id), sat, pendingSat: 0 };
+        }
+        return next;
+      });
       setConn(true);
     } catch {
       setConn(false);
@@ -315,7 +330,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setBalances((b) => ({
             ...b,
             [id]: {
-              text: fmtBare(r.balance_sat + pending),
+              text: fmtBare(r.balance_sat + pending, id),
               sat: r.balance_sat,
               pendingSat: pending,
             },
@@ -422,6 +437,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const cl = await rpc<{ coins: CoinInfo[] }>("listcoins");
       cl.coins = cl.coins.filter((c) => showsCoin(c.id));
+      setCoinMeta(cl.coins);
       setCoins(cl.coins);
       setCoinsLoaded(true);
       cl.coins.forEach((c) => setSymbol(c.id, c.symbol));

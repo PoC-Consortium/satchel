@@ -58,6 +58,7 @@ export const hi: Bundle = {
     pricePlaceholder: "इकाई कीमत",
     balance: "बैलेंस: {amt} {sym}",
     balanceLoading: "बैलेंस: …",
+    tooManyDecimals: "{sym} में अधिकतम {n} दशमलव स्थान होते हैं।",
     noCoins: "कोई coins कॉन्फ़िगर नहीं हैं",
     legDown: "इन coins में से एक कनेक्ट नहीं है — पोस्ट करने से पहले उसे Settings → Coins में जाँचें।",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const hi: Bundle = {
     coinUnconfigured: "{name} — सेट अप नहीं किया गया",
     viaNode: "नोड RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "नेटवर्क एंडपॉइंट",
+    coinOkPlain: "{name} — कनेक्टेड · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr relays — {up}/{total} कनेक्टेड",
     relaysDown: "Nostr relays — {total} में से कोई कनेक्टेड नहीं",
@@ -389,6 +392,7 @@ export const hi: Bundle = {
     noPairs: "कोई pairs उपलब्ध नहीं।",
     notSetUp: "सेट अप नहीं किया गया",
     connectedTip: "कनेक्टेड · tip {tip}",
+    connectedPlain: "कनेक्टेड",
     connError: "कनेक्शन त्रुटि",
     setUp: "सेट अप करें",
     editConnection: "कनेक्शन संपादित करें",
@@ -416,6 +420,23 @@ export const hi: Bundle = {
     checking: "node जाँचा जा रहा है…",
     genesisOk: "Genesis मेल खाया — यह सही chain है",
     genesisDetail: "tip ऊँचाई {tip} · genesis {hash}…",
+    endpointOk: "सही नेटवर्क — टोकन और स्वैप कॉन्ट्रैक्ट वहाँ मौजूद हैं",
+    endpointDetail: "ब्लॉक {tip}",
+    setupIntroAccount:
+      "{sym} एक टोकन है: इस तक इसके नेटवर्क के एक सार्वजनिक पते से पहुँचा जाता है, कोई node या wallet सेट अप नहीं करना पड़ता। आपका {sym} wallet आपकी Pact seed पर एक ही पता है। वहाँ नेटवर्क शुल्क {gas} में चुकाए जाते हैं, इसलिए उसी पते पर कुछ {gas} भी चाहिए। कुछ भी सहेजने से पहले पते की जाँच होती है: उसे सही नेटवर्क से जुड़ा होना चाहिए और टोकन को पहचानना चाहिए।",
+    endpointUrlsLabel: "नेटवर्क पता (प्रति पंक्ति एक)",
+    endpointUrlsHelp:
+      "https:// से शुरू होता है (या अपने node के लिए http://)। अलग-अलग संचालकों के कई पते जोड़ें: अधिकतम तीन मिलकर काम बाँटते हैं, बाकी backup हैं जो किसी के विफल होने पर काम सँभालते हैं।",
+    endpointNeedUrl: "कम से कम एक नेटवर्क पता दर्ज करें (https://…)।",
+    endpointBadUrl: "नेटवर्क पते की शुरुआत http:// या https:// से होनी चाहिए — मिला: {url}",
+    validateEndpoint: "पता जाँचें",
+    capContract: "टोकन कॉन्ट्रैक्ट",
+    capContractTip:
+      "स्वैप की अवधि के लिए {sym} अपने ही नेटवर्क पर एक कॉन्ट्रैक्ट में लॉक रहता है। इसका व्यापार उन coins के साथ होता है जो मानक स्वैप से अपना पक्ष निभा सकते हैं।",
+    connEndpointLocal: "एंडपॉइंट (लोकल)",
+    connEndpointRemote: "एंडपॉइंट (सार्वजनिक)",
+    connEndpointTip:
+      "नेटवर्क के HTTP पते से पहुँचा जाता है। यह wallet आपकी Pact seed पर एक ही पता है।",
     genesisBad: "अस्वीकृत — सहेजा नहीं जा रहा",
     errorShort: "त्रुटि",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const hi: Bundle = {
     walletDefaultHint:
       "इस coin के लिए कोई wallet सेट नहीं है, इसलिए RPCs node के डिफ़ॉल्ट wallet का उपयोग करते हैं। हर कॉल को एक विशिष्ट wallet तक सीमित करने के लिए Settings → Coins में एक सेट करें।",
     balanceLabel: "{symbol} बैलेंस",
+    accountSeedHint:
+      "आपका {sym} wallet आपकी Pact seed से निकला एक ही पता है। seed रीस्टोर करने पर यह भी रीस्टोर हो जाता है।",
+    gasLine: "शुल्क के लिए {amt} {gas}",
+    gasTip:
+      "{sym} के नेटवर्क शुल्क उसी पते से {gas} में चुकाए जाते हैं। स्वैप के लिए पते पर लगभग {need} {gas} होना चाहिए; स्वैप की असल लागत इससे बहुत कम होती है।",
+    gasShortTip:
+      "{sym} का व्यापार करने के लिए पर्याप्त {gas} नहीं: स्वैप के लिए पते पर नेटवर्क शुल्क हेतु लगभग {need} {gas} होना चाहिए। इस wallet के पते पर {gas} भेजें (प्राप्त करें)।",
+    sendGas: "{gas} भेजें",
+    receiveIntroAccount:
+      "यह आपका एकमात्र {sym} पता है। यह बदलता नहीं। नेटवर्क शुल्क चुकाने वाला {gas} भी इसी पते पर प्राप्त होता है।",
+    accountFee: "अनुमानित नेटवर्क शुल्क: ~{fee} {gas}, इस wallet के {gas} से चुकाया जाएगा।",
+    accountNoGas:
+      "इस wallet में {sym} ट्रांसफ़र का शुल्क चुकाने के लिए बहुत कम {gas} है। पहले {gas} जोड़ें।",
+    accountSending: "भेजा जा रहा है — नेटवर्क की पुष्टि का इंतज़ार…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "pact seed wallet",
     pactSeedHint:
@@ -572,6 +607,19 @@ export const hi: Bundle = {
     activityPending: "लंबित",
     activitySent: "भेजा गया",
     activityReceived: "प्राप्त हुआ",
+    activityWhat: "क्या",
+    activityAmountPlain: "राशि",
+    activityFeeIn: "शुल्क ({gas})",
+    activityWith: "किससे / किसे",
+    activitySwapLock: "स्वैप के लिए लॉक किया गया",
+    activitySwapClaim: "स्वैप से प्राप्त",
+    activitySwapRefund: "स्वैप से वापस मिला",
+    activitySwapIn: "स्वैप कॉन्ट्रैक्ट से",
+    activityApprove: "स्वैप की अनुमति",
+    activityCall: "कॉन्ट्रैक्ट कॉल",
+    activityFailed: "विफल",
+    activityNoIndex: "{sym} के लिए सेट किए गए किसी भी नेटवर्क पते पर लेनदेन का इतिहास नहीं रखा जाता, इसलिए यहाँ दिखाने के लिए कुछ नहीं है। बैलेंस और स्वैप को इसकी ज़रूरत नहीं होती।",
+    activitySource: "यह सूची केवल एक नेटवर्क पते से आती है और सिर्फ़ आपकी जानकारी के लिए है। बैलेंस और स्वैप की जाँच कई पतों से की जाती है।",
     bump: "बढ़ाएँ",
     bumpHint: "अधिक शुल्क देकर इस लंबित लेनदेन को जल्दी कन्फ़र्म कराएँ (RBF)।",
     bumpTitle: "शुल्क बढ़ाएँ ({sym})",
@@ -643,6 +691,8 @@ export const hi: Bundle = {
   relays: {
     title: "नेटवर्क",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "{coin} के नेटवर्क पते: अधिकतम तीन ट्रैफ़िक सँभालते हैं, बाकी backup हैं। स्थिति केवल वास्तविक ट्रैफ़िक से देखी जाती है; किसी backup से तब तक संपर्क नहीं किया जाता जब तक उसकी ज़रूरत न पड़े।",
     serversSubtitle: "{coin} के Electrum सर्वर — wallet सर्वर, सक्रिय views और cold backups। स्थिति केवल वास्तविक ट्रैफ़िक से देखी जाती है; standby सर्वरों से promotion तक संपर्क नहीं किया जाता।",
     healthyCount: "{healthy} / {total} स्वस्थ",
     roleWallet: "wallet",
@@ -719,6 +769,7 @@ export const hi: Bundle = {
       youLocked: "आपने लॉक किया",
       theyLocked: "उन्होंने लॉक किया",
       funding: "Funding",
+      contract: "स्वैप कॉन्ट्रैक्ट",
       received: "प्राप्त",
       refunded: "Refund किया गया",
       pending: "अभी on-chain नहीं",
@@ -736,11 +787,16 @@ export const hi: Bundle = {
     total: "कुल शुल्क: लगभग {give} + {get}",
     details: "विवरण दिखाएँ",
     hideDetails: "विवरण छिपाएँ",
+    accountSide: "{sym} · {coin} में भुगतान",
   },
   funds: {
     checking: "धनराशि जाँची जा रही है…",
     insufficient:
       "इस स्वैप को फंड करने के लिए पर्याप्त {sym} नहीं — ~{need} {sym} चाहिए (राशि + funding fee), wallet में {have} {sym} है।",
+    gasNote:
+      "{sym} पक्ष के नेटवर्क शुल्क आपके wallet से {gas} में चुकाए जाते हैं (इसमें {have} {gas} है)।",
+    gasShort:
+      "{sym} का व्यापार करने के लिए पर्याप्त {gas} नहीं: स्वैप के लिए आपके wallet में नेटवर्क शुल्क हेतु लगभग {need} {gas} होना चाहिए, और इसमें {have} {gas} है। पहले अपने {sym} पते पर {gas} भेजें।",
   },
   wizard: {
     back: "वापस",

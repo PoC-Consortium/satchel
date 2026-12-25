@@ -58,6 +58,7 @@ export const id: Bundle = {
     pricePlaceholder: "harga per unit",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym} memiliki paling banyak {n} angka desimal.",
     noCoins: "Tidak ada koin yang dikonfigurasi",
     legDown: "Salah satu koin ini tidak terhubung — cek di Pengaturan → Koin sebelum memasang.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const id: Bundle = {
     coinUnconfigured: "{name} — belum diatur",
     viaNode: "node RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "endpoint jaringan",
+    coinOkPlain: "{name} — terhubung · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relay Nostr — {up}/{total} terhubung",
     relaysDown: "Relay Nostr — tidak ada dari {total} yang terhubung",
@@ -389,6 +392,7 @@ export const id: Bundle = {
     noPairs: "Tidak ada pasangan yang tersedia.",
     notSetUp: "Belum diatur",
     connectedTip: "Terhubung · tip {tip}",
+    connectedPlain: "Terhubung",
     connError: "Kesalahan koneksi",
     setUp: "Atur",
     editConnection: "Sunting koneksi",
@@ -416,6 +420,23 @@ export const id: Bundle = {
     checking: "Memeriksa node…",
     genesisOk: "Genesis cocok — ini chain yang benar",
     genesisDetail: "tinggi tip {tip} · genesis {hash}…",
+    endpointOk: "Jaringan yang benar — token dan kontrak swap ada di sana",
+    endpointDetail: "blok {tip}",
+    setupIntroAccount:
+      "{sym} adalah token: dijangkau melalui alamat publik jaringannya, tanpa node dan tanpa dompet yang perlu diatur. Dompet {sym} Anda adalah satu alamat di seed Pact Anda. Biaya jaringan di sana dibayar dengan {gas}, jadi alamat yang sama juga perlu sedikit {gas}. Sebelum apa pun disimpan, alamat itu diperiksa: harus melayani jaringan yang benar dan mengenali token tersebut.",
+    endpointUrlsLabel: "Alamat jaringan (satu per baris)",
+    endpointUrlsHelp:
+      "Diawali dengan https:// (atau http:// untuk node Anda sendiri). Tambahkan beberapa, yang dijalankan oleh operator berbeda: hingga tiga berbagi beban kerja, sisanya menjadi cadangan yang mengambil alih saat salah satu gagal.",
+    endpointNeedUrl: "Masukkan setidaknya satu alamat jaringan (https://…).",
+    endpointBadUrl: "Alamat jaringan harus diawali http:// atau https:// — yang didapat: {url}",
+    validateEndpoint: "Periksa alamat",
+    capContract: "Kontrak token",
+    capContractTip:
+      "{sym} dikunci dalam kontrak di jaringannya sendiri selama swap berlangsung. Token ini diperdagangkan dengan koin yang dapat memenuhi sisinya dengan swap Standar.",
+    connEndpointLocal: "Endpoint (lokal)",
+    connEndpointRemote: "Endpoint (publik)",
+    connEndpointTip:
+      "Dijangkau melalui alamat HTTP jaringan. Dompetnya adalah satu alamat di seed Pact Anda.",
     genesisBad: "Ditolak — tidak menyimpan",
     errorShort: "kesalahan",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const id: Bundle = {
     walletDefaultHint:
       "Tidak ada dompet yang diatur untuk koin ini, jadi RPC memakai dompet bawaan node. Atur satu di Pengaturan → Koin untuk mencakupkan setiap panggilan ke dompet tertentu.",
     balanceLabel: "Saldo {symbol}",
+    accountSeedHint:
+      "Dompet {sym} Anda adalah satu alamat yang diturunkan dari seed Pact Anda. Memulihkan seed akan memulihkannya.",
+    gasLine: "{amt} {gas} untuk biaya",
+    gasTip:
+      "Biaya jaringan untuk {sym} dibayar dengan {gas} dari alamat yang sama. Sebuah swap meminta alamat itu menyimpan sekitar {need} {gas}; biaya swap yang sebenarnya jauh lebih kecil.",
+    gasShortTip:
+      "{gas} tidak cukup untuk memperdagangkan {sym}: sebuah swap meminta alamat itu menyimpan sekitar {need} {gas} untuk biaya jaringannya. Kirim {gas} ke alamat dompet ini (Terima).",
+    sendGas: "Kirim {gas}",
+    receiveIntroAccount:
+      "Ini satu-satunya alamat {sym} Anda. Alamat ini tidak berubah. {gas} yang membayar biaya jaringan diterima di alamat yang sama.",
+    accountFee: "Perkiraan biaya jaringan: ~{fee} {gas}, dibayar dari {gas} di dompet ini.",
+    accountNoGas:
+      "Dompet ini menyimpan terlalu sedikit {gas} untuk membayar transfer {sym}. Isi {gas} terlebih dahulu.",
+    accountSending: "Mengirim — menunggu konfirmasi jaringan…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "dompet seed pact",
     pactSeedHint:
@@ -572,6 +607,19 @@ export const id: Bundle = {
     activityPending: "tertunda",
     activitySent: "Terkirim",
     activityReceived: "Diterima",
+    activityWhat: "Apa",
+    activityAmountPlain: "Jumlah",
+    activityFeeIn: "Biaya ({gas})",
+    activityWith: "Dari / ke",
+    activitySwapLock: "Dikunci untuk swap",
+    activitySwapClaim: "Diterima dari swap",
+    activitySwapRefund: "Direfund dari swap",
+    activitySwapIn: "Dari kontrak swap",
+    activityApprove: "Izin swap",
+    activityCall: "Panggilan kontrak",
+    activityFailed: "gagal",
+    activityNoIndex: "Tidak ada alamat jaringan yang diatur untuk {sym} yang menyimpan riwayat transaksi, jadi tidak ada yang dapat ditampilkan di sini. Saldo dan swap tidak memerlukannya.",
+    activitySource: "Daftar ini berasal dari satu alamat jaringan saja dan hanya sebagai informasi. Saldo dan swap diperiksa melalui beberapa alamat.",
     bump: "Naikkan",
     bumpHint: "Bayar biaya lebih tinggi agar transaksi tertunda ini lebih cepat terkonfirmasi (RBF).",
     bumpTitle: "Naikkan biaya ({sym})",
@@ -643,6 +691,8 @@ export const id: Bundle = {
   relays: {
     title: "Jaringan",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Alamat jaringan untuk {coin}: hingga tiga menangani lalu lintas, sisanya cadangan. Kesehatan diamati hanya dari lalu lintas nyata; cadangan tidak dihubungi sampai dibutuhkan.",
     serversSubtitle: "Server Electrum untuk {coin} — server dompet, tampilan aktif, dan cadangan dingin. Kesehatan diamati hanya dari lalu lintas nyata; server cadangan tidak pernah dihubungi sampai dipromosikan.",
     healthyCount: "{healthy} / {total} sehat",
     roleWallet: "dompet",
@@ -719,6 +769,7 @@ export const id: Bundle = {
       youLocked: "Anda mengunci",
       theyLocked: "mereka mengunci",
       funding: "Pendanaan",
+      contract: "Kontrak swap",
       received: "Diterima",
       refunded: "Direfund",
       pending: "belum on-chain",
@@ -736,11 +787,16 @@ export const id: Bundle = {
     total: "Total biaya: sekitar {give} + {get}",
     details: "Tampilkan detail",
     hideDetails: "Sembunyikan detail",
+    accountSide: "{sym} · dibayar dengan {coin}",
   },
   funds: {
     checking: "Memeriksa dana…",
     insufficient:
       "{sym} tidak cukup untuk mendanai swap ini — butuh ~{need} {sym} (jumlah + biaya pendanaan), dompet punya {have} {sym}.",
+    gasNote:
+      "Biaya jaringan di sisi {sym} dibayar dengan {gas} dari dompet Anda (dompet punya {have} {gas}).",
+    gasShort:
+      "{gas} tidak cukup untuk memperdagangkan {sym}: sebuah swap meminta dompet Anda menyimpan sekitar {need} {gas} untuk biaya jaringannya, dan dompet punya {have} {gas}. Kirim {gas} ke alamat {sym} Anda terlebih dahulu.",
   },
   wizard: {
     back: "Kembali",

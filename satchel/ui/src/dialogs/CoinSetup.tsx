@@ -23,11 +23,11 @@ import type { CoinConn, CoinConnInput, CoinInfo, NetConnDefaults } from "../api/
 type Verdict =
   | null
   | { kind: "checking" }
-  | { kind: "ok"; tip_height?: number; genesis_hash?: string }
+  | { kind: "ok"; tip_height?: number; genesis_hash?: string; account?: boolean }
   | { kind: "bad"; msg: string };
 
 type Auth = "cookie" | "userpass";
-type ConnMode = "node" | "electrum";
+type ConnMode = "node" | "electrum" | "endpoint";
 
 // Coin setup: structured RPC connection (host / port / auth / datadir or
 // user-pass / wallet), pre-filled from the coin's template → any saved config →
@@ -64,8 +64,19 @@ export default function CoinSetup({
   // Some coins are reached through Electrum servers only (their pack carries
   // no node defaults): no "own node" choice, whatever was saved.
   const nodeSupported = template?.node_supported !== false;
+  // A token on a contract chain (USDT on TRON) has neither: it is reached
+  // through the chain's HTTP API, and its wallet is one address on the seed.
+  const account = coin.kind === "account";
+  const [endpointUrls, setEndpointUrls] = useState(
+    (saved?.funding_wallet === "account"
+      ? (saved?.extra_backends ?? [])
+      : (coin.default_endpoints ?? [])
+    ).join("\n"),
+  );
   const [mode, setMode] = useState<ConnMode>(
-    saved && nodeSupported
+    account
+      ? "endpoint"
+      : saved && nodeSupported
       ? saved.funding_wallet === "pact-seed"
         ? "electrum"
         : "node"
@@ -122,9 +133,15 @@ export default function CoinSetup({
     () => electrumUrls.split("\n").map((s) => s.trim()).filter(Boolean),
     [electrumUrls],
   );
+  const endpointList = useMemo(
+    () => endpointUrls.split("\n").map((s) => s.trim()).filter(Boolean),
+    [endpointUrls],
+  );
   const connInput = useMemo<CoinConnInput>(
     () =>
-      mode === "electrum"
+      mode === "endpoint"
+        ? { funding_wallet: "account", extra_backends: endpointList }
+        : mode === "electrum"
         ? {
             // Nodeless: the pact-seed wallet + Electrum-only backend list.
             funding_wallet: "pact-seed",
@@ -140,11 +157,21 @@ export default function CoinSetup({
             cookie_subpath: auth === "cookie" && cookieSub.trim() ? cookieSub.trim() : undefined,
             wallet: wallet.trim() || undefined,
           },
-    [mode, electrumList, host, portNum, auth, user, password, datadir, cookieSub, wallet],
+    [mode, endpointList, electrumList, host, portNum, auth, user, password, datadir, cookieSub, wallet],
   );
 
   async function validate() {
-    if (mode === "electrum") {
+    if (mode === "endpoint") {
+      if (endpointList.length === 0) {
+        setErr(t("coins.endpointNeedUrl"));
+        return;
+      }
+      const bad = endpointList.find((u) => !/^https?:\/\//.test(u));
+      if (bad) {
+        setErr(t("coins.endpointBadUrl", { url: bad }));
+        return;
+      }
+    } else if (mode === "electrum") {
       if (electrumList.length === 0) {
         setErr(t("coins.electrumNeedUrl"));
         return;
@@ -169,7 +196,7 @@ export default function CoinSetup({
         url,
       ]);
       setValidated(true);
-      setVerdict({ kind: "ok", tip_height: r.tip_height, genesis_hash: r.genesis_hash });
+      setVerdict({ kind: "ok", tip_height: r.tip_height, genesis_hash: r.genesis_hash, account });
     } catch (e) {
       setValidated(false);
       setVerdict({ kind: "bad", msg: errMsg(e) });
@@ -183,7 +210,7 @@ export default function CoinSetup({
       setErr(t("coins.validateFirst"));
       return;
     }
-    if (confOutOfRange) {
+    if (confOutOfRange && !account) {
       setErr(t("coins.confirmationsRange", { min: confMin, max: confMax }));
       return;
     }
@@ -202,7 +229,7 @@ export default function CoinSetup({
       if (hidden > 0) {
         const ok = await confirm({
           title: t("coins.switchHidesTitle"),
-          body: t("coins.switchHidesBody", { balance: fmtBare(hidden), sym: coin.symbol }),
+          body: t("coins.switchHidesBody", { balance: fmtBare(hidden, coin.id), sym: coin.symbol }),
           confirmLabel: t("coins.switchHidesConfirm"),
           danger: true,
         });
@@ -212,7 +239,8 @@ export default function CoinSetup({
     setErr(t("coins.savingReconnecting"));
     setBusy(true);
     try {
-      const confValue = Number.isFinite(confParsed) && confParsed >= 1 ? confParsed : null;
+      // A contract chain's finality is the chain's own rule, not a depth to pick.
+      const confValue = !account && Number.isFinite(confParsed) && confParsed >= 1 ? confParsed : null;
       await saveCoin(coin.id, connInput, confValue);
       log(t("coins.connected", { coin: coin.id }));
       onClose();
@@ -230,9 +258,29 @@ export default function CoinSetup({
       <DialogTitle>{t("coins.setupTitle", { coin: coin.display_name })}</DialogTitle>
       <DialogContent>
         <DialogContentText sx={{ mb: 2 }}>
-          {t("coins.setupIntro", { sym: coin.symbol })}
+          {account
+            ? t("coins.setupIntroAccount", { sym: coin.symbol, gas: coin.gas_symbol ?? "" })
+            : t("coins.setupIntro", { sym: coin.symbol })}
         </DialogContentText>
 
+        {account ? (
+          <>
+            <TextField
+              label={t("coins.endpointUrlsLabel")}
+              value={endpointUrls}
+              onChange={(e) => edited(setEndpointUrls)(e.target.value)}
+              multiline
+              minRows={2}
+              fullWidth
+              placeholder={coin.default_endpoints?.[0] ?? "https://"}
+              slotProps={{ htmlInput: { style: { fontFamily: C.mono } } }}
+            />
+            <Typography sx={{ color: "text.secondary", fontSize: 12, mt: 1 }}>
+              {t("coins.endpointUrlsHelp")}
+            </Typography>
+          </>
+        ) : (
+          <>
         <Typography
           sx={{ fontSize: 12, textTransform: "uppercase", letterSpacing: "0.08em", color: "text.secondary" }}
         >
@@ -376,6 +424,8 @@ export default function CoinSetup({
             default: coin.default_confirmations ?? coin.confirmations ?? "",
           })}
         </Typography>
+          </>
+        )}
 
         {verdict && <VerdictBlock v={verdict} />}
         {err && <Typography sx={{ color: "error.main", fontSize: 13, mt: 1.25 }}>{err}</Typography>}
@@ -402,8 +452,22 @@ export default function CoinSetup({
             {t("serverSync.resetDefaults")}
           </Button>
         )}
+        {account && (coin.default_endpoints?.length ?? 0) > 0 && (
+          <Button
+            color="inherit"
+            variant="outlined"
+            disabled={busy}
+            onClick={() => edited(setEndpointUrls)((coin.default_endpoints ?? []).join("\n"))}
+          >
+            {t("serverSync.resetDefaults")}
+          </Button>
+        )}
         <Button color="inherit" variant="outlined" onClick={() => void validate()} disabled={busy}>
-          {mode === "electrum" ? t("coins.validateServers") : t("coins.validateNode")}
+          {account
+            ? t("coins.validateEndpoint")
+            : mode === "electrum"
+              ? t("coins.validateServers")
+              : t("coins.validateNode")}
         </Button>
         <Button variant="contained" onClick={() => void save()} disabled={!validated || busy}>
           {t("common.save")}
@@ -425,9 +489,11 @@ function VerdictBlock({ v }: { v: Exclude<Verdict, null> }) {
   if (v.kind === "ok") {
     return (
       <Alert icon={false} variant="outlined" severity="success" sx={{ mt: 1.5 }}>
-        <Typography sx={{ fontWeight: 600 }}>✓ {t("coins.genesisOk")}</Typography>
+        <Typography sx={{ fontWeight: 600 }}>✓ {v.account ? t("coins.endpointOk") : t("coins.genesisOk")}</Typography>
         <Typography sx={{ color: "text.secondary", fontFamily: C.mono, fontSize: 12, mt: 0.75, wordBreak: "break-all" }}>
-          {t("coins.genesisDetail", { tip: commas(v.tip_height), hash: (v.genesis_hash || "").slice(0, 24) })}
+          {v.account
+            ? t("coins.endpointDetail", { tip: commas(v.tip_height) })
+            : t("coins.genesisDetail", { tip: commas(v.tip_height), hash: (v.genesis_hash || "").slice(0, 24) })}
         </Typography>
       </Alert>
     );

@@ -8,6 +8,7 @@
 - [Getting Started](Getting-Started)
 - [Satchel User Guide](Satchel-User-Guide)
 - [Configuring Coins](Configuring-Coins)
+- [USDT on TRON](USDT-on-TRON)
 - [Private Offers](Private-Offers)
 
 ### Run & Build

@@ -55,10 +55,14 @@ pub struct Engine {
     /// the async relay-pool service uses the URLs, the engine only touches
     /// the local `nostr_*` buffers (spec/protocol.md §8.8).
     pub nostr_relays: Option<String>,
-    /// Fund our HTLC leg automatically during board-driven swaps. OFF by
-    /// default: funding commits real money, and an auto-funding maker can
-    /// be griefed into locking funds until T1 by takers who never fund.
-    /// Per-trade caps are the roadmap mitigation.
+    /// Lock our leg of a standard (v1) swap between two UTXO coins by itself
+    /// once the swap is agreed. `pactd` sets this unless started with
+    /// `--manual-fund`, which exists for tests and step-by-step command-line
+    /// use (they call `fund` at the moment they choose). Adaptor swaps and
+    /// swaps with an account leg never look at it: they always lock by
+    /// themselves. What an automatic lock can cost: a counterparty who then
+    /// never locks leaves our coins waiting for the refund timelock; an offer
+    /// is one-shot, so that is bounded by what was offered.
     pub auto_fund: bool,
     /// Unified fee-bump policy (see [`crate::fee_policy`]). Loaded from this
     /// merchant's store at [`Engine::open`] (or the default if never set), and
@@ -120,6 +124,236 @@ pub struct Engine {
 fn chain_params(chain: &ChainRef) -> Result<&'static ChainParams> {
     registry::lookup(&chain.coin_id, chain.network)
         .with_context(|| format!("unsupported chain {}/{:?}", chain.coin_id, chain.network))
+}
+
+/// Is this leg settled on an account chain (a contract HTLC) rather than by a
+/// UTXO script — in a build that can swap account coins? Always `false` in the
+/// default build, so every caller keeps its UTXO-only behaviour there.
+pub(crate) fn is_account_chain(chain: &ChainRef) -> bool {
+    cfg!(feature = "account-coins") && pact_coins::account::is_account_coin(&chain.coin_id)
+}
+
+/// The leg's coin is defined on its network: in the UTXO registry, or — for an
+/// account leg — in the account catalog (which carries the token and HTLC
+/// contracts there).
+fn ensure_chain_known(chain: &ChainRef) -> Result<()> {
+    if is_account_chain(chain) {
+        pact_coins::account::account_lookup(&chain.coin_id, chain.network)
+            .with_context(|| format!("unsupported chain {}/{:?}", chain.coin_id, chain.network))?;
+        return Ok(());
+    }
+    chain_params(chain).map(|_| ())
+}
+
+/// Our fingerprint of a leg's coin definition, as carried in `init`: the UTXO
+/// coin fingerprint, or the account coin's token fingerprint
+/// (`protocol-tron.md` §7 — chain, token and HTLC contracts, finality, skew).
+pub(crate) fn leg_fingerprint(chain: &ChainRef) -> Result<String> {
+    if is_account_chain(chain) {
+        return pact_coins::account::account_coin(&chain.coin_id)
+            .and_then(|c| c.fingerprint(chain.network))
+            .with_context(|| format!("unsupported chain {}/{:?}", chain.coin_id, chain.network));
+    }
+    registry::fingerprint(&chain.coin_id, chain.network)
+}
+
+/// Check the counterparty's fingerprint of a leg against ours. An account leg
+/// has no legacy peers, so its fingerprint is mandatory: both sides must name
+/// the same token and the same HTLC contract, or one would lock funds where
+/// the other never looks.
+pub(crate) fn check_leg_fingerprint(chain: &ChainRef, theirs: Option<&str>) -> Result<()> {
+    if is_account_chain(chain) {
+        let ours = leg_fingerprint(chain)?;
+        ensure!(
+            theirs == Some(ours.as_str()),
+            "{} is defined differently on the two sides (token fingerprint {} here, {} there) \
+             — both must run the same coin definition",
+            chain.coin_id,
+            ours,
+            theirs.unwrap_or("none")
+        );
+        return Ok(());
+    }
+    registry::check_fingerprint(&chain.coin_id, chain.network, theirs)
+}
+
+/// The pubkey this party puts in a leg's handshake slot. A UTXO leg carries a
+/// per-swap key (`utxo_key`, derived at the chain's coin type); an account leg
+/// carries the seed's one wallet account key — the account that funds the leg
+/// or receives its claim.
+fn leg_handshake_pubkey(
+    seed: &PactSeed,
+    chain: &ChainRef,
+    utxo_key: impl FnOnce(u32) -> Result<PublicKey>,
+) -> Result<String> {
+    #[cfg(feature = "account-coins")]
+    if is_account_chain(chain) {
+        return Ok(crate::account::account_wallet_pubkey(seed, &chain.coin_id)?.to_string());
+    }
+    let _ = seed;
+    Ok(utxo_key(coin_of(chain)?)?.to_string())
+}
+
+/// Pair gate for a swap with an account leg: exactly one leg is an account
+/// coin and the other is a UTXO chain that can carry a classic HTLC. The
+/// account leg is contract-settled (HTLC only — never an adaptor swap).
+fn ensure_mixed_pair_supported(chain_a: &ChainRef, chain_b: &ChainRef) -> Result<()> {
+    let (account, utxo) = match (is_account_chain(chain_a), is_account_chain(chain_b)) {
+        (true, false) => (chain_a, chain_b),
+        (false, true) => (chain_b, chain_a),
+        _ => bail!(
+            "{}<->{}: a swap between two account coins is not supported",
+            chain_a.coin_id,
+            chain_b.coin_id
+        ),
+    };
+    ensure_chain_known(account)?;
+    let caps = registry::get(&utxo.coin_id)
+        .with_context(|| format!("unknown coin {:?}", utxo.coin_id))?
+        .capabilities;
+    ensure!(
+        registry::protocols_for(caps, caps).contains(&registry::Protocol::Htlc),
+        "{}<->{}: {} cannot carry an HTLC",
+        chain_a.coin_id,
+        chain_b.coin_id,
+        utxo.coin_id
+    );
+    Ok(())
+}
+
+/// Each leg's amount is large enough to be worth locking: a UTXO leg against
+/// its chain's minimum (it must stay spendable above dust once fees are paid),
+/// an account leg simply non-zero — its fees are paid in gas, never out of the
+/// locked amount.
+fn ensure_leg_values_viable_for(give: (&ChainRef, u64), get: (&ChainRef, u64)) -> Result<()> {
+    if !is_account_chain(give.0) && !is_account_chain(get.0) {
+        return crate::swap::ensure_leg_values_viable_on(
+            (chain_params(give.0)?, give.1),
+            (chain_params(get.0)?, get.1),
+        );
+    }
+    for (chain, amount) in [give, get] {
+        if is_account_chain(chain) {
+            ensure_chain_known(chain)?;
+            ensure!(amount > 0, "{} amount must be positive", chain.coin_id);
+        } else {
+            let params = chain_params(chain)?;
+            crate::swap::ensure_leg_values_viable_on((params, amount), (params, amount))?;
+        }
+    }
+    Ok(())
+}
+
+/// What the chain says about one leg of a mixed swap, whichever kind of leg
+/// it is — the input of the takeover decision.
+#[cfg(feature = "account-coins")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LegFact {
+    Unfunded,
+    /// Locked and unsettled; `true` once at the leg's confirmation target.
+    Live(bool),
+    /// Paid out with the preimage.
+    Redeemed,
+    /// Returned to its funder.
+    Refunded,
+}
+
+/// Where a taken-over mixed swap resumes ([`mixed_takeover_target`]).
+#[cfg(feature = "account-coins")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TakeoverTarget {
+    /// Resume the driver at this state; its arms adopt what is on chain.
+    Resume(State),
+    /// Our UTXO settlement is on chain: adopt it as the final transaction
+    /// and let the confirmation nurse bury it from this state.
+    AdoptSettlement(State),
+    /// Over, at a loss: the counterparty has our funding and our claim leg
+    /// is gone. Nothing left to drive.
+    Lost,
+    /// Nothing on chain contradicts the record: leave it as it is.
+    Keep,
+}
+
+/// The takeover decision for a swap with an account leg — a pure function of
+/// both legs' chain facts. `claim`/`fund` are the legs this role claims and
+/// funds (initiator: B and A; participant: A and B); `claim_is_utxo` says
+/// which of the two is the UTXO leg. A follower's display state is not
+/// trusted here: it reads "refunded" as soon as EITHER leg is refunded, while
+/// our own leg may still be locked and waiting for its timelock.
+#[cfg(feature = "account-coins")]
+fn mixed_takeover_target(
+    role: Role,
+    claim_is_utxo: bool,
+    claim: LegFact,
+    fund: LegFact,
+) -> TakeoverTarget {
+    use LegFact::*;
+    use TakeoverTarget::*;
+    match (claim, fund) {
+        // We were paid. A UTXO claim is adopted and buried; an account claim
+        // is adopted by the claim arm itself (it reads the reveal on chain).
+        (Redeemed, _) => match (claim_is_utxo, role) {
+            (true, Role::Initiator) => AdoptSettlement(State::RedeemedB),
+            (true, Role::Participant) => AdoptSettlement(State::Completed),
+            (false, Role::Initiator) => Resume(State::FundedB),
+            (false, Role::Participant) => Resume(State::RedeemedB),
+        },
+        // Our funding came back. A UTXO refund is adopted and buried; an
+        // account refund is adopted by the refund arm.
+        (_, Refunded) => match (claim_is_utxo, role) {
+            // the fund leg is the OTHER leg
+            (false, _) => AdoptSettlement(State::Refunded),
+            (true, Role::Initiator) => Resume(State::FundedA),
+            (true, Role::Participant) => Resume(State::FundedB),
+        },
+        // The counterparty holds the secret and took our funding; our claim
+        // leg is still there — go and claim it.
+        (Live(_), Redeemed) => Resume(State::FundedB),
+        (Refunded | Unfunded, Redeemed) => Lost,
+        (Live(_), Live(_)) => Resume(State::FundedB),
+        // Only our own leg is locked: wait for the other, or for our timelock.
+        (Refunded | Unfunded, Live(_)) => match role {
+            Role::Initiator => Resume(State::FundedA),
+            Role::Participant => Resume(State::FundedB),
+        },
+        // Only the counterparty's leg is locked (the participant's turn to fund).
+        (Live(deep), Unfunded) => match role {
+            Role::Participant if deep => Resume(State::FundedA),
+            Role::Participant => Resume(State::Accepted),
+            Role::Initiator => Keep,
+        },
+        (Refunded | Unfunded, Unfunded) => Keep,
+    }
+}
+
+/// How far along a swap with an account leg is — the order in which
+/// [`Engine::reconcile_driven_mixed`] lets the chain move a driven record:
+/// forward only. Every way a swap ends shares the top rank.
+#[cfg(feature = "account-coins")]
+fn mixed_progress_rank(state: State) -> u8 {
+    match state {
+        State::Created => 0,
+        State::Accepted => 1,
+        State::FundedA => 2,
+        State::FundedB => 3,
+        State::RedeemedB => 4,
+        State::Completed | State::Refunded | State::Aborted => 5,
+    }
+}
+
+/// The wallet account of an account coin ([`Engine::account_wallet_view`]).
+#[cfg(feature = "account-coins")]
+#[derive(Debug, Clone)]
+pub struct AccountWalletView {
+    /// The account address in the chain's display form (TRON: `T…`).
+    pub address: String,
+    /// Token balance in base units (USDT: 6 decimals).
+    pub token_balance: u128,
+    /// Native gas balance in the chain's smallest unit (TRON: sun).
+    pub gas_balance: u64,
+    /// The account can pay the network fees of a swap right now - the same
+    /// check that gates posting and taking.
+    pub gas_ready: bool,
 }
 
 /// This party's MuSig2 signing inputs for one v2 redeem session.
@@ -228,6 +462,9 @@ fn coin_of(chain: &ChainRef) -> Result<u32> {
 /// reached for a (currently unshipped) Taproot-only pair, where the caller
 /// should use the adaptor path instead.
 fn ensure_pair_supported(chain_a: &ChainRef, chain_b: &ChainRef) -> Result<()> {
+    if is_account_chain(chain_a) || is_account_chain(chain_b) {
+        return ensure_mixed_pair_supported(chain_a, chain_b);
+    }
     let caps_a = registry::get(&chain_a.coin_id)
         .with_context(|| format!("unknown coin {:?}", chain_a.coin_id))?
         .capabilities;
@@ -422,12 +659,27 @@ pub fn confirmation_bounds(params: &ChainParams) -> (u32, u32) {
     }
 }
 
+/// The nominal confirmation depth an account leg carries in the handshake. The
+/// real gate is the chain's finality rule (TRON: solid block), read through
+/// the account `SwapLeg`.
+const ACCOUNT_LEG_CONFS: u32 = 1;
+
 /// Ensure a confirmation depth sits inside [`confirmation_bounds`] for its
 /// chain. Used both for OUR values (backstop — [`Engine::confirmations_for`]
 /// already clamps config into the band) and for the counterparty's advisory
 /// values from init/accept (an out-of-band advertised depth is a foreseeable
 /// liveness stall, rejected up-front).
 fn ensure_confs_in_bounds(chain: &ChainRef, n: u32, leg: &str) -> Result<()> {
+    if is_account_chain(chain) {
+        // An account leg has no confirmation depth to negotiate: it is final at
+        // the chain's finality rule. The slot carries the nominal 1.
+        ensure!(
+            n == ACCOUNT_LEG_CONFS,
+            "{leg} for {} must be {ACCOUNT_LEG_CONFS} (finality is the chain's rule, got {n})",
+            chain.coin_id
+        );
+        return Ok(());
+    }
     let (floor, cap) = confirmation_bounds(chain_params(chain)?);
     ensure!(
         n >= floor && n <= cap,
@@ -542,9 +794,7 @@ pub(crate) fn action_margins_for(chain: &ChainRef) -> (u64, u64, u64) {
     if chain.network == Network::Regtest {
         return (fund, reveal, redeem_a);
     }
-    let skew = chain_params(chain)
-        .map(|p| crate::registry::swap_policy(p).locktime_skew_secs)
-        .unwrap_or(0);
+    let skew = locktime_skew(&chain.coin_id, chain.network);
     (fund + skew, reveal + skew, redeem_a + skew)
 }
 
@@ -618,6 +868,35 @@ pub(crate) fn action_safe(clock: u64, margin: u64, deadline: u32) -> bool {
     clock + margin < u64::from(deadline)
 }
 
+/// Sentinel returned when a leg-B reveal is refused for being within the §7.4
+/// reveal-deadline window (now + margin ≥ T2). It is not a failure: the caller
+/// catches it (via `downcast_ref`) and falls back to reclaiming its own leg A
+/// once T1 matures. A typed error — not a string — so the mixed-swap tick arm
+/// can distinguish "too late to safely reveal" from any other redeem error and
+/// pick the refund fallback, exactly as the whole-swap arm's `refund_after`
+/// does with its `Flow`.
+#[derive(Debug)]
+pub(crate) struct RevealDeadlinePassed {
+    pub now: u64,
+    pub t2: u32,
+    pub margin: u64,
+}
+
+impl std::fmt::Display for RevealDeadlinePassed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "REFUSING to reveal: now {} is within {}h of T2 {} — revealing s now \
+             risks losing both legs; wait for the T1 refund (spec §7.4)",
+            self.now,
+            self.margin / 3600,
+            self.t2
+        )
+    }
+}
+
+impl std::error::Error for RevealDeadlinePassed {}
+
 /// Spec §7.3/§7.4 sanity for an offer's *relative* timelock offsets (seconds
 /// from the future take time), enforced when advertising/creating an offer so
 /// we never publish a swap that the taker's accept-time `validate_profile`
@@ -665,6 +944,11 @@ fn validate_offer_offsets_skewed(
 
 /// The lock-time skew of a coin on a network (0 if unknown).
 fn locktime_skew(coin_id: &str, network: Network) -> u64 {
+    if cfg!(feature = "account-coins") {
+        if let Some(p) = pact_coins::account::account_lookup(coin_id, network) {
+            return p.locktime_skew_secs;
+        }
+    }
     chain_params(&ChainRef {
         coin_id: coin_id.to_string(),
         network,
@@ -948,6 +1232,10 @@ impl RescuedRecord {
     }
 }
 
+/// How far back the account-coin activity list reaches.
+#[cfg(feature = "account-coins")]
+const ACCOUNT_HISTORY_ROWS: usize = 50;
+
 impl Engine {
     pub fn open(
         data_dir: &Path,
@@ -1114,6 +1402,20 @@ impl Engine {
     }
 
     fn backend(&self, chain: &ChainRef) -> Result<MultiBackend> {
+        // Account-chain (contract-settled) coins have no UTXO ChainBackend: they
+        // settle through the account `SwapLeg` path, not a MultiBackend. Guard
+        // the choke point so the ~60 callers of `backend()` fail clearly rather
+        // than with a confusing "unsupported chain" from `chain_params`. The
+        // account leg is built via `crate::account::build_tvm_leg`, driven from
+        // `tick_one_inner` (P2 increment 4), not from here.
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(&chain.coin_id) {
+            anyhow::bail!(
+                "coin {:?} is account-chain settled and has no UTXO chain backend; \
+                 it is driven through the account swap leg",
+                chain.coin_id
+            );
+        }
         let urls = self.coins.get(&chain.coin_id).with_context(|| {
             format!(
                 "coin {:?} has no chain-data backend configured — set it up in Satchel \
@@ -1132,6 +1434,1752 @@ impl Engine {
         };
         backend.verify_chain()?;
         Ok(backend)
+    }
+
+    /// Build the account-chain `SwapLeg` for leg `'a'`/`'b'` of a record, keyed
+    /// from the seed (role-aware, via `crate::account`). This is the dispatch the
+    /// account tick arms use in place of `backend()`; the UTXO path never reaches
+    /// it. Feature-gated, so it does not exist in the default build. (P2
+    /// increment 4b — `docs/design/usdt-tron-p2-wiring.md`.)
+    #[cfg(feature = "account-coins")]
+    fn account_swap_leg(
+        &self,
+        rec: &SwapRecord,
+        leg: char,
+    ) -> Result<Box<dyn account_leg::SwapLeg>> {
+        // Test seam (P2 increment 4b-3): a thread-local hook lets a constructed
+        // test `Engine` drive `tick_account_swap` against an in-memory mock leg
+        // with NO TRON node (the real `TvmLeg` is proven live on Nile). Absent
+        // outside `cfg(test)`, so production always builds the real adapter.
+        #[cfg(test)]
+        if let Some(mock) = account_leg_hook_build(rec, leg) {
+            return Ok(mock);
+        }
+        let coin_id = match leg {
+            'a' => &rec.chain_a.coin_id,
+            'b' => &rec.chain_b.coin_id,
+            _ => anyhow::bail!("leg must be 'a' or 'b', got {leg:?}"),
+        };
+        let endpoints = self.account_endpoints(coin_id);
+        let seed = self.store.seed()?;
+        let tvm = crate::account::build_tvm_leg_for_record(&seed, rec, leg, endpoints)?;
+        Ok(Box::new(account_leg::AccountSwapLeg(tvm)))
+    }
+
+    /// The node endpoints configured for an account coin (`--coin id=url[,url]`).
+    #[cfg(feature = "account-coins")]
+    fn account_endpoints(&self, coin_id: &str) -> Vec<String> {
+        self.coins
+            .get(coin_id)
+            .map(|s| {
+                s.split(',')
+                    .map(|u| u.trim().to_string())
+                    .filter(|u| !u.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The seed's wallet account on an account coin: its address, its token
+    /// balance (base units) and its native gas balance (TRON: sun). This one
+    /// account funds every swap leg and receives every claim, so it is the
+    /// whole wallet for the coin.
+    #[cfg(feature = "account-coins")]
+    pub fn account_wallet_view(
+        &self,
+        network: Network,
+        coin_id: &str,
+    ) -> Result<AccountWalletView> {
+        let seed = self.store.seed()?;
+        let leg = crate::account::build_tvm_wallet_leg(
+            &seed,
+            coin_id,
+            network,
+            self.account_endpoints(coin_id),
+        )?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let who = leg.funder_addr20().map_err(to_anyhow)?;
+        Ok(AccountWalletView {
+            address: account_leg::tvm::base58_from_addr20(who),
+            token_balance: leg.token_balance(who).map_err(to_anyhow)?,
+            gas_balance: leg.native_balance(who).map_err(to_anyhow)?,
+            gas_ready: leg.ensure_gas_reserve().is_ok(),
+        })
+    }
+
+    /// Check a proposed endpoint list for an account coin without saving it:
+    /// the node answers, it is on the network the catalog names, and the
+    /// token and swap contracts exist there. Returns the head block number.
+    #[cfg(feature = "account-coins")]
+    fn validate_account_coin(
+        &self,
+        network: Network,
+        coin_id: &str,
+        chain_data: &str,
+    ) -> Result<u64> {
+        let params = pact_coins::account::account_lookup(coin_id, network)
+            .with_context(|| format!("{coin_id} is not available on {network:?}"))?;
+        let endpoints: Vec<String> = chain_data
+            .split(',')
+            .map(|u| u.trim().to_string())
+            .filter(|u| !u.is_empty())
+            .collect();
+        ensure!(!endpoints.is_empty(), "no endpoint given for {coin_id}");
+        let quorum = crate::account::account_quorum(network);
+        ensure!(
+            endpoints.len() >= quorum,
+            "{coin_id} needs at least {quorum} endpoints on this network, run by different \
+             operators: a swap acts only on what {quorum} of them agree on"
+        );
+        // Each endpoint on its own: the list shares the work, so a wrong
+        // entry would otherwise hide behind the good ones.
+        let mut head = 0;
+        for endpoint in endpoints.iter() {
+            ensure!(
+                endpoint.starts_with("http://") || endpoint.starts_with("https://"),
+                "{endpoint:?} is not an http(s) address"
+            );
+            let leg = crate::account::build_tvm_leg(coin_id, network, vec![endpoint.clone()])?;
+            head = leg.verify_deployment(&params.chain_id).map_err(|e| {
+                let e = e.to_string();
+                if e.contains(endpoint.as_str()) {
+                    anyhow::anyhow!("{e}")
+                } else {
+                    anyhow::anyhow!("{endpoint}: {e}")
+                }
+            })?;
+        }
+        Ok(head)
+    }
+
+    /// What the swap steps on an account coin cost in its native coin, at the
+    /// network's current energy price (the fallback is the adapter's ceiling).
+    /// `give`: we lock (and may refund); otherwise we claim.
+    #[cfg(feature = "account-coins")]
+    fn account_fee_side(&self, network: Network, coin_id: &str, give: bool) -> Value {
+        use account_leg::tvm::{
+            TvmLeg, BANDWIDTH_SUN_PER_TX, ENERGY_CLAIM, ENERGY_LOCK, ENERGY_REFUND,
+        };
+        let price =
+            crate::account::build_tvm_leg(coin_id, network, self.account_endpoints(coin_id))
+                .ok()
+                .and_then(|leg| leg.energy_price_sun().ok());
+        let fallback = price.is_none();
+        let price = price.unwrap_or(1_000);
+        let leg = |name: &str, energy: u64, txs: u64| {
+            serde_json::json!({
+                "name": name,
+                "energy": energy,
+                "fee_native": energy * price + txs * BANDWIDTH_SUN_PER_TX,
+            })
+        };
+        let legs = if give {
+            // Locking is two transactions: the token approval and the lock.
+            vec![leg("fund", ENERGY_LOCK, 2), leg("refund", ENERGY_REFUND, 1)]
+        } else {
+            vec![leg("redeem", ENERGY_CLAIM, 1)]
+        };
+        serde_json::json!({
+            "coin_id": coin_id,
+            "kind": "account",
+            "fee_coin": "TRX",
+            "fee_decimals": 6,
+            "energy_price": price,
+            "fee_rate_is_fallback": fallback,
+            "reserve_native": TvmLeg::gas_reserve_sun(),
+            "legs": legs,
+        })
+    }
+
+    /// Send out of the wallet account of an account coin: the token, or (with
+    /// `native`) the chain's own coin that pays its fees. `amount` in base
+    /// units; `None` sends the whole token balance. Waits for the receipt.
+    #[cfg(feature = "account-coins")]
+    pub fn account_send(
+        &self,
+        network: Network,
+        coin_id: &str,
+        to: &str,
+        amount: Option<u64>,
+        native: bool,
+    ) -> Result<String> {
+        use account_leg::tvm::{TvmLeg, BANDWIDTH_SUN_PER_TX};
+        let seed = self.store.seed()?;
+        let leg = crate::account::build_tvm_wallet_leg(
+            &seed,
+            coin_id,
+            network,
+            self.account_endpoints(coin_id),
+        )?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let to20 = account_leg::tvm::addr20_from_base58(to)
+            .map_err(|_| anyhow::anyhow!("{to:?} is not a valid address on this network"))?;
+        let own = leg.funder_addr20().map_err(to_anyhow)?;
+        ensure!(to20 != own, "that is this wallet's own address");
+        let gas = leg.native_balance(own).map_err(to_anyhow)?;
+        let txid = if native {
+            let amount = amount.context(
+                "give an amount: the whole balance cannot be sent, the fee is paid from it",
+            )?;
+            ensure!(amount > 0, "the amount must be positive");
+            ensure!(
+                gas >= amount.saturating_add(BANDWIDTH_SUN_PER_TX),
+                "not enough in the wallet: the amount plus the network fee is more than it holds"
+            );
+            // A swap in flight on this coin still has a claim or a refund to
+            // pay for. Sending the fee coin away under it would not lose the
+            // tokens, but nothing could move them until it is topped up again.
+            let left = gas - amount;
+            if left < TvmLeg::gas_reserve_sun() && self.has_open_account_swap(coin_id)? {
+                bail!(
+                    "a swap on {coin_id} is still running and needs this for its network fees - \
+                     send less, or wait until the swap has finished"
+                );
+            }
+            leg.send_native(to20, amount).map_err(to_anyhow)?
+        } else {
+            let balance = leg.token_balance(own).map_err(to_anyhow)?;
+            let amount = match amount {
+                Some(a) => u128::from(a),
+                None => balance,
+            };
+            ensure!(amount > 0, "there is nothing to send");
+            ensure!(amount <= balance, "not enough in the wallet");
+            leg.send_token(to20, amount).map_err(to_anyhow)?
+        };
+        Ok(hex::encode(txid))
+    }
+
+    /// The wallet account's recent history on an account coin, newest first:
+    /// token and fee-coin transfers, the swap steps, and what each cost.
+    /// `available: false` when none of the coin's network addresses keeps a
+    /// history of accounts. For display: one address's word is taken.
+    #[cfg(feature = "account-coins")]
+    pub fn account_history(&self, network: Network, coin_id: &str) -> Result<Value> {
+        let seed = self.store.seed()?;
+        let leg = crate::account::build_tvm_wallet_leg(
+            &seed,
+            coin_id,
+            network,
+            self.account_endpoints(coin_id),
+        )?;
+        let rows = leg
+            .history(ACCOUNT_HISTORY_ROWS)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        let Some(rows) = rows else {
+            return Ok(
+                serde_json::json!({ "kind": "account", "available": false, "transactions": [] }),
+            );
+        };
+        let rows: Vec<Value> = rows
+            .into_iter()
+            .map(|r| {
+                serde_json::json!({
+                    "txid": r.txid,
+                    "timestamp": r.time_secs,
+                    "what": r.kind.as_str(),
+                    "native": r.native,
+                    "amount": r.amount.to_string(),
+                    "incoming": r.incoming,
+                    "counterparty": r.counterparty.map(account_leg::tvm::base58_from_addr20),
+                    "fee_native": r.fee_native,
+                    "confirmed": r.confirmed,
+                    "failed": r.failed,
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({ "kind": "account", "available": true, "transactions": rows }))
+    }
+
+    /// Is a swap with a leg on this account coin still on its way?
+    #[cfg(feature = "account-coins")]
+    fn has_open_account_swap(&self, coin_id: &str) -> Result<bool> {
+        Ok(self.store.list()?.iter().any(|rec| {
+            !rec.settled
+                && mixed_progress_rank(rec.state) < 5
+                && (rec.chain_a.coin_id == coin_id || rec.chain_b.coin_id == coin_id)
+        }))
+    }
+
+    /// The send form's fee preview for an account coin, in its native coin.
+    #[cfg(feature = "account-coins")]
+    pub fn account_send_fee_estimates(&self, network: Network, coin_id: &str) -> Result<Value> {
+        use account_leg::tvm::{BANDWIDTH_SUN_PER_TX, ENERGY_TOKEN_SEND};
+        let price =
+            crate::account::build_tvm_leg(coin_id, network, self.account_endpoints(coin_id))?
+                .energy_price_sun()
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        Ok(serde_json::json!({
+            "kind": "account",
+            "fee_coin": "TRX",
+            "fee_decimals": 6,
+            "token_fee_native": ENERGY_TOKEN_SEND * price + BANDWIDTH_SUN_PER_TX,
+            "native_fee_native": BANDWIDTH_SUN_PER_TX,
+        }))
+    }
+
+    /// The account coins this build can swap on `network`, in the shape of a
+    /// `listcoins` entry (marked `"kind": "account"`), with a live probe of
+    /// each configured one. Empty in a build without account coins.
+    pub fn account_coins_view(&self, network: Network) -> Vec<serde_json::Value> {
+        #[cfg(feature = "account-coins")]
+        {
+            let mut out = Vec::new();
+            for coin in pact_coins::account::builtin_account_coins() {
+                let Some(params) = coin.params(network) else {
+                    continue;
+                };
+                let configured = self.coins.contains_key(&coin.id);
+                let view = configured.then(|| self.account_wallet_view(network, &coin.id));
+                let status = match &view {
+                    None => "unconfigured".to_string(),
+                    Some(Ok(_)) => "ok".to_string(),
+                    Some(Err(e)) => format!("error: {e:#}"),
+                };
+                let view = view.and_then(|v| v.ok());
+                let servers = if configured {
+                    account_leg::http::endpoint_status(&self.account_endpoints(&coin.id))
+                } else {
+                    Vec::new()
+                };
+                out.push(serde_json::json!({
+                    "id": coin.id,
+                    "display_name": coin.display_name,
+                    "symbol": coin.symbol,
+                    "decimals": coin.decimals,
+                    "kind": "account",
+                    "family": coin.family.tag(),
+                    "official": true,
+                    "fingerprint": coin.fingerprint(network),
+                    "configured": configured,
+                    "status": status,
+                    "confirmations": ACCOUNT_LEG_CONFS,
+                    "default_confirmations": ACCOUNT_LEG_CONFS,
+                    "min_confirmations": ACCOUNT_LEG_CONFS,
+                    "token_contract": params.token_contract,
+                    "htlc_contract": params.htlc_contract,
+                    "default_endpoints": params.default_endpoints,
+                    // The one wallet account of this seed on the chain, and
+                    // what it holds: the token, and the native coin fees are
+                    // paid in.
+                    "address": view.as_ref().map(|v| v.address.clone()),
+                    "balance": view.as_ref().map(|v| v.token_balance.to_string()),
+                    "gas_balance": view.as_ref().map(|v| v.gas_balance),
+                    // What the fees are paid in, what a swap asks the
+                    // account to hold for them, and whether it does.
+                    "gas_symbol": "TRX",
+                    "gas_decimals": 6,
+                    "gas_reserve": account_leg::tvm::TvmLeg::gas_reserve_sun(),
+                    "gas_ready": view.as_ref().map(|v| v.gas_ready),
+                    // The endpoint list, as the Network page counts it.
+                    "servers_total": servers.len(),
+                    "servers_healthy": servers.iter().filter(|s| s.state == "healthy").count(),
+                    "servers_down": servers.iter().filter(|s| s.state == "down").count(),
+                }));
+            }
+            out
+        }
+        #[cfg(not(feature = "account-coins"))]
+        {
+            let _ = network;
+            Vec::new()
+        }
+    }
+
+    /// Pair availability of each account coin on `network` against each UTXO
+    /// coin that can carry an HTLC — the only pairs an account coin trades in.
+    /// Empty in a build without account coins.
+    pub fn account_pairs(&self, network: Network, configured: &[&str]) -> Vec<registry::PairInfo> {
+        #[cfg(feature = "account-coins")]
+        {
+            let mut out = Vec::new();
+            for coin in pact_coins::account::builtin_account_coins() {
+                if coin.params(network).is_none() {
+                    continue;
+                }
+                for utxo in registry::all().iter() {
+                    let caps = utxo.capabilities;
+                    if utxo.params(network).is_none()
+                        || !registry::protocols_for(caps, caps).contains(&registry::Protocol::Htlc)
+                    {
+                        continue;
+                    }
+                    let both_configured =
+                        configured.contains(&utxo.id) && configured.contains(&coin.id.as_str());
+                    out.push(registry::PairInfo {
+                        coin_a: utxo.id.to_string(),
+                        coin_b: coin.id.clone(),
+                        protocols: vec![registry::Protocol::Htlc],
+                        selectable: Some(registry::Protocol::Htlc),
+                        both_configured,
+                        available: both_configured,
+                    });
+                }
+            }
+            out
+        }
+        #[cfg(not(feature = "account-coins"))]
+        {
+            let _ = (network, configured);
+            Vec::new()
+        }
+    }
+
+    /// The dedicated driver for a swap with an account leg (P2 increment 4b-3).
+    /// Routed to from the top of [`Self::tick_one_inner`]; the all-UTXO arms are
+    /// never entered for such a record. It drives the account leg through the
+    /// `SwapLeg` verbs ([`Self::account_swap_leg`]) and the UTXO leg through
+    /// leg-local primitives, keeping the hardened whole-swap helpers untouched.
+    ///
+    /// v1 role/leg convention (spec §6): Alice (initiator) funds leg A and
+    /// redeems leg B; Bob (participant) funds leg B and redeems leg A. The
+    /// preimage `s` is revealed on leg B (Alice's redeem) and extracted from
+    /// there by Bob to redeem leg A.
+    ///
+    /// The arms land incrementally. Through 4b-3d the account leg is fully
+    /// driven: fund (4b-3b), initiator claim + completion (4b-3c), participant
+    /// reveal-watch and both parties' timeout refunds + refund finality (4b-3d).
+    /// The UTXO leg of a mixed swap (its funding, verify, redeem and refund) is
+    /// still a typed, non-erroring hold until 4b-3e. Feature-gated: absent in
+    /// the default build.
+    #[cfg(feature = "account-coins")]
+    fn tick_account_swap(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        // Settled retirement, mirroring the UTXO path's first guard: a buried
+        // account settlement is no longer watched.
+        if rec.settled {
+            self.store
+                .meta_del(&format!("claim_pending:{}", rec.swap_id))?;
+            return Ok(None);
+        }
+
+        // The leg this party funds: Alice funds leg A, Bob funds leg B (§6).
+        let fund_leg = match rec.role {
+            Role::Initiator => 'a',
+            Role::Participant => 'b',
+        };
+
+        // A handshake stalled before any funding (the taker never accepted,
+        // the maker never funded, or our own funding keeps failing) is
+        // aborted once the pre-funding window has passed, like an all-UTXO
+        // swap's. `abort` itself refuses while our leg is locked.
+        if matches!(rec.state, State::Created | State::Accepted)
+            && rec.created_at > 0
+            && local_now().saturating_sub(rec.created_at) >= pre_funding_timeout_secs()
+        {
+            return self.abort_stale_mixed_handshake(rec, fund_leg);
+        }
+
+        match (rec.role, rec.state) {
+            // Waiting for the counterparty's accept: nothing to do yet.
+            (_, State::Created) => Ok(None),
+            // Fund our leg as soon as the handshake lets us: Alice once the
+            // offer is Accepted, Bob once he has verified Alice's leg-A funding
+            // (FundedA). When our fund leg is the account leg, drive it through
+            // `SwapLeg`; when it is the UTXO leg, through the shared fund body.
+            //
+            (Role::Initiator, State::Accepted) | (Role::Participant, State::FundedA) => {
+                // Bob is about to commit leg B: the two checks the whole-swap
+                // `fund()` makes at this moment (a followed record skips them
+                // and is refused by the fund step's own drive belt).
+                if rec.role == Role::Participant
+                    && self.drives(rec.derive_scope, rec.adopted)
+                    && !self.mixed_leg_b_already_locked(rec)?
+                {
+                    // §7.4 fund deadline: past it leg B can never be safely
+                    // funded, and nothing is locked on our side — abort cleanly
+                    // (Alice reclaims leg A at T1).
+                    if !self.mixed_fund_deadline_ok(rec)? {
+                        self.abort(&rec.swap_id, "missed the leg-B fund deadline")?;
+                        return Ok(Some(TickEvent {
+                            swap_id: rec.swap_id.clone(),
+                            action: "abort-fund-deadline".into(),
+                            detail: "too late to fund leg B; aborted (nothing locked on our side)"
+                                .into(),
+                        }));
+                    }
+                    // Reorg guard: leg A must still be there at the moment we
+                    // commit money, not just when we first saw it.
+                    self.reverify_leg_a_before_funding_b(rec)?;
+                }
+                if crate::account::is_account_leg(rec, fund_leg) {
+                    self.fund_account_leg(rec, fund_leg)
+                } else {
+                    self.fund_utxo_leg_of_mixed(rec, fund_leg)
+                }
+            }
+            // Alice, both legs funded: reveal `s` on leg B (account claim or UTXO
+            // redeem) while inside the §7.4 window; past the reveal deadline she
+            // refuses and falls back to reclaiming leg A at T1 — the mixed-clock
+            // fallback lives in the helper.
+            (Role::Initiator, State::FundedB) => self.tick_mixed_initiator_funded_b(rec),
+            // Alice's reveal is out: complete once it reaches solid-block
+            // finality on the account leg.
+            (Role::Initiator, State::RedeemedB) => {
+                if crate::account::is_account_leg(rec, 'b') {
+                    self.complete_account_redeem_initiator(rec)
+                } else {
+                    self.bury_utxo_leg_b_of_mixed_initiator(rec)
+                }
+            }
+            // Bob, both legs funded: watch leg B for Alice's reveal of `s`.
+            // When it appears he extracts `s` (→ RedeemedB) and goes on to
+            // redeem leg A; if instead leg B's timelock (T2) matures with no
+            // reveal he reclaims his own leg B. Either orientation: the account
+            // leg B (he claims leg A elsewhere) or the UTXO leg B (the mirror,
+            // leg A is the account leg).
+            (Role::Participant, State::FundedB) => {
+                if crate::account::is_account_leg(rec, 'b') {
+                    self.watch_account_leg_b_participant(rec)
+                } else {
+                    self.watch_utxo_leg_b_participant(rec)
+                }
+            }
+            // Bob extracted `s` (→ RedeemedB) and now claims leg A with it: the
+            // account leg A via `SwapLeg::claim` + finality, or — when leg A is
+            // the UTXO leg (he extracted `s` from the account leg B) — the shared
+            // redeem body. The claim stays eligible past T1; chain settlement
+            // decides the race.
+            (Role::Participant, State::RedeemedB) => {
+                if crate::account::is_account_leg(rec, 'a') {
+                    self.claim_account_leg_a_participant(rec)
+                } else {
+                    self.redeem_utxo_leg_a_of_mixed_participant(rec)
+                }
+            }
+            // Bob at Accepted: detect Alice's leg-A funding and advance to
+            // FundedA (the next tick funds his leg B). Nothing is locked on his
+            // side yet, so a not-yet-funded leg A is a quiet wait.
+            (Role::Participant, State::Accepted) => self.tick_mixed_participant_accepted(rec),
+            // Alice funded leg A and is waiting on Bob: watch his leg-B funding
+            // to FundedB (then she reveals), else reclaim her own leg A once T1
+            // matures — a quiet hold until then.
+            (Role::Initiator, State::FundedA) => self.tick_mixed_initiator_funded_a(rec),
+            // A broadcast account refund nurses to solid-block finality, then
+            // the watch is retired. The meta flag records which leg we
+            // refunded so a mixed swap's UTXO-leg refund (4b-3e) is left alone.
+            (_, State::Refunded) => {
+                match self
+                    .store
+                    .meta_get(&format!("account_refund:{}", rec.swap_id))?
+                    .as_deref()
+                {
+                    Some("a") => self.nurse_account_refund(rec, 'a'),
+                    Some("b") => self.nurse_account_refund(rec, 'b'),
+                    // No account-refund flag ⇒ the UTXO leg was reclaimed
+                    // (`refund_utxo_leg_of_mixed`): bury it through the shared
+                    // refund-finality path, the same as the whole-swap tick.
+                    _ => self.bury_refunded_leg(rec),
+                }
+            }
+            // Bob's claim of the UTXO leg A is out: keep it confirming (fee
+            // bumps while unmined — his deadline is T1), then retire the watch
+            // at n_a depth. The whole-swap `(Participant, Completed)` arm.
+            (Role::Participant, State::Completed) if !crate::account::is_account_leg(rec, 'a') => {
+                let backend_a = self.backend(&rec.chain_a)?;
+                let txid = rec.final_txid.as_deref().context("no redeem txid")?;
+                let confs = backend_a.tx_confirmations_min(txid, spend_spk(rec).as_ref())?;
+                if confs >= 1 {
+                    return self.latch_settled_v1(rec, txid, confs, rec.n_a);
+                }
+                self.nurse_settlement(rec, &backend_a)
+            }
+            // Over, with nothing left to watch.
+            (_, State::Completed | State::Aborted) => Ok(None),
+        }
+    }
+
+    /// The initiator's reveal is out but not yet buried: once T1 has passed,
+    /// reclaim leg A too if it is still locked — the mixed counterpart of the
+    /// whole-swap `try_refund_due(.., "a")` after a reveal. Quiet (no event)
+    /// until there is a refund to report.
+    #[cfg(feature = "account-coins")]
+    fn try_refund_leg_a_after_reveal_mixed(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        if !crate::account::is_account_leg(rec, 'a') {
+            return self.try_refund_utxo_leg_of_mixed(rec, 'a');
+        }
+        let terms = crate::account::account_leg_terms(rec, 'a')?;
+        let adapter = self.account_swap_leg(rec, 'a')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        if adapter.now_secs().map_err(to_anyhow)? < terms.locktime
+            || !matches!(
+                adapter.lock_status(&terms).map_err(to_anyhow)?,
+                account_leg::LockStatus::Locked(_)
+            )
+        {
+            return Ok(None); // not due, or the counterparty already claimed it
+        }
+        Ok(self
+            .refund_account_leg(rec, 'a')?
+            .filter(|ev| ev.action == "account-refund"))
+    }
+
+    /// The pre-funding window of a mixed swap has passed without funding.
+    /// Past the window nothing new is ever funded — a stale record may belong
+    /// to a swap that settled long ago, and funding it again would be a real
+    /// double spend. A leg of ours that is already on chain is adopted (its
+    /// refund path then governs it); a leg A the counterparty did fund lets
+    /// the swap carry on; otherwise the swap aborts with nothing locked.
+    #[cfg(feature = "account-coins")]
+    fn abort_stale_mixed_handshake(
+        &self,
+        rec: &SwapRecord,
+        fund_leg: char,
+    ) -> Result<Option<TickEvent>> {
+        if rec.role == Role::Initiator && rec.state == State::Accepted {
+            if crate::account::is_account_leg(rec, fund_leg) {
+                let terms = crate::account::account_leg_terms(rec, fund_leg)?;
+                let (funded, _) = self
+                    .account_swap_leg(rec, fund_leg)?
+                    .verify_funding(&terms)
+                    .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+                if funded.is_some() {
+                    return self.fund_account_leg(rec, fund_leg); // adopts
+                }
+            } else {
+                let htlc = Self::utxo_leg_htlc(rec, fund_leg)?;
+                if self
+                    .locate_funding_leg(rec, &fund_leg.to_string(), &htlc)?
+                    .is_some()
+                {
+                    return self.fund_utxo_leg_of_mixed(rec, fund_leg); // adopts
+                }
+            }
+        }
+        // Bob looks for Alice's leg A one last time: a swap she did fund
+        // carries on. If the chain cannot be read he keeps waiting.
+        if rec.role == Role::Participant && rec.state == State::Accepted {
+            if let Some(ev) = self.tick_mixed_participant_accepted(rec)? {
+                return Ok(Some(ev));
+            }
+        }
+        self.abort(&rec.swap_id, "pre-funding handshake timed out")?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "abort-timeout".into(),
+            detail: format!("no funding within {}s; aborted", pre_funding_timeout_secs()),
+        }))
+    }
+
+    /// Tell the counterparty that our leg of a mixed swap is locked: the same
+    /// `funded` courtesy a Bitcoin-only swap sends, so all swap types announce
+    /// a lock. Best effort and never relied on — the counterparty finds the
+    /// lock on the chain (by its terms, or by the HTLC's script) whether or not
+    /// this arrives.
+    #[cfg(feature = "account-coins")]
+    fn announce_mixed_funding(&self, rec: &SwapRecord, envelope: &Envelope) {
+        if let Some(cp) = rec.counterparty_identity.as_deref() {
+            let _ = self.relay_send_all(cp, envelope);
+        }
+    }
+
+    /// The counterparty's `funded` note on a swap with an account leg. It is a
+    /// hint and nothing else:
+    ///
+    /// - it never changes the state. The mixed driver advances a swap only on
+    ///   what the chain says (the account lock in an irreversible block, the
+    ///   UTXO lock at its agreed depth), with its own checks at that moment;
+    /// - a note about the ACCOUNT leg carries nothing we need: that lock is
+    ///   found by its terms. It is accepted so the mailbox moves on;
+    /// - a note about the UTXO leg carries where the lock is. The pointer is
+    ///   kept only if that output is there now with the agreed script and
+    ///   amount — it then saves the address scan and shows the lock in the
+    ///   swap's detail while it confirms. A pointer that does not check out is
+    ///   dropped, never an error;
+    /// - only the leg the COUNTERPARTY funds is considered. Our own leg's
+    ///   pointer means "we have locked" to `abort` and is never set from a
+    ///   message.
+    #[cfg(feature = "account-coins")]
+    fn note_mixed_funded(&self, rec: &mut SwapRecord, body: &FundedBody) -> Result<()> {
+        let leg = match body.chain.as_str() {
+            "a" => 'a',
+            "b" => 'b',
+            other => {
+                return Err(permanent_err(anyhow::anyhow!(
+                    "funded: unknown chain {other:?}"
+                )))
+            }
+        };
+        let their_leg = match rec.role {
+            Role::Initiator => 'b',
+            Role::Participant => 'a',
+        };
+        let already_known = match leg {
+            'a' => rec.htlc_a_txid.is_some(),
+            _ => rec.htlc_b_txid.is_some(),
+        };
+        if leg != their_leg || already_known || crate::account::is_account_leg(rec, leg) {
+            return Ok(());
+        }
+        let Ok(txid) = bitcoin::Txid::from_str(&body.txid) else {
+            return Ok(());
+        };
+        let outpoint = OutPoint {
+            txid,
+            vout: body.vout,
+        };
+        let (chain, amount) = match leg {
+            'a' => (&rec.chain_a, rec.amount_a),
+            _ => (&rec.chain_b, rec.amount_b),
+        };
+        let Ok(htlc) = Self::utxo_leg_htlc(rec, leg) else {
+            return Ok(());
+        };
+        let spk = htlc.script_pubkey();
+        let seen = self
+            .backend(chain)
+            .and_then(|b| b.get_txout(&outpoint, &spk))
+            .ok()
+            .flatten();
+        if let Some(out) = seen {
+            if out.script_pubkey_hex == hex::encode(spk.as_bytes()) && out.value_sat == amount {
+                match leg {
+                    'a' => {
+                        rec.htlc_a_txid = Some(body.txid.clone());
+                        rec.htlc_a_vout = Some(body.vout);
+                    }
+                    _ => {
+                        rec.htlc_b_txid = Some(body.txid.clone());
+                        rec.htlc_b_vout = Some(body.vout);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Fund the account leg `'a'`/`'b'` of `rec` through `SwapLeg`, idempotently,
+    /// and advance the record's state (leg A → `FundedA`, leg B → `FundedB`) —
+    /// the account-leg counterpart of the UTXO `fund()`'s per-leg body.
+    ///
+    /// Safety mirrors `fund()`:
+    /// - the §5 drive belt: a followed record never commits funds;
+    /// - idempotency: `verify_funding` (self-verifying — it re-checks the terms)
+    ///   is consulted first; if the HTLC is already on-chain (a crash before we
+    ///   persisted, a same-seed machine) we ADOPT it rather than fund a second
+    ///   time. The TRON HTLC also rejects a duplicate `newSwap` for the same
+    ///   `swap_id` at the contract, so a residual retry cannot double-lock;
+    /// - the gas preflight fails closed unless there is enough TRX/energy for the
+    ///   claim AND the refund (funds-trap guard).
+    #[cfg(feature = "account-coins")]
+    fn fund_account_leg(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "refusing to fund the account leg of swap {}: it belongs to another \
+             machine (followed, not driven) — take it over first",
+            rec.swap_id
+        );
+        let terms = crate::account::account_leg_terms(rec, leg)?;
+        let adapter = self.account_swap_leg(rec, leg)?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        let (existing, _finality) = adapter.verify_funding(&terms).map_err(to_anyhow)?;
+        let adopted = existing.is_some();
+        let mut lock_txid = None;
+        if !adopted {
+            adapter.preflight(&terms).map_err(to_anyhow)?;
+            if let account_leg::FundingRef::Contract { tx: Some(tx), .. } =
+                adapter.fund(&terms).map_err(to_anyhow)?
+            {
+                lock_txid = Some(hex::encode(tx));
+            }
+        }
+
+        let mut updated = rec.clone();
+        if lock_txid.is_some() {
+            updated.account_lock_txid = lock_txid;
+        }
+        updated.state = match leg {
+            'a' => State::FundedA,
+            _ => State::FundedB,
+        };
+        self.store.put(&updated)?;
+        // The courtesy note. An account lock has no outpoint; the transaction
+        // id goes along when we have it (an adopted lock has none).
+        if let Ok(envelope) = self.signed_envelope(
+            "funded",
+            &rec.swap_id,
+            serde_json::to_value(FundedBody {
+                chain: leg.to_string(),
+                txid: updated.account_lock_txid.clone().unwrap_or_default(),
+                vout: 0,
+            })?,
+        ) {
+            self.announce_mixed_funding(&updated, &envelope);
+        }
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: if adopted {
+                "account-fund-adopt"
+            } else {
+                "account-fund"
+            }
+            .into(),
+            detail: format!(
+                "{} account leg '{leg}' on {}",
+                if adopted {
+                    "adopted existing"
+                } else {
+                    "funded"
+                },
+                adapter.coin_id()
+            ),
+        }))
+    }
+
+    /// Has Bob's account leg B already been locked on-chain (a crash between the
+    /// lock and the state write, or a same-seed machine)? Then the fund step
+    /// only ADOPTS it, and the pre-funding checks no longer apply — above all
+    /// the deadline abort, which must never abandon a funded leg. A UTXO leg B
+    /// needs no probe here: `abort()` itself refuses while a funding attempt
+    /// may exist.
+    #[cfg(feature = "account-coins")]
+    fn mixed_leg_b_already_locked(&self, rec: &SwapRecord) -> Result<bool> {
+        if !crate::account::is_account_leg(rec, 'b') {
+            return Ok(false);
+        }
+        let terms = crate::account::account_leg_terms(rec, 'b')?;
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let (existing, _) = adapter
+            .verify_funding(&terms)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        Ok(existing.is_some())
+    }
+
+    /// §7.4 fund deadline for Bob's leg B of a mixed swap, on leg B's own
+    /// clock (account: head-block time; UTXO: median time), folded with the
+    /// wall clock off regtest exactly like the whole-swap gate. `false` = too
+    /// late to fund. An unreadable clock is an error, never "too late": a node
+    /// hiccup must not abort a still-fundable swap.
+    #[cfg(feature = "account-coins")]
+    fn mixed_fund_deadline_ok(&self, rec: &SwapRecord) -> Result<bool> {
+        let (fund_margin, _, _) = action_margins_for(&rec.chain_b);
+        let chain_now = if crate::account::is_account_leg(rec, 'b') {
+            self.account_swap_leg(rec, 'b')?
+                .now_secs()
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?
+        } else {
+            self.backend(&rec.chain_b)?.tip_median_time()?
+        };
+        let now = deadline_clock(rec.chain_b.network, local_now(), chain_now);
+        Ok(action_safe(now, fund_margin, rec.t2))
+    }
+
+    /// Reorg guard before Bob funds leg B of a mixed swap: Alice's leg-A lock
+    /// must still be visible and final/deep. The mixed counterpart of the
+    /// chain-A re-verify in the whole-swap `fund()`.
+    #[cfg(feature = "account-coins")]
+    fn reverify_leg_a_before_funding_b(&self, rec: &SwapRecord) -> Result<()> {
+        if crate::account::is_account_leg(rec, 'a') {
+            let terms = crate::account::account_leg_terms(rec, 'a')?;
+            let adapter = self.account_swap_leg(rec, 'a')?;
+            let (funded, finality) = adapter
+                .verify_funding(&terms)
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+            anyhow::ensure!(
+                funded.is_some() && finality == account_leg::Finality::Final,
+                "refusing to fund: the leg-A lock on {} is no longer visible and final (reorg?)",
+                adapter.coin_id()
+            );
+            return Ok(());
+        }
+        let htlc_a = Self::utxo_leg_htlc(rec, 'a')?;
+        let outpoint_a = OutPoint {
+            txid: bitcoin::Txid::from_str(rec.htlc_a_txid.as_deref().context("no chain-A HTLC")?)?,
+            vout: rec.htlc_a_vout.context("no chain-A HTLC vout")?,
+        };
+        let txout = self
+            .backend(&rec.chain_a)?
+            .get_txout(&outpoint_a, &htlc_a.script_pubkey())?
+            .context("refusing to fund: the chain-A HTLC is no longer visible (reorg?)")?;
+        anyhow::ensure!(
+            txout.confirmations >= u64::from(rec.n_a),
+            "refusing to fund: chain-A HTLC dropped to {} confirmations (reorg?)",
+            txout.confirmations
+        );
+        Ok(())
+    }
+
+    /// Alice redeems the account leg B with the seed preimage `s`, revealing it
+    /// (spec §9.3). The account-leg counterpart of `redeem()`'s initiator body.
+    /// Advances `FundedB → RedeemedB`, stashing `s` and the claim txid in the
+    /// coin-agnostic `preimage` / `final_txid` fields.
+    ///
+    /// Idempotency: `watch_for_reveal` (which re-checks `sha256(s)==H`) is
+    /// consulted first — only the claimant (us) can reveal on leg B, so an
+    /// existing reveal means a prior attempt already claimed; we ADOPT it rather
+    /// than claim twice (the contract would reject the second claim anyway). The
+    /// §5 drive belt still applies: a followed record never spends.
+    #[cfg(feature = "account-coins")]
+    fn claim_account_leg_b_initiator(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot redeem a followed swap {}",
+            rec.swap_id
+        );
+        let terms = crate::account::account_leg_terms(rec, 'b')?;
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        let seed = self.store.seed()?;
+        let s = seed.preimage(
+            DeriveScope(rec.derive_scope),
+            rec.swap_index
+                .context("initiator record missing its swap index")?,
+        )?;
+        // Belt: our own preimage must hash to the lock we are about to open.
+        anyhow::ensure!(
+            crate::account::sha256_eq(&s, &terms.hashlock),
+            "refusing to reveal: sha256(s) != H for swap {}",
+            rec.swap_id
+        );
+
+        let (action, claim_txid) = match adapter.watch_for_reveal(&terms).map_err(to_anyhow)? {
+            // A reveal already on-chain: adopt it regardless of the deadline —
+            // `s` is irreversibly public, so completing leg B is strictly better
+            // than abandoning it (refusing would not un-reveal the secret).
+            Some(_) => ("account-redeem-adopt", None),
+            None => {
+                // §7.4 reveal deadline on the account leg. The PactHtlc contract
+                // gates `refund` on `block.timestamp >= timelock` but puts NO
+                // upper bound on `claim`, so — exactly as the UTXO leg uses MTP —
+                // the ENGINE must refuse a fresh reveal within `reveal_margin`
+                // (+ the family's timestamp skew) of T2: past it the counterparty
+                // can refund leg B at T2 and still claim leg A with the revealed
+                // `s`, taking both legs. The clock is the account head-block time.
+                let net = rec.chain_b.network;
+                let skew = pact_coins::account::account_lookup(&rec.chain_b.coin_id, net)
+                    .map(|p| p.locktime_skew_secs)
+                    .unwrap_or(0);
+                let reveal_margin = action_margins(net).1 + skew;
+                let now = adapter.now_secs().map_err(to_anyhow)?;
+                if !action_safe(now, reveal_margin, rec.t2) {
+                    return Err(RevealDeadlinePassed {
+                        now,
+                        t2: rec.t2,
+                        margin: reveal_margin,
+                    }
+                    .into());
+                }
+                let settlement = adapter.claim(&terms, &s).map_err(to_anyhow)?;
+                ("account-auto-redeem", Some(hex::encode(&settlement.txid)))
+            }
+        };
+
+        let mut updated = rec.clone();
+        updated.preimage = Some(hex::encode(s));
+        if let Some(txid) = &claim_txid {
+            updated.final_txid = Some(txid.clone());
+        }
+        updated.state = State::RedeemedB;
+        self.store.put(&updated)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: action.into(),
+            detail: format!(
+                "revealed s on account leg B of {}{}",
+                adapter.coin_id(),
+                claim_txid
+                    .map(|t| format!(" (claim {t})"))
+                    .unwrap_or_default()
+            ),
+        }))
+    }
+
+    /// Alice's `(Initiator, FundedB)` step of a mixed swap: reveal `s` on leg B
+    /// while inside the §7.4 window, else reclaim leg A at T1. The per-leg reveal
+    /// (account `claim` or UTXO redeem) carries its own deadline guard against
+    /// the leg's own clock — the account head-block time, or the UTXO leg's MTP —
+    /// and signals [`RevealDeadlinePassed`] when it is too late to reveal safely.
+    /// On that signal we MUST NOT reveal (a late reveal could hand the
+    /// counterparty both legs); we fall back to reclaiming our own leg A once its
+    /// timelock (T1) matures — account leg A via `SwapLeg`, UTXO leg A via the
+    /// shared refund body — a benign hold until then. This is the mixed-clock
+    /// counterpart of the whole-swap arm's `refund_after(redeem_side)`.
+    #[cfg(feature = "account-coins")]
+    fn tick_mixed_initiator_funded_b(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let reveal = if crate::account::is_account_leg(rec, 'b') {
+            self.claim_account_leg_b_initiator(rec)
+        } else {
+            self.redeem_utxo_leg_b_of_mixed_initiator(rec)
+        };
+        match reveal {
+            Err(e) if e.downcast_ref::<RevealDeadlinePassed>().is_some() => {
+                let refund = if crate::account::is_account_leg(rec, 'a') {
+                    self.refund_account_leg(rec, 'a')
+                } else {
+                    self.try_refund_utxo_leg_of_mixed(rec, 'a')
+                }?;
+                // A broadcast refund reports itself. While leg A is still
+                // locked (T1 not reached) say WHY nothing moves: both legs are
+                // funded and we are deliberately not claiming.
+                Ok(Some(match refund {
+                    Some(ev) if ev.action != "account-leg" => ev,
+                    _ => TickEvent {
+                        swap_id: rec.swap_id.clone(),
+                        action: "reveal-refused".into(),
+                        detail: format!("{e}; leg A is reclaimed once T1 passes"),
+                    },
+                }))
+            }
+            other => other,
+        }
+    }
+
+    /// Reclaim the UTXO leg of a mixed swap only once its timelock has matured,
+    /// holding QUIETLY (no tick error) before then — the leg-local counterpart
+    /// of [`Self::try_refund_due`], and the UTXO analogue of
+    /// [`Self::refund_account_leg`]'s gas-free `TooEarly` hold. Used where the
+    /// refund is a fallback that is attempted every tick while the swap waits on
+    /// something else (the leg-B reveal watch, the leg-B funding verify): the
+    /// shared [`Self::refund_utxo_leg_body`] would otherwise surface a benign
+    /// "refund not yet valid" MTP error every tick. (Pointer-RBF self-healing
+    /// stays in the full `try_refund_due`; a mixed swap's UTXO funding pointer is
+    /// written once by the fund body and not RBF-bumped in this path.)
+    #[cfg(feature = "account-coins")]
+    fn try_refund_utxo_leg_of_mixed(
+        &self,
+        rec: &SwapRecord,
+        leg: char,
+    ) -> Result<Option<TickEvent>> {
+        let (chain, locktime) = match leg {
+            'a' => (&rec.chain_a, rec.t1),
+            _ => (&rec.chain_b, rec.t2),
+        };
+        // Conservative (min) MTP for refund readiness (M6), matching refund().
+        if self.backend(chain)?.tip_median_time_min()? < u64::from(locktime) {
+            return Ok(None); // not due yet — quiet hold
+        }
+        self.refund_utxo_leg_of_mixed(rec, leg)
+    }
+
+    /// Bob's `(Participant, Accepted)` step of a mixed swap: detect Alice's
+    /// leg-A funding and advance to `FundedA` (the next tick funds his leg B).
+    /// Leg A account → `verify_funding` must report the lock present AND
+    /// solid-block-final; leg A UTXO → `locate_funding_leg` must find the HTLC at
+    /// n_a depth, persisting the discovered pointer (parity with the whole-swap
+    /// `(Participant, Accepted)` arm). Nothing is locked on Bob's side here, so a
+    /// not-yet-funded leg A is just a quiet wait (the fund-deadline abort is a
+    /// 4b-3f refinement). Every chain read is a hint the funding step re-verifies.
+    #[cfg(feature = "account-coins")]
+    fn tick_mixed_participant_accepted(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        if crate::account::is_account_leg(rec, 'a') {
+            let terms = crate::account::account_leg_terms(rec, 'a')?;
+            let adapter = self.account_swap_leg(rec, 'a')?;
+            let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+            let (funded, finality) = adapter.verify_funding(&terms).map_err(to_anyhow)?;
+            if funded.is_some() && finality == account_leg::Finality::Final {
+                let mut updated = rec.clone();
+                updated.state = State::FundedA;
+                self.store.put(&updated)?;
+                return Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "funded-a".into(),
+                    detail: format!(
+                        "account leg A of {} confirmed; ready to fund leg B",
+                        adapter.coin_id()
+                    ),
+                }));
+            }
+            return Ok(None);
+        }
+        let htlc = Self::utxo_leg_htlc(rec, 'a')?;
+        if let Some((outpoint, confs)) = self.locate_funding_leg(rec, "a", &htlc)? {
+            if confs >= u64::from(rec.n_a) {
+                let mut updated = rec.clone();
+                updated.htlc_a_txid = Some(outpoint.txid.to_string());
+                updated.htlc_a_vout = Some(outpoint.vout);
+                updated.htlc_a_height = Some(
+                    self.backend(&rec.chain_a)?
+                        .tip_height()?
+                        .saturating_sub(confs),
+                );
+                updated.state = State::FundedA;
+                self.store.put(&updated)?;
+                return Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "funded-a".into(),
+                    detail: format!(
+                        "UTXO leg A of {} confirmed; ready to fund leg B",
+                        rec.chain_a.coin_id
+                    ),
+                }));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Alice's `(Initiator, FundedA)` step of a mixed swap: watch Bob's leg-B
+    /// funding and advance to `FundedB` (the next tick reveals `s`), else reclaim
+    /// her own leg A once T1 matures. Leg B account → `verify_funding` present +
+    /// final; leg B UTXO → `locate_funding_leg` at n_b depth, persisting the
+    /// pointer. The refund fallback holds QUIETLY until T1 (account via the
+    /// gas-free `TooEarly`, UTXO via the MTP pre-check). Mirrors the whole-swap
+    /// `(Initiator, FundedA)` arm (watch leg B → FundedB, else `refund_after`).
+    ///
+    /// Deferred to a later 4b-3f step: the chain-A reorg re-verify the whole-swap
+    /// `fund`/arm runs before trusting leg B (here leg A may be the account leg).
+    #[cfg(feature = "account-coins")]
+    fn tick_mixed_initiator_funded_a(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        // Our own UTXO funding of leg A: heal a stale pointer, then fee-bump
+        // it while unconfirmed (the whole-swap arm does the same). Best
+        // effort — a chain-A hiccup here must not stop the leg-B watch or the
+        // refund below.
+        if !crate::account::is_account_leg(rec, 'a') && self.drives(rec.derive_scope, rec.adopted) {
+            if let Ok(backend_a) = self.backend(&rec.chain_a) {
+                if let Ok(Some(ev)) = self.maybe_resync_funding_v1(rec, "a", &backend_a) {
+                    return Ok(Some(ev));
+                }
+                if let Ok(Some(ev)) = self.maybe_bump_funding_v1(rec, "a", &backend_a) {
+                    return Ok(Some(ev));
+                }
+            }
+        }
+        // Watching Bob's leg B must NEVER suppress our due leg-A refund — a
+        // chain-B (or account-B) outage is isolated (security review 2026-09-09
+        // #9): on any error we fall through to the refund below, which has its
+        // own maturity gate. The closure advances to FundedB (persisting) only on
+        // a confirmed-final leg-B funding.
+        let advanced = (|| -> Result<Option<TickEvent>> {
+            let detail = if crate::account::is_account_leg(rec, 'b') {
+                let terms = crate::account::account_leg_terms(rec, 'b')?;
+                let adapter = self.account_swap_leg(rec, 'b')?;
+                let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+                let (funded, finality) = adapter.verify_funding(&terms).map_err(to_anyhow)?;
+                if funded.is_some() && finality == account_leg::Finality::Final {
+                    let mut updated = rec.clone();
+                    updated.state = State::FundedB;
+                    self.store.put(&updated)?;
+                    Some(format!(
+                        "account leg B of {} confirmed; ready to redeem",
+                        adapter.coin_id()
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                let htlc = Self::utxo_leg_htlc(rec, 'b')?;
+                match self.locate_funding_leg(rec, "b", &htlc)? {
+                    Some((outpoint, confs)) if confs >= u64::from(rec.n_b) => {
+                        let mut updated = rec.clone();
+                        updated.htlc_b_txid = Some(outpoint.txid.to_string());
+                        updated.htlc_b_vout = Some(outpoint.vout);
+                        updated.htlc_b_height = Some(
+                            self.backend(&rec.chain_b)?
+                                .tip_height()?
+                                .saturating_sub(confs),
+                        );
+                        updated.state = State::FundedB;
+                        self.store.put(&updated)?;
+                        Some(format!(
+                            "UTXO leg B of {} confirmed; ready to redeem",
+                            rec.chain_b.coin_id
+                        ))
+                    }
+                    _ => None,
+                }
+            };
+            Ok(detail.map(|detail| TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "funded-b".into(),
+                detail,
+            }))
+        })();
+        if let Ok(Some(ev)) = advanced {
+            return Ok(Some(ev));
+        }
+        // Leg B not funded yet (or its chain could not be read) — reclaim our own
+        // leg A once T1 matures (quiet hold until then), the §9.5 timeout
+        // fallback that a chain-B outage must not block.
+        if crate::account::is_account_leg(rec, 'a') {
+            self.refund_account_leg(rec, 'a')
+        } else {
+            self.try_refund_utxo_leg_of_mixed(rec, 'a')
+        }
+    }
+
+    /// Alice's reveal is out on the account leg B; complete the swap once the
+    /// claim reaches solid-block finality (spec §9.5 completion gate — the T1
+    /// refund of leg A stays armed until this point). Mirrors the UTXO
+    /// `(Initiator, RedeemedB)` arm's n_b-deep → `Completed` + `settled`.
+    #[cfg(feature = "account-coins")]
+    fn complete_account_redeem_initiator(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let txid_hex = rec.final_txid.clone().unwrap_or_default();
+        let finality = if rec.final_txid.is_some() {
+            let settlement = account_leg::Settlement {
+                txid: hex::decode(&txid_hex).unwrap_or_default(),
+            };
+            adapter.nurse(&settlement).map_err(to_anyhow)?
+        } else {
+            // An adopted reveal (the claim was not ours to record): there is
+            // no transaction to nurse, the contract's record is the witness.
+            let terms = crate::account::account_leg_terms(rec, 'b')?;
+            match adapter.lock_status(&terms).map_err(to_anyhow)? {
+                account_leg::LockStatus::Claimed(f) => f,
+                _ => account_leg::Finality::Pending,
+            }
+        };
+        if finality == account_leg::Finality::Final {
+            let mut updated = rec.clone();
+            updated.state = State::Completed;
+            updated.settled = true; // solid-block-final on leg B: watch retired
+            self.store.put(&updated)?;
+            let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "completed".into(),
+                detail: txid_hex,
+            }));
+        }
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "account-leg".into(),
+            detail: "awaiting solid-block finality of the account claim".into(),
+        }))
+    }
+
+    /// Bob watches the account leg B for Alice's reveal of `s` (spec §9.4), the
+    /// account-leg counterpart of the participant reveal-watch. `watch_for_reveal`
+    /// re-checks `sha256(s)==H` inside the adapter; when a reveal is present we
+    /// stash `s` and advance to `RedeemedB` (his redeem of leg A follows — a UTXO
+    /// leg B here would mean leg A is the account leg, but in a mixed swap leg A
+    /// is then UTXO, so that redeem is 4b-3e). With no reveal yet he falls through
+    /// to [`Self::refund_account_leg`]: a gas-free hold until leg B's timelock
+    /// (T2) matures, then he reclaims his own funded leg. The §5 drive belt (in
+    /// `refund_account_leg`) still forbids a followed record from spending.
+    #[cfg(feature = "account-coins")]
+    fn watch_account_leg_b_participant(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let terms = crate::account::account_leg_terms(rec, 'b')?;
+        let adapter = self.account_swap_leg(rec, 'b')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        if let Some(s) = adapter.watch_for_reveal(&terms).map_err(to_anyhow)? {
+            let mut updated = rec.clone();
+            updated.preimage = Some(hex::encode(s));
+            updated.state = State::RedeemedB;
+            self.store.put(&updated)?;
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "account-reveal-seen".into(),
+                detail: format!("extracted s from account leg B of {}", adapter.coin_id()),
+            }));
+        }
+        // No reveal yet — reclaim our own leg B once its timelock matures.
+        self.refund_account_leg(rec, 'b')
+    }
+
+    /// Refund the account leg `leg` of `rec` once its on-chain timelock has
+    /// matured, idempotently (spec §9.6). The adapter's `refund` performs a
+    /// gas-free head-block-clock pre-check and returns [`LegError::TooEarly`]
+    /// before maturity, so the driver can attempt every tick and simply HOLD
+    /// until the lock opens — no energy is ever spent on a premature revert. On a
+    /// successful broadcast we record the refund txid, flag which leg we refunded
+    /// (so the finality nurse knows it was the account leg, not the UTXO leg of a
+    /// mixed swap — that refund is 4b-3e), and move to `Refunded`; the
+    /// `(_, Refunded)` arm nurses it to solid-block finality.
+    ///
+    /// Safety mirrors the UTXO refund: the §5 drive belt forbids a followed
+    /// record from spending, and the contract enforces the same timelock bound
+    /// on-chain (defence in depth behind the read-only pre-check).
+    #[cfg(feature = "account-coins")]
+    fn refund_account_leg(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot refund a followed swap {}",
+            rec.swap_id
+        );
+        let terms = crate::account::account_leg_terms(rec, leg)?;
+        let adapter = self.account_swap_leg(rec, leg)?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        // Past the timelock the lock may already be refunded (another machine
+        // of ours, or anyone — the contract lets any caller trigger it, and
+        // the tokens only ever return to us). Adopt that instead of paying
+        // for a transaction the contract would reject.
+        if adapter.now_secs().map_err(to_anyhow)? >= terms.locktime {
+            if let account_leg::LockStatus::Refunded(finality) =
+                adapter.lock_status(&terms).map_err(to_anyhow)?
+            {
+                if finality != account_leg::Finality::Final {
+                    return Ok(Some(TickEvent {
+                        swap_id: rec.swap_id.clone(),
+                        action: "account-leg".into(),
+                        detail: "awaiting solid-block finality of the account refund".into(),
+                    }));
+                }
+                let mut updated = rec.clone();
+                updated.state = State::Refunded;
+                updated.settled = true;
+                self.store.put(&updated)?;
+                let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
+                return Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "refunded".into(),
+                    detail: format!(
+                        "account leg '{leg}' on {} was already refunded on chain",
+                        adapter.coin_id()
+                    ),
+                }));
+            }
+        }
+
+        match adapter.refund(&terms) {
+            // Not yet mature: hold cheaply (no gas spent). The contract would
+            // reject this refund, so the adapter never broadcast it.
+            Err(account_leg::LegError::TooEarly { now, locktime }) => Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "account-leg".into(),
+                detail: format!(
+                    "holding refund of account leg '{leg}': chain time {now} < timelock {locktime}"
+                ),
+            })),
+            Err(e) => Err(anyhow::anyhow!(e.to_string())),
+            Ok(settlement) => {
+                let mut updated = rec.clone();
+                updated.final_txid = Some(hex::encode(&settlement.txid));
+                updated.state = State::Refunded;
+                self.store.put(&updated)?;
+                // Tell the finality nurse this was the account leg.
+                self.store
+                    .meta_set(&format!("account_refund:{}", rec.swap_id), &leg.to_string())?;
+                Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "account-refund".into(),
+                    detail: format!("refunded account leg '{leg}' on {}", adapter.coin_id()),
+                }))
+            }
+        }
+    }
+
+    /// Nurse a broadcast account refund to solid-block finality, then retire the
+    /// watch (settled + tombstone) — the refund counterpart of
+    /// [`Self::complete_account_redeem_initiator`]. Clears the `account_refund`
+    /// flag on completion.
+    #[cfg(feature = "account-coins")]
+    fn nurse_account_refund(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        let adapter = self.account_swap_leg(rec, leg)?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+        let txid_hex = rec.final_txid.clone().unwrap_or_default();
+        let settlement = account_leg::Settlement {
+            txid: hex::decode(&txid_hex).unwrap_or_default(),
+        };
+        if adapter.nurse(&settlement).map_err(to_anyhow)? == account_leg::Finality::Final {
+            let mut updated = rec.clone();
+            updated.settled = true; // solid-block-final refund: watch retired
+            self.store.put(&updated)?;
+            self.store
+                .meta_del(&format!("account_refund:{}", rec.swap_id))?;
+            let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "refunded".into(),
+                detail: txid_hex,
+            }));
+        }
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "account-leg".into(),
+            detail: "awaiting solid-block finality of the account refund".into(),
+        }))
+    }
+
+    /// Bob watches the UTXO leg B for Alice's reveal of `s` (spec §9.4) in the
+    /// MIRROR orientation of a mixed swap — leg A the account leg he will claim,
+    /// leg B the UTXO leg he funded. The UTXO counterpart of
+    /// [`Self::watch_account_leg_b_participant`]: when a spend of his leg-B HTLC
+    /// carries a valid preimage he stashes `s` and advances to `RedeemedB` (his
+    /// account leg-A claim follows); a spend WITHOUT a preimage is his own refund
+    /// or a same-seed settlement, so he re-arms the chain reconcile (#201) rather
+    /// than guess; with no spend yet he falls through to reclaim his own leg B
+    /// once T2 matures ([`Self::refund_utxo_leg_of_mixed`], a benign MTP hold
+    /// until then). `s` here is public, re-checked against `H` by
+    /// `extract_preimage`.
+    ///
+    /// Deferred to 4b-3f (needs the account sibling's state / a mixed clock): the
+    /// leg-B funding resync + fee-bump belts (`maybe_resync_funding_v1` /
+    /// `maybe_bump_funding_v1`) the whole-swap participant arm runs first — both
+    /// build their `Htlc` via `swap_params`, which a mixed swap has none for.
+    #[cfg(feature = "account-coins")]
+    fn watch_utxo_leg_b_participant(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let backend_b = self.backend(&rec.chain_b)?;
+        // As in the whole-swap arm: heal a stale leg-B pointer first (the
+        // reveal watch below pins the outpoint), then nurse our own funding
+        // while it is unconfirmed.
+        // Best effort: a nurse error must not stop the reveal watch.
+        if self.drives(rec.derive_scope, rec.adopted) {
+            if let Ok(Some(ev)) = self.maybe_resync_funding_v1(rec, "b", &backend_b) {
+                return Ok(Some(ev));
+            }
+            if let Ok(Some(ev)) = self.maybe_bump_funding_v1(rec, "b", &backend_b) {
+                return Ok(Some(ev));
+            }
+        }
+        let htlc = Self::utxo_leg_htlc(rec, 'b')?;
+        let outpoint_b = OutPoint {
+            txid: bitcoin::Txid::from_str(rec.htlc_b_txid.as_deref().context("no HTLC B")?)?,
+            vout: rec.htlc_b_vout.context("no HTLC B vout")?,
+        };
+        let spend = backend_b.find_spend_witness(
+            &outpoint_b,
+            &htlc.script_pubkey(),
+            rec.htlc_b_height.unwrap_or(0),
+        )?;
+        if let Some(witness) = spend {
+            if let Some(s) = extract_preimage(&witness, &parse_hash(&rec.hash_h)?) {
+                let mut updated = rec.clone();
+                updated.preimage = Some(hex::encode(s));
+                updated.state = State::RedeemedB;
+                self.store.put(&updated)?;
+                return Ok(Some(TickEvent {
+                    swap_id: rec.swap_id.clone(),
+                    action: "reveal-seen".into(),
+                    detail: format!("extracted s from UTXO leg B of {}", rec.chain_b.coin_id),
+                }));
+            }
+            // Spent without a preimage: our own refund, or a same-seed machine's
+            // settlement we have not derived yet. Re-arm the chain reconcile.
+            self.request_reconcile(&rec.swap_id);
+            return Ok(None);
+        }
+        // No reveal yet — reclaim our own UTXO leg B once its timelock matures
+        // (quiet hold until T2).
+        self.try_refund_utxo_leg_of_mixed(rec, 'b')
+    }
+
+    /// Bob claims the account leg A with the `s` he extracted from the UTXO leg
+    /// B (spec §9.4) in the MIRROR orientation — the account counterpart of
+    /// [`Self::redeem_utxo_leg_a_of_mixed_participant`]. On the first visit
+    /// (no claim txid yet) he claims through `SwapLeg` (idempotently — a reveal
+    /// already present means a prior attempt landed, which he ADOPTs as final
+    /// since the reveal IS the claim on-chain); once the claim txid is recorded
+    /// he nurses it to solid-block finality, then completes + retires the watch.
+    /// The §5 drive belt forbids a followed record from spending.
+    #[cfg(feature = "account-coins")]
+    fn claim_account_leg_a_participant(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot redeem a followed swap {}",
+            rec.swap_id
+        );
+        let terms = crate::account::account_leg_terms(rec, 'a')?;
+        let adapter = self.account_swap_leg(rec, 'a')?;
+        let to_anyhow = |e: account_leg::LegError| anyhow::anyhow!(e.to_string());
+
+        let complete = |engine: &Self, detail: String| -> Result<Option<TickEvent>> {
+            let mut updated = rec.clone();
+            updated.state = State::Completed;
+            updated.settled = true; // solid-block-final on leg A: watch retired
+            engine.store.put(&updated)?;
+            let _ = engine.tombstone_swap(&rec.swap_id); // terminal (#54)
+            Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "completed".into(),
+                detail,
+            }))
+        };
+
+        // Not yet claimed by us: claim now (or adopt a reveal already on-chain).
+        if rec.final_txid.is_none() {
+            if adapter
+                .watch_for_reveal(&terms)
+                .map_err(to_anyhow)?
+                .is_some()
+            {
+                // The reveal is already on-chain — the claim executed; adopt it.
+                return complete(
+                    self,
+                    format!("adopted account leg-A claim of {}", adapter.coin_id()),
+                );
+            }
+            let s = parse_hash(
+                rec.preimage
+                    .as_deref()
+                    .context("participant at RedeemedB without the revealed preimage")?,
+            )?;
+            anyhow::ensure!(
+                crate::account::sha256_eq(&s, &terms.hashlock),
+                "refusing to claim: sha256(s) != H for swap {}",
+                rec.swap_id
+            );
+            let settlement = adapter.claim(&terms, &s).map_err(to_anyhow)?;
+            let mut updated = rec.clone();
+            updated.final_txid = Some(hex::encode(&settlement.txid));
+            self.store.put(&updated)?;
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "account-redeem".into(),
+                detail: format!(
+                    "claimed account leg A of {} (claim {})",
+                    adapter.coin_id(),
+                    hex::encode(&settlement.txid)
+                ),
+            }));
+        }
+
+        // Claim broadcast — complete once it reaches solid-block finality.
+        let settlement = account_leg::Settlement {
+            txid: hex::decode(rec.final_txid.clone().unwrap_or_default()).unwrap_or_default(),
+        };
+        if adapter.nurse(&settlement).map_err(to_anyhow)? == account_leg::Finality::Final {
+            return complete(self, rec.final_txid.clone().unwrap_or_default());
+        }
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "account-leg".into(),
+            detail: "awaiting solid-block finality of the account leg-A claim".into(),
+        }))
+    }
+
+    /// The UTXO leg `'a'`/`'b'` of a mixed swap as a standalone [`crate::htlc::Htlc`],
+    /// built from the record and that ONE leg's `ChainParams` — never the
+    /// account leg's (which has none). This is the leg-local counterpart of
+    /// [`crate::swap::SwapParams::htlc_a`] / `htlc_b`: it exists because
+    /// `swap_params` demands BOTH legs' params (the account leg has none, so it
+    /// cannot be built for a mixed swap), yet each per-leg HTLC only ever needs
+    /// its own chain. The composition — keys, locktime, wrap, dust floor — is
+    /// identical to the whole-swap builder, so a pure-UTXO leg reconstructs
+    /// byte-for-byte; only the account leg of the pair is routed around. The
+    /// foundation of 4b-3e's leg-local fund / verify / redeem / refund, none of
+    /// which touch the hardened whole-swap helpers.
+    #[cfg(feature = "account-coins")]
+    fn utxo_leg_htlc(rec: &SwapRecord, leg: char) -> Result<crate::htlc::Htlc> {
+        let hash_h = parse_hash(&rec.hash_h)?;
+        let (redeem, refund, locktime, chain) = match leg {
+            // Leg A: Bob redeems with `s`, Alice refunds at T1 (spec §6).
+            'a' => (
+                parse_pubkey(
+                    rec.bob_redeem_pubkey_a
+                        .as_deref()
+                        .context("handshake incomplete: no accept yet")?,
+                    "bob redeem A",
+                )?,
+                parse_pubkey(&rec.alice_refund_pubkey_a, "alice refund A")?,
+                rec.t1,
+                &rec.chain_a,
+            ),
+            // Leg B: Alice redeems with `s`, Bob refunds at T2.
+            'b' => (
+                parse_pubkey(&rec.alice_redeem_pubkey_b, "alice redeem B")?,
+                parse_pubkey(
+                    rec.bob_refund_pubkey_b
+                        .as_deref()
+                        .context("handshake incomplete: no accept yet")?,
+                    "bob refund B",
+                )?,
+                rec.t2,
+                &rec.chain_b,
+            ),
+            _ => anyhow::bail!("leg must be 'a' or 'b', got {leg:?}"),
+        };
+        // Fails for an account leg (no UTXO `ChainParams`) — by design: the
+        // caller only ever asks for the UTXO leg of the mixed pair.
+        let cp = chain_params(chain)?;
+        Ok(crate::htlc::Htlc::new(hash_h, redeem, refund, locktime)?
+            .with_wrap(crate::registry::htlc_wrap_for(cp.coin_id)?)
+            .with_min_output(cp.dust_floor_sat))
+    }
+
+    /// Fund the UTXO leg `'a'`/`'b'` of a mixed swap through the SHARED hardened
+    /// money-path ([`Self::fund_utxo_leg_body`]) — the account driver's
+    /// counterpart of `fund`'s UTXO funding, reusing the F3 / adopt /
+    /// `FundingQueued` / pointer / refund-presign belts rather than duplicating
+    /// them (owner decision). Builds the leg's `Htlc` via
+    /// [`Self::utxo_leg_htlc`] (no `swap_params`), carries the §5 drive belt, and
+    /// advances state + persists inside the body. The `funded` courtesy envelope
+    /// the body returns is sent to the counterparty, best effort: they find the
+    /// lock by the HTLC's script without it, the note only says where it is.
+    ///
+    /// Deferred to 4b-3f (cross-leg, needs the account leg's state): the
+    /// participant's §7.4 fund-deadline and the chain-A reorg re-verify that
+    /// `fund` runs before funding leg B — here that sibling is the account leg.
+    #[cfg(feature = "account-coins")]
+    fn fund_utxo_leg_of_mixed(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "refusing to fund the UTXO leg of swap {}: it belongs to another \
+             machine (followed, not driven) — take it over first",
+            rec.swap_id
+        );
+        // Gas gate on the OTHER leg, which we will claim: locking our coins
+        // here while our account cannot pay for that claim would leave us
+        // waiting out the refund timelock for nothing. Fail closed before any
+        // funds move (the funder of an account leg is gated in
+        // `fund_account_leg`).
+        let claim_leg = if leg == 'a' { 'b' } else { 'a' };
+        if crate::account::is_account_leg(rec, claim_leg) {
+            let terms = crate::account::account_leg_terms(rec, claim_leg)?;
+            let adapter = self.account_swap_leg(rec, claim_leg)?;
+            adapter.preflight(&terms).map_err(|e| {
+                anyhow::anyhow!(
+                    "not funding the {} leg: the {} account cannot pay to claim \
+                     the other leg ({e})",
+                    if leg == 'a' {
+                        &rec.chain_a.coin_id
+                    } else {
+                        &rec.chain_b.coin_id
+                    },
+                    adapter.coin_id()
+                )
+            })?;
+        }
+        let leg_s = leg.to_string();
+        let htlc = Self::utxo_leg_htlc(rec, leg)?;
+        let (chain, amount) = match leg {
+            'a' => (rec.chain_a.clone(), rec.amount_a),
+            _ => (rec.chain_b.clone(), rec.amount_b),
+        };
+        let (updated, funded_envelope) =
+            self.fund_utxo_leg_body(rec.clone(), &leg_s, chain, htlc, amount, &rec.swap_id)?;
+        self.announce_mixed_funding(&updated, &funded_envelope);
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "utxo-fund".into(),
+            detail: format!(
+                "funded UTXO leg '{leg}' of {} ({amount} sat), now {:?}",
+                match leg {
+                    'a' => &rec.chain_a.coin_id,
+                    _ => &rec.chain_b.coin_id,
+                },
+                updated.state
+            ),
+        }))
+    }
+
+    /// Alice reveals `s` on the UTXO leg B of a mixed swap (leg A is the account
+    /// leg she funded) through the shared [`Self::redeem_utxo_leg_b_initiator_body`]
+    /// — the UTXO counterpart of [`Self::claim_account_leg_b_initiator`]. The
+    /// §7.4 reveal-deadline guard and the confirmation gate live in that shared
+    /// body, so this cannot skip them. Carries the §5 drive belt and advances
+    /// `FundedB → RedeemedB`; the redeem's burial to `Completed` is the
+    /// leg-B-UTXO branch of the `(Initiator, RedeemedB)` arm (4b-3e-3b).
+    #[cfg(feature = "account-coins")]
+    fn redeem_utxo_leg_b_of_mixed_initiator(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot redeem a followed swap {}",
+            rec.swap_id
+        );
+        let htlc = Self::utxo_leg_htlc(rec, 'b')?;
+        let updated = self.redeem_utxo_leg_b_initiator_body(rec.clone(), &htlc)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "utxo-auto-redeem".into(),
+            detail: format!(
+                "revealed s on UTXO leg B of {}{}",
+                rec.chain_b.coin_id,
+                updated
+                    .final_txid
+                    .map(|t| format!(" (redeem {t})"))
+                    .unwrap_or_default()
+            ),
+        }))
+    }
+
+    /// Bury Alice's UTXO-leg-B redeem of a mixed swap to `Completed` through the
+    /// shared [`Self::bury_redeemed_leg_b_initiator`] — the leg-B-UTXO branch of
+    /// the `(Initiator, RedeemedB)` driver arm, the UTXO counterpart of
+    /// [`Self::complete_account_redeem_initiator`]. Read-only until n_b depth, so
+    /// no drive belt is needed (the nurse within re-broadcasts only our own,
+    /// already-written redeem).
+    #[cfg(feature = "account-coins")]
+    fn bury_utxo_leg_b_of_mixed_initiator(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let backend_b = self.backend(&rec.chain_b)?;
+        self.bury_redeemed_leg_b_initiator(rec, &backend_b)
+    }
+
+    /// Bob claims the UTXO leg A of a mixed swap once he has extracted `s` from
+    /// the account leg B ([`Self::watch_account_leg_b_participant`] stashed it in
+    /// `preimage` on the → `RedeemedB` transition), through the shared
+    /// [`Self::redeem_utxo_leg_a_participant_body`] — the UTXO counterpart of the
+    /// account-leg-A claim. Advances to `Completed` and retires the watch,
+    /// mirroring `redeem`'s post-match `claim_pending` clear + tombstone. The §5
+    /// drive belt forbids a followed record from spending.
+    #[cfg(feature = "account-coins")]
+    fn redeem_utxo_leg_a_of_mixed_participant(
+        &self,
+        rec: &SwapRecord,
+    ) -> Result<Option<TickEvent>> {
+        anyhow::ensure!(
+            self.drives(rec.derive_scope, rec.adopted),
+            "cannot redeem a followed swap {}",
+            rec.swap_id
+        );
+        let hex_s = rec
+            .preimage
+            .as_deref()
+            .context("participant at RedeemedB without the revealed preimage")?;
+        let preimage = parse_hash(hex_s)?;
+        let htlc = Self::utxo_leg_htlc(rec, 'a')?;
+        let updated = self.redeem_utxo_leg_a_participant_body(rec.clone(), &htlc, preimage)?;
+        // Mirror redeem()'s post-match bookkeeping for a completed claim.
+        self.store
+            .meta_del(&format!("claim_pending:{}", updated.swap_id))?;
+        let _ = self.tombstone_swap(&updated.swap_id); // terminal (#54)
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "utxo-redeem".into(),
+            detail: format!(
+                "claimed UTXO leg A of {} with the revealed s{}",
+                rec.chain_a.coin_id,
+                updated
+                    .final_txid
+                    .map(|t| format!(" (redeem {t})"))
+                    .unwrap_or_default()
+            ),
+        }))
+    }
+
+    /// Reclaim the UTXO leg of a mixed swap once its on-chain timelock (T1 for
+    /// the initiator's leg A, T2 for the participant's leg B) has matured,
+    /// through the shared hardened [`Self::refund_utxo_leg_body`] — the UTXO
+    /// counterpart of [`Self::refund_account_leg`]. Selects the per-leg
+    /// `(chain, htlc, outpoint, amount, locktime)` the way `refund` does but by
+    /// leg, building the leg-local `Htlc` via [`Self::utxo_leg_htlc`] (no
+    /// `swap_params`). The §5 drive belt and the M6/M7 readiness + race backstops
+    /// live in the shared body: before maturity it returns the body's benign
+    /// "refund not yet valid" MTP error (the UTXO analogue of the account leg's
+    /// gas-free `TooEarly` hold), so attempting every tick is safe.
+    #[cfg(feature = "account-coins")]
+    fn refund_utxo_leg_of_mixed(&self, rec: &SwapRecord, leg: char) -> Result<Option<TickEvent>> {
+        let htlc = Self::utxo_leg_htlc(rec, leg)?;
+        let (chain, amount, txid, vout, locktime) = match leg {
+            'a' => (
+                rec.chain_a.clone(),
+                rec.amount_a,
+                rec.htlc_a_txid.as_deref(),
+                rec.htlc_a_vout,
+                rec.t1,
+            ),
+            _ => (
+                rec.chain_b.clone(),
+                rec.amount_b,
+                rec.htlc_b_txid.as_deref(),
+                rec.htlc_b_vout,
+                rec.t2,
+            ),
+        };
+        let outpoint = OutPoint {
+            txid: bitcoin::Txid::from_str(txid.context("nothing funded")?)?,
+            vout: vout.context("nothing funded")?,
+        };
+        let updated =
+            self.refund_utxo_leg_body(rec.clone(), chain, htlc, outpoint, amount, locktime)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "utxo-refund".into(),
+            detail: format!(
+                "refunded UTXO leg '{leg}' of {}{}",
+                match leg {
+                    'a' => &rec.chain_a.coin_id,
+                    _ => &rec.chain_b.coin_id,
+                },
+                updated
+                    .final_txid
+                    .map(|t| format!(" ({t})"))
+                    .unwrap_or_default()
+            ),
+        }))
     }
 
     /// Core-RPC-primary backend list (the node-backed shape): the primary —
@@ -1297,6 +3345,32 @@ impl Engine {
             .coins
             .get(coin_id)
             .with_context(|| format!("coin {coin_id:?} is not configured"))?;
+        // An account coin's endpoints: the same picture, without a wallet
+        // home (there is no wallet connection to keep - every request stands
+        // alone). "view" = one of the active ones.
+        #[cfg(feature = "account-coins")]
+        if crate::is_account_coin(coin_id) {
+            return Ok(
+                account_leg::http::endpoint_status(&self.account_endpoints(coin_id))
+                    .into_iter()
+                    .map(|s| crate::server_health::HealthSnapshot {
+                        coin_id: coin_id.to_string(),
+                        url: s.url,
+                        state: s.state.to_string(),
+                        role: s
+                            .active
+                            .map(|a| if a { "view" } else { "standby" }.to_string()),
+                        retry_in_secs: s.retry_in_secs,
+                        latency_ms: s.latency_ms,
+                        last_ok_secs_ago: s.last_ok_secs_ago,
+                        last_error: s.last_error,
+                        last_error_secs_ago: s.last_error_secs_ago,
+                        requests: s.requests,
+                        failures: s.failures,
+                    })
+                    .collect(),
+            );
+        }
         let urls: Vec<&str> = urls
             .split(',')
             .map(str::trim)
@@ -1334,6 +3408,11 @@ impl Engine {
     /// Mirrors the per-coin check the UI shows in `listcoins`.
     fn ensure_chains_live(&self, chains: &[&ChainRef]) -> Result<()> {
         for c in chains {
+            #[cfg(feature = "account-coins")]
+            if is_account_chain(c) {
+                self.ensure_account_chain_ready(c)?;
+                continue;
+            }
             let backend = self.backend(c).with_context(|| {
                 format!(
                     "chain {} is unreachable — check that its node is running and \
@@ -1361,6 +3440,55 @@ impl Engine {
             })?;
         }
         Ok(())
+    }
+
+    /// An account chain is ready for a new swap: its node answers, and our
+    /// wallet account holds the gas reserve. EVERY swap on the chain costs us
+    /// gas, whichever side we are on — funding the leg (and maybe refunding
+    /// it), or claiming it — so this gates posting and taking alike. A swap
+    /// that cannot pay for its own exit is never started.
+    #[cfg(feature = "account-coins")]
+    fn ensure_account_chain_ready(&self, chain: &ChainRef) -> Result<()> {
+        let seed = self.store.seed()?;
+        let leg = crate::account::build_tvm_wallet_leg(
+            &seed,
+            &chain.coin_id,
+            chain.network,
+            self.account_endpoints(&chain.coin_id),
+        )?;
+        account_leg::AccountLeg::now_secs(&leg).map_err(|e| {
+            anyhow::anyhow!(
+                "chain {} is unreachable — check its endpoint in Satchel before \
+                 starting a swap ({e})",
+                chain.coin_id
+            )
+        })?;
+        leg.ensure_gas_reserve().map_err(|e| {
+            anyhow::anyhow!(
+                "your {} account cannot pay the network fees of a swap: {e}",
+                chain.coin_id
+            )
+        })
+    }
+
+    /// Funds gate for an account coin we are about to lock: the token balance
+    /// covers `amount` (fees are gas, gated by `ensure_account_chain_ready`).
+    #[cfg(feature = "account-coins")]
+    fn ensure_account_balance(&self, chain: &ChainRef, amount: u64, what: &str) -> Result<()> {
+        let balance = self
+            .wallet_balance(chain.network, &chain.coin_id)
+            .with_context(|| {
+                format!(
+                    "couldn't read the {} balance to confirm this swap is fundable",
+                    chain.coin_id
+                )
+            })?;
+        ensure!(
+            balance >= amount,
+            "insufficient {} balance {what}: have {balance} base units, need {amount}",
+            chain.coin_id
+        );
+        self.ensure_account_chain_ready(chain)
     }
 
     /// Coin ids with a configured chain-data backend (display order: the
@@ -1417,6 +3545,10 @@ impl Engine {
     /// failure mode of the 2026-07-08 mainnet incident, where a taker's
     /// btc=2 setting silently killed every v2 take under the old ≥6 floor).
     pub fn confirmations_for(&self, chain: &ChainRef) -> Result<u32> {
+        if is_account_chain(chain) {
+            ensure_chain_known(chain)?;
+            return Ok(ACCOUNT_LEG_CONFS);
+        }
         let params = chain_params(chain)?;
         let (floor, cap) = confirmation_bounds(params);
         if let Some(n) = self.coin_confirmations.get(&chain.coin_id) {
@@ -1558,6 +3690,10 @@ impl Engine {
     /// (genesis-hash check, spec §3.3) before Satchel saves it — does not
     /// touch the engine's own config. Returns the node's tip on success.
     pub fn validate_coin(&self, network: Network, coin_id: &str, chain_data: &str) -> Result<u64> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            return self.validate_account_coin(network, coin_id, chain_data);
+        }
         let params = registry::lookup(coin_id, network).with_context(|| {
             format!("unknown coin {coin_id:?} for {network:?} (not in the shipped registry)")
         })?;
@@ -1605,6 +3741,36 @@ impl Engine {
                 Ok(())
             }
         }
+    }
+
+    /// Both locks of an accepted record can be built from its terms. All-UTXO:
+    /// the full [`SwapParams`]. With an account leg: that leg's contract terms
+    /// (two distinct account parties — a party cannot swap with itself, the
+    /// contract lock would have one address on both sides) and the UTXO leg's
+    /// HTLC script.
+    fn ensure_legs_constructible(&self, rec: &SwapRecord) -> Result<()> {
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            ensure!(rec.t2 < rec.t1, "spec §7.1: T2 must be < T1");
+            ensure!(
+                rec.amount_a > 0 && rec.amount_b > 0,
+                "amounts must be positive"
+            );
+            for leg in ['a', 'b'] {
+                if crate::account::is_account_leg(rec, leg) {
+                    let terms = crate::account::account_leg_terms(rec, leg)?;
+                    ensure!(
+                        terms.refunder != terms.claimant,
+                        "the account leg {leg} has the same account on both sides — \
+                         a wallet cannot swap with itself"
+                    );
+                } else {
+                    Self::utxo_leg_htlc(rec, leg)?;
+                }
+            }
+            return Ok(());
+        }
+        self.swap_params(rec).map(|_| ())
     }
 
     /// Reconstruct full SwapParams; requires the accept handshake done.
@@ -1672,6 +3838,10 @@ impl Engine {
             coin_id: coin_id.to_string(),
             network,
         };
+        #[cfg(feature = "account-coins")]
+        if is_account_chain(&chain) {
+            return self.ensure_account_balance(&chain, amount, "to fund this swap");
+        }
         self.preflight_funding_economics(&chain, amount)?;
         let balance = self.wallet_balance_for(&chain)?;
         let fee_headroom = self.funding_fee_headroom(&chain);
@@ -1790,6 +3960,17 @@ impl Engine {
             coin_id: coin_id.to_string(),
             network,
         };
+        #[cfg(feature = "account-coins")]
+        if is_account_chain(&chain) {
+            // Same cumulative rule as below, minus the per-offer fee headroom
+            // (fees are gas, not token).
+            let (committed, _) = self.committed_give_for_coin(network, coin_id)?;
+            return self.ensure_account_balance(
+                &chain,
+                amount.saturating_add(committed),
+                "to advertise this offer on top of your live offers",
+            );
+        }
         self.preflight_funding_economics(&chain, amount)?;
         let balance = self.wallet_balance_for(&chain)?;
         let fee_headroom = self.funding_fee_headroom(&chain);
@@ -1853,12 +4034,10 @@ impl Engine {
         let hash_h = hash_preimage(&preimage);
         let id = swap_id(&hash_h);
 
-        let alice_refund_pubkey_a = seed
-            .swap_pubkey(coin_of(&chain_a)?, scope, index)?
-            .to_string();
-        let alice_redeem_pubkey_b = seed
-            .swap_pubkey(coin_of(&chain_b)?, scope, index)?
-            .to_string();
+        let alice_refund_pubkey_a =
+            leg_handshake_pubkey(&seed, &chain_a, |c| seed.swap_pubkey(c, scope, index))?;
+        let alice_redeem_pubkey_b =
+            leg_handshake_pubkey(&seed, &chain_b, |c| seed.swap_pubkey(c, scope, index))?;
 
         let body = InitBody {
             protocol: crate::PROTOCOL_VERSION.into(),
@@ -1877,8 +4056,8 @@ impl Engine {
             // No board context here; the board-driven `take` handler stamps the
             // originating offer_id into the init body before relaying (C11).
             offer_id: None,
-            fp_a: Some(registry::fingerprint(&chain_a.coin_id, chain_a.network)?),
-            fp_b: Some(registry::fingerprint(&chain_b.coin_id, chain_b.network)?),
+            fp_a: Some(leg_fingerprint(&chain_a)?),
+            fp_b: Some(leg_fingerprint(&chain_b)?),
         };
 
         let record = SwapRecord {
@@ -1920,6 +4099,7 @@ impl Engine {
             adopted: false,
             settled: false,
             settlement_loss: false,
+            account_lock_txid: None,
         };
         // Structural check on our own offer before anything is persisted.
         ensure!(t2 < t1, "spec §7.1: T2 must be < T1");
@@ -1956,22 +4136,12 @@ impl Engine {
             body.wire,
             crate::WIRE_V1
         );
-        chain_params(&body.chain_a).map_err(permanent_err)?;
-        chain_params(&body.chain_b).map_err(permanent_err)?;
+        ensure_chain_known(&body.chain_a).map_err(permanent_err)?;
+        ensure_chain_known(&body.chain_b).map_err(permanent_err)?;
         // Both sides must hold the same definition of each coin (genesis,
         // capabilities, lock-time skew) — or the swap is refused here.
-        registry::check_fingerprint(
-            &body.chain_a.coin_id,
-            body.chain_a.network,
-            body.fp_a.as_deref(),
-        )
-        .map_err(permanent_err)?;
-        registry::check_fingerprint(
-            &body.chain_b.coin_id,
-            body.chain_b.network,
-            body.fp_b.as_deref(),
-        )
-        .map_err(permanent_err)?;
+        check_leg_fingerprint(&body.chain_a, body.fp_a.as_deref()).map_err(permanent_err)?;
+        check_leg_fingerprint(&body.chain_b, body.fp_b.as_deref()).map_err(permanent_err)?;
         ensure_permanent!(
             body.chain_a.network == body.chain_b.network,
             "both legs must be on the same network tier"
@@ -2012,12 +4182,12 @@ impl Engine {
         // local counter is allocated — the same seed derives the same keys from
         // the init alone on any machine, and two different swaps can never
         // share a key (the initiator guarantees H unique via ITS counter).
-        let bob_redeem_pubkey_a = seed
-            .swap_pubkey_anchored(coin_of(&body.chain_a)?, &hash_h)?
-            .to_string();
-        let bob_refund_pubkey_b = seed
-            .swap_pubkey_anchored(coin_of(&body.chain_b)?, &hash_h)?
-            .to_string();
+        let bob_redeem_pubkey_a = leg_handshake_pubkey(&seed, &body.chain_a, |c| {
+            seed.swap_pubkey_anchored(c, &hash_h)
+        })?;
+        let bob_refund_pubkey_b = leg_handshake_pubkey(&seed, &body.chain_b, |c| {
+            seed.swap_pubkey_anchored(c, &hash_h)
+        })?;
 
         let record = SwapRecord {
             swap_id: init.swap_id.clone(),
@@ -2058,7 +4228,12 @@ impl Engine {
             adopted: false,
             settled: false,
             settlement_loss: false,
+            account_lock_txid: None,
         };
+        // Both locks must be constructible from the agreed terms before any
+        // state exists (for an account leg: two distinct account parties).
+        self.ensure_legs_constructible(&record)
+            .map_err(permanent_err)?;
         self.store
             .create_swap(&record.swap_id, &serde_json::to_string(&record)?, false)?;
         let _ = self.snapshot_v1(&record); // rescue snapshot at accept (#54)
@@ -4993,7 +7168,7 @@ impl Engine {
                 rec.bob_refund_pubkey_b = Some(body.bob_refund_pubkey_b);
                 rec.state = State::Accepted;
                 // Both HTLCs must now be constructible.
-                self.swap_params(&rec)?;
+                self.ensure_legs_constructible(&rec)?;
             }
             "funded" => {
                 // The `funded` message is a pointer HINT now, not the sole
@@ -5007,6 +7182,14 @@ impl Engine {
                 // script if this message is ever lost.
                 let body: FundedBody = serde_json::from_value(envelope.body.clone())
                     .context("malformed funded body")?;
+                // A swap with an account leg: the note never advances it (its
+                // own driver does, on the chain's word), see the fn.
+                #[cfg(feature = "account-coins")]
+                if crate::account::record_has_account_leg(&rec) {
+                    self.note_mixed_funded(&mut rec, &body)?;
+                    self.store.put(&rec)?;
+                    return Ok(rec);
+                }
                 // Monotonic replay guard (#176/#181): at-least-once relay delivery
                 // re-wraps an un-ACKed `funded` under a FRESH gift-wrap id that
                 // event-id dedup cannot collapse, so the SAME message can arrive
@@ -5116,9 +7299,31 @@ impl Engine {
         Ok(rec)
     }
 
+    /// The gate of the manual `fund` / `redeem` / `refund` commands. They
+    /// exist for standard swaps between two Bitcoin-family coins. A swap with
+    /// a token leg is driven by the scheduler alone, like an adaptor swap: its
+    /// lock, claim and refund each run checks at that moment (fees in the
+    /// chain's own coin, the funding and reveal deadlines) that a manual step
+    /// would have to repeat. Refused by name, where it used to fail on a
+    /// missing script.
+    pub fn ensure_manual_steps(&self, swap: &str) -> Result<()> {
+        #[cfg(feature = "account-coins")]
+        if let Ok(rec) = self.store.get(swap) {
+            ensure!(
+                !crate::account::record_has_account_leg(&rec),
+                "swap {swap} has a token leg: it locks, claims and refunds by \
+                 itself (run `tick`); the manual fund / redeem / refund commands \
+                 are for swaps between two Bitcoin-family coins"
+            );
+        }
+        #[cfg(not(feature = "account-coins"))]
+        let _ = swap;
+        Ok(())
+    }
+
     /// §9.1 (initiator, chain A) / §9.2 (participant, chain B).
     pub fn fund(&self, swap: &str) -> Result<(SwapRecord, Envelope)> {
-        let mut rec = self.store.get(swap)?;
+        let rec = self.store.get(swap)?;
         // §5 belt at the one broadcast site outside `broadcast_swap_tx`
         // (funding pays via `wallet_send`): a FOLLOWED record never commits
         // funds — the owning machine may have funded this leg already
@@ -5149,7 +7354,6 @@ impl Engine {
                 ("b", rec.chain_b.clone(), params.htlc_b()?, rec.amount_b)
             }
         };
-        let backend = self.backend(&chain)?;
         if rec.role == Role::Participant {
             // §7.4: Bob MUST NOT fund after `T2 − 3h` (margin 0 on regtest).
             // Funding later shrinks Alice's redeem window to nothing and just
@@ -5184,6 +7388,31 @@ impl Engine {
             );
         }
 
+        self.fund_utxo_leg_body(rec, leg, chain, htlc, amount, swap)
+    }
+
+    /// The leg-local funding body: everything `fund` does once the leg is
+    /// chosen — idempotency/adopt, the F3 fail-closed belt, history
+    /// classification, confirmed-only spend (`FundingQueued`), the L2 pointer
+    /// persist and the §6.3 refund pre-sign — none of which reference the OTHER
+    /// leg. Extracted so the account driver can fund the UTXO leg of a mixed
+    /// swap through the SAME hardened money-path (it supplies `htlc` via
+    /// `utxo_leg_htlc`, skipping `swap_params`), rather than duplicating these
+    /// belts (owner decision, 2026-12-21). `fund` keeps the cross-leg work that
+    /// precedes this — `swap_params`, the role/state gate and the participant's
+    /// §7.4 fund-deadline + chain-A reorg re-verify.
+    #[allow(clippy::too_many_arguments)]
+    fn fund_utxo_leg_body(
+        &self,
+        mut rec: SwapRecord,
+        leg: &str,
+        chain: ChainRef,
+        htlc: crate::htlc::Htlc,
+        amount: u64,
+        swap: &str,
+    ) -> Result<(SwapRecord, Envelope)> {
+        let backend = self.backend(&chain)?;
+
         // Idempotency / retry-safety: if this leg is ALREADY funded on chain — a
         // prior attempt's broadcast we never persisted (a crash, or a fund retry
         // after a transient signing failure like a locked wallet → RPC -13) —
@@ -5214,7 +7443,9 @@ impl Engine {
         } else if let Some(op) = backend.wallet_find_funding(&htlc.script_pubkey(), amount)? {
             Some((op, 0))
         } else {
-            self.locate_funding(&rec, leg)?
+            // Leg-local: `htlc` is already the UTXO leg's, so no `swap_params`
+            // (a mixed swap's account leg has none).
+            self.locate_funding_leg(&rec, leg, &htlc)?
         };
         let (txid, vout) = match located {
             Some((op, _)) => (op.txid.to_string(), op.vout),
@@ -5224,10 +7455,9 @@ impl Engine {
                 // — for a rescued or taken-over record of a swap that settled
                 // long ago, funding "again" here would be a real double-fund.
                 // One history classification when the live view finds nothing.
-                let leg_class = self.classify_v1_legs(&rec).map(|(a, b)| match leg {
-                    "a" => a,
-                    _ => b,
-                });
+                // Leg-local, so the UTXO leg of a mixed swap is guarded too.
+                let leg_class =
+                    self.classify_v1_utxo_leg(&rec, if leg == "a" { 'a' } else { 'b' }, &htlc);
                 match &leg_class {
                     Some(crate::reconstruct::LegClass::Spent(s)) => bail!(
                         "refusing to fund leg {leg} of swap {swap}: its funding {} was already \
@@ -5380,7 +7610,6 @@ impl Engine {
             "cannot redeem a followed swap"
         );
         let params = self.swap_params(&rec)?;
-        let seed = self.store.seed()?;
 
         match rec.role {
             Role::Initiator => {
@@ -5389,79 +7618,8 @@ impl Engine {
                     "redeem in state {:?}",
                     rec.state
                 );
-                let outpoint = OutPoint {
-                    txid: bitcoin::Txid::from_str(
-                        rec.htlc_b_txid.as_deref().context("no chain-B HTLC")?,
-                    )?,
-                    vout: rec.htlc_b_vout.context("no chain-B HTLC vout")?,
-                };
-                let backend = self.backend(&rec.chain_b)?;
-
-                // §7.4 reveal deadline: Alice MUST NOT broadcast her redeem
-                // after `T2 − 2h` (margin 0 on regtest). A redeem that lingers
-                // in the mempool past T2 reveals s while Bob can already refund
-                // chain B — he could then take *both* legs. Past the deadline we
-                // refuse and fall back to the T1 refund of our own leg.
-                let net = rec.chain_b.network;
-                let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
-                let mtp = backend.tip_median_time()?;
-                let now = deadline_clock(net, local_now(), mtp);
-                ensure!(
-                    action_safe(now, reveal_margin, rec.t2),
-                    "REFUSING to redeem: now {now} is within {}h of T2 {} — \
-                     revealing s now risks losing both legs; wait for the T1 refund (spec §7.4)",
-                    reveal_margin / 3600,
-                    rec.t2
-                );
                 let htlc = params.htlc_b()?;
-                let txout = backend
-                    .get_txout(&outpoint, &htlc.script_pubkey())?
-                    .context("chain-B HTLC gone")?;
-                ensure!(
-                    txout.confirmations >= u64::from(rec.n_b),
-                    "chain-B HTLC has {} confirmations < {}",
-                    txout.confirmations,
-                    rec.n_b
-                );
-
-                let preimage = seed.preimage(
-                    DeriveScope(rec.derive_scope),
-                    rec.swap_index
-                        .context("initiator record missing its swap index")?,
-                )?;
-                let key = v1_swap_key(&seed, &rec, coin_of(&rec.chain_b)?)?;
-                let destination = backend
-                    .params()
-                    .parse_address(&backend.wallet_new_address()?)?;
-                // A1: initial spend priced at the unified value-capped target —
-                // at the funding-class (~30-min) market: this is the leg the
-                // counterparty is waiting on, and the nurse only bumps later.
-                let fee = spend_fee_sat(
-                    self.fee_bump.claim_feerate(
-                        backend.fee_rate_for(backend.funding_conf_target(), false)?,
-                        rec.amount_b,
-                        htlc.redeem_vsize(),
-                    ),
-                    htlc.redeem_vsize(),
-                );
-                let tx = build_redeem_tx(
-                    &htlc,
-                    outpoint,
-                    rec.amount_b,
-                    destination,
-                    fee,
-                    &preimage,
-                    &key,
-                )?;
-                let txid = tx.compute_txid();
-                rec.preimage = Some(hex::encode(preimage));
-                rec.final_txid = Some(txid.to_string());
-                rec.final_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&tx));
-                rec.state = State::RedeemedB;
-                self.store
-                    .meta_set(&format!("claim_pending:{}", rec.swap_id), "v1")?;
-                self.store.put(&rec)?; // write-ahead: reveal may escape even on an RPC error
-                self.broadcast_swap_tx(rec.derive_scope, rec.adopted, &rec.swap_id, &backend, &tx)?;
+                rec = self.redeem_utxo_leg_b_initiator_body(rec, &htlc)?;
             }
             Role::Participant => {
                 // `RedeemedB` is admitted for the FOLLOW-RATCHET shape: a
@@ -5500,64 +7658,7 @@ impl Engine {
                     }
                 };
 
-                let outpoint_a = OutPoint {
-                    txid: bitcoin::Txid::from_str(
-                        rec.htlc_a_txid.as_deref().context("no chain-A HTLC")?,
-                    )?,
-                    vout: rec.htlc_a_vout.context("no chain-A HTLC vout")?,
-                };
-                // Public-secret claims remain eligible after T1; chain settlement decides the race.
-                let backend_a = self.backend(&rec.chain_a)?;
-
-                if backend_a
-                    .get_txout(&outpoint_a, &params.htlc_a()?.script_pubkey())?
-                    .is_none()
-                {
-                    self.request_reconcile(&rec.swap_id);
-                    bail!("leg A is no longer unspent; reconciling settlement");
-                }
-                let htlc = params.htlc_a()?;
-                let key = v1_swap_key(&seed, &rec, coin_of(&rec.chain_a)?)?;
-                let destination = backend_a
-                    .params()
-                    .parse_address(&backend_a.wallet_new_address()?)?;
-                // A1: initial spend priced at the unified value-capped target —
-                // at the funding-class (~30-min) market (see the leg-B twin).
-                let fee = spend_fee_sat(
-                    self.fee_bump.claim_feerate(
-                        backend_a.fee_rate_for(backend_a.funding_conf_target(), false)?,
-                        rec.amount_a,
-                        htlc.redeem_vsize(),
-                    ),
-                    htlc.redeem_vsize(),
-                );
-                let tx = build_redeem_tx(
-                    &htlc,
-                    outpoint_a,
-                    rec.amount_a,
-                    destination,
-                    fee,
-                    &preimage,
-                    &key,
-                )?;
-                let txid = tx.compute_txid();
-                rec.preimage = Some(hex::encode(preimage));
-                rec.final_txid = Some(txid.to_string());
-                rec.final_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&tx));
-                rec.state = State::Completed;
-                self.store
-                    .meta_set(&format!("claim_pending:{}", rec.swap_id), "v1")?;
-                self.store.put(&rec)?; // write-ahead: reveal may escape even on an RPC error
-                if let Err(e) = self.broadcast_swap_tx(
-                    rec.derive_scope,
-                    rec.adopted,
-                    &rec.swap_id,
-                    &backend_a,
-                    &tx,
-                ) {
-                    self.reject_v1_claim(&rec, &e)?;
-                    return Err(e);
-                }
+                rec = self.redeem_utxo_leg_a_participant_body(rec, &params.htlc_a()?, preimage)?;
             }
         }
         self.store
@@ -5568,11 +7669,228 @@ impl Engine {
         Ok(rec)
     }
 
+    /// The leg-local body of the initiator's leg-B redeem (spec §9.3): the
+    /// §7.4 reveal-deadline guard, the confirmation gate, the seed preimage,
+    /// `build_redeem_tx` and the write-ahead broadcast — all of it specific to
+    /// leg B, taking the per-leg `Htlc` instead of deriving it from
+    /// `swap_params` (a mixed swap's account leg has none). Verbatim move out of
+    /// `redeem`, so the whole-swap path is unchanged and the account driver can
+    /// reveal `s` on a UTXO leg B of a mixed swap through the SAME code — most
+    /// importantly the §7.4 guard lives here, shared, never duplicated or
+    /// skipped. Advances `FundedB → RedeemedB`.
+    fn redeem_utxo_leg_b_initiator_body(
+        &self,
+        mut rec: SwapRecord,
+        htlc: &crate::htlc::Htlc,
+    ) -> Result<SwapRecord> {
+        let seed = self.store.seed()?;
+        let outpoint = OutPoint {
+            txid: bitcoin::Txid::from_str(rec.htlc_b_txid.as_deref().context("no chain-B HTLC")?)?,
+            vout: rec.htlc_b_vout.context("no chain-B HTLC vout")?,
+        };
+        let backend = self.backend(&rec.chain_b)?;
+
+        // §7.4 reveal deadline: Alice MUST NOT broadcast her redeem after
+        // `T2 − 2h` (margin 0 on regtest). A redeem that lingers in the mempool
+        // past T2 reveals s while Bob can already refund chain B — he could then
+        // take *both* legs. Past the deadline we refuse and fall back to the T1
+        // refund of our own leg.
+        let net = rec.chain_b.network;
+        let (_, reveal_margin, _) = action_margins_for(&rec.chain_b);
+        let mtp = backend.tip_median_time()?;
+        let now = deadline_clock(net, local_now(), mtp);
+        if !action_safe(now, reveal_margin, rec.t2) {
+            return Err(RevealDeadlinePassed {
+                now,
+                t2: rec.t2,
+                margin: reveal_margin,
+            }
+            .into());
+        }
+        let txout = backend
+            .get_txout(&outpoint, &htlc.script_pubkey())?
+            .context("chain-B HTLC gone")?;
+        ensure!(
+            txout.confirmations >= u64::from(rec.n_b),
+            "chain-B HTLC has {} confirmations < {}",
+            txout.confirmations,
+            rec.n_b
+        );
+
+        let preimage = seed.preimage(
+            DeriveScope(rec.derive_scope),
+            rec.swap_index
+                .context("initiator record missing its swap index")?,
+        )?;
+        let key = v1_swap_key(&seed, &rec, coin_of(&rec.chain_b)?)?;
+        let destination = backend
+            .params()
+            .parse_address(&backend.wallet_new_address()?)?;
+        // A1: initial spend priced at the unified value-capped target — at the
+        // funding-class (~30-min) market: this is the leg the counterparty is
+        // waiting on, and the nurse only bumps later.
+        let fee = spend_fee_sat(
+            self.fee_bump.claim_feerate(
+                backend.fee_rate_for(backend.funding_conf_target(), false)?,
+                rec.amount_b,
+                htlc.redeem_vsize(),
+            ),
+            htlc.redeem_vsize(),
+        );
+        let tx = build_redeem_tx(
+            htlc,
+            outpoint,
+            rec.amount_b,
+            destination,
+            fee,
+            &preimage,
+            &key,
+        )?;
+        let txid = tx.compute_txid();
+        rec.preimage = Some(hex::encode(preimage));
+        rec.final_txid = Some(txid.to_string());
+        rec.final_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&tx));
+        rec.state = State::RedeemedB;
+        self.store
+            .meta_set(&format!("claim_pending:{}", rec.swap_id), "v1")?;
+        self.store.put(&rec)?; // write-ahead: reveal may escape even on an RPC error
+        self.broadcast_swap_tx(rec.derive_scope, rec.adopted, &rec.swap_id, &backend, &tx)?;
+        Ok(rec)
+    }
+
+    /// Bury Alice's leg-B redeem to `Completed` once it reaches n_b depth,
+    /// nursing (fee-bumping) it while unconfirmed (spec §9.5). Completion needs
+    /// the chain's full confirmation policy, not 1 conf — a shallow redeem can
+    /// still reorg away, and the T1 refund of leg A stays armed until this
+    /// point. The finality gate takes the MIN over the integrity quorum (#101,
+    /// security review 2026-09-09 #6): one lying view must not stop the nurse or
+    /// fake a `Completed`. A mined-but-shallow (1..n_b) redeem is in a block and
+    /// cannot be RBF'd, so we simply wait for depth rather than emit rejected
+    /// double-spends. Verbatim lift out of the `(Initiator, RedeemedB)` tick arm
+    /// — leg-local on leg B, so a mixed swap's UTXO leg B buries through the SAME
+    /// code via the account driver (its account leg B counterpart is
+    /// [`Self::complete_account_redeem_initiator`]).
+    fn bury_redeemed_leg_b_initiator(
+        &self,
+        rec: &SwapRecord,
+        backend_b: &MultiBackend,
+    ) -> Result<Option<TickEvent>> {
+        let txid = rec.final_txid.as_deref().context("no redeem txid")?;
+        let confs = backend_b.tx_confirmations_min(txid, spend_spk(rec).as_ref())?;
+        if confs >= u64::from(rec.n_b) {
+            let mut updated = rec.clone();
+            updated.state = State::Completed;
+            updated.settled = true; // n_b-deep on leg B: watch retired
+            self.store.put(&updated)?;
+            let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
+            return Ok(Some(TickEvent {
+                swap_id: rec.swap_id.clone(),
+                action: "completed".into(),
+                detail: txid.to_string(),
+            }));
+        }
+        if confs >= 1 {
+            return Ok(None);
+        }
+        self.nurse_settlement(rec, backend_b)
+    }
+
+    /// Bury a broadcast refund to the leg's depth, nursing (fee-bumping) it while
+    /// unconfirmed; once it is at least 1-deep, retire the watch via
+    /// [`Self::latch_settled_v1`]. The refunding leg is our OWN leg — leg A for
+    /// the initiator (T1), leg B for the participant (T2) — so the chain + depth
+    /// are picked from the role. Verbatim lift out of the `(role, Refunded)` tick
+    /// arm; in a mixed swap the refunded leg is the UTXO one (the account-leg
+    /// refund nurses through [`Self::nurse_account_refund`] instead), so the
+    /// account driver reuses this for its UTXO-leg refund finality.
+    fn bury_refunded_leg(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let (chain, depth) = match rec.role {
+            Role::Initiator => (&rec.chain_a, rec.n_a),
+            Role::Participant => (&rec.chain_b, rec.n_b),
+        };
+        let backend = self.backend(chain)?;
+        let txid = rec.final_txid.as_deref().context("no refund txid")?;
+        let confs = backend.tx_confirmations_min(txid, spend_spk(rec).as_ref())?;
+        if confs >= 1 {
+            return self.latch_settled_v1(rec, txid, confs, depth);
+        }
+        self.nurse_settlement(rec, &backend)
+    }
+
+    /// The leg-local body of the participant's leg-A redeem (spec §9.4): having
+    /// learned `s`, spend our claim on leg A. Takes the already-learned preimage
+    /// and the per-leg `Htlc` instead of deriving both from `swap_params` (a
+    /// mixed swap's sibling account leg has no `ChainParams`). Verbatim lift out
+    /// of `redeem`'s participant branch (the leg-A half, after `s` is in hand),
+    /// so the whole-swap path is unchanged and the account driver — Bob having
+    /// extracted `s` from the account leg B
+    /// ([`Self::watch_account_leg_b_participant`]) — spends a UTXO leg A through
+    /// the SAME code. A public-secret claim stays eligible after T1; chain
+    /// settlement decides the race. Advances to `Completed`, writing the claim
+    /// ahead of the broadcast so a revealed `s` is never lost on an RPC error.
+    fn redeem_utxo_leg_a_participant_body(
+        &self,
+        mut rec: SwapRecord,
+        htlc: &crate::htlc::Htlc,
+        preimage: [u8; 32],
+    ) -> Result<SwapRecord> {
+        let seed = self.store.seed()?;
+        let outpoint_a = OutPoint {
+            txid: bitcoin::Txid::from_str(rec.htlc_a_txid.as_deref().context("no chain-A HTLC")?)?,
+            vout: rec.htlc_a_vout.context("no chain-A HTLC vout")?,
+        };
+        let backend_a = self.backend(&rec.chain_a)?;
+        if backend_a
+            .get_txout(&outpoint_a, &htlc.script_pubkey())?
+            .is_none()
+        {
+            self.request_reconcile(&rec.swap_id);
+            bail!("leg A is no longer unspent; reconciling settlement");
+        }
+        let key = v1_swap_key(&seed, &rec, coin_of(&rec.chain_a)?)?;
+        let destination = backend_a
+            .params()
+            .parse_address(&backend_a.wallet_new_address()?)?;
+        // A1: initial spend priced at the unified value-capped target — at the
+        // funding-class (~30-min) market (see the leg-B twin).
+        let fee = spend_fee_sat(
+            self.fee_bump.claim_feerate(
+                backend_a.fee_rate_for(backend_a.funding_conf_target(), false)?,
+                rec.amount_a,
+                htlc.redeem_vsize(),
+            ),
+            htlc.redeem_vsize(),
+        );
+        let tx = build_redeem_tx(
+            htlc,
+            outpoint_a,
+            rec.amount_a,
+            destination,
+            fee,
+            &preimage,
+            &key,
+        )?;
+        let txid = tx.compute_txid();
+        rec.preimage = Some(hex::encode(preimage));
+        rec.final_txid = Some(txid.to_string());
+        rec.final_tx_hex = Some(bitcoin::consensus::encode::serialize_hex(&tx));
+        rec.state = State::Completed;
+        self.store
+            .meta_set(&format!("claim_pending:{}", rec.swap_id), "v1")?;
+        self.store.put(&rec)?; // write-ahead: reveal may escape even on an RPC error
+        if let Err(e) =
+            self.broadcast_swap_tx(rec.derive_scope, rec.adopted, &rec.swap_id, &backend_a, &tx)
+        {
+            self.reject_v1_claim(&rec, &e)?;
+            return Err(e);
+        }
+        Ok(rec)
+    }
+
     /// §9.5: reclaim our own HTLC once the chain's MTP reaches its T.
     pub fn refund(&self, swap: &str) -> Result<SwapRecord> {
-        let mut rec = self.store.get(swap)?;
+        let rec = self.store.get(swap)?;
         let params = self.swap_params(&rec)?;
-        let seed = self.store.seed()?;
 
         let (chain, htlc, outpoint, amount, locktime) = match rec.role {
             Role::Initiator => (
@@ -5601,6 +7919,31 @@ impl Engine {
             ),
         };
 
+        self.refund_utxo_leg_body(rec, chain, htlc, outpoint, amount, locktime)
+    }
+
+    /// The leg-local body of [`Self::refund`] (spec §9.5): the M6 refund-
+    /// readiness MTP gate, the spent + M7 mempool-race backstops, the signed-
+    /// at-funding-time (§6.3) refund tx preferred over the seed rebuild, the §5
+    /// drive belt, the losing-reveal proof preservation, and the write-ahead
+    /// broadcast → `Refunded` + tombstone — all of it leg-local once the
+    /// `(chain, htlc, outpoint, amount, locktime)` have been selected for the
+    /// refunding leg. Takes them as parameters instead of deriving `htlc` from
+    /// `swap_params` (a mixed swap's sibling account leg has no `ChainParams`),
+    /// so the whole-swap entrypoint and the account driver reclaim a UTXO leg
+    /// through the SAME code — the account-leg counterpart is
+    /// [`Self::refund_account_leg`]. Verbatim lift; no logic change.
+    #[allow(clippy::too_many_arguments)]
+    fn refund_utxo_leg_body(
+        &self,
+        mut rec: SwapRecord,
+        chain: ChainRef,
+        htlc: crate::htlc::Htlc,
+        outpoint: OutPoint,
+        amount: u64,
+        locktime: u32,
+    ) -> Result<SwapRecord> {
+        let seed = self.store.seed()?;
         let backend = self.backend(&chain)?;
         // Refund readiness uses the *least*-advanced backend MTP (M6): only
         // broadcast once every backend — including the node that will mine —
@@ -5694,18 +8037,31 @@ impl Engine {
     /// HTLC, or None if none is visible yet. The value+script match makes a
     /// wrong pointer or a stray same-address payment harmless.
     fn locate_funding(&self, rec: &SwapRecord, leg: &str) -> Result<Option<(OutPoint, u64)>> {
-        let params = self.swap_params(rec)?;
-        let (chain, htlc, amount, txid, vout) = match leg {
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
+        self.locate_funding_leg(rec, leg, &htlc)
+    }
+
+    /// The leg-local body of [`Self::locate_funding`], taking the per-leg `Htlc`
+    /// instead of deriving it from `swap_params` (which a mixed swap's account
+    /// leg has no params for). Lets the account driver locate the UTXO leg's
+    /// funding with an `Htlc` from `utxo_leg_htlc`; the whole-swap entrypoint
+    /// above builds it the usual way. Same reuse-by-extraction as
+    /// [`Self::fund_utxo_leg_body`].
+    fn locate_funding_leg(
+        &self,
+        rec: &SwapRecord,
+        leg: &str,
+        htlc: &crate::htlc::Htlc,
+    ) -> Result<Option<(OutPoint, u64)>> {
+        let (chain, amount, txid, vout) = match leg {
             "a" => (
                 &rec.chain_a,
-                params.htlc_a()?,
                 rec.amount_a,
                 rec.htlc_a_txid.as_deref(),
                 rec.htlc_a_vout,
             ),
             _ => (
                 &rec.chain_b,
-                params.htlc_b()?,
                 rec.amount_b,
                 rec.htlc_b_txid.as_deref(),
                 rec.htlc_b_vout,
@@ -7441,6 +9797,11 @@ impl Engine {
         let last_t = u64::from(t1.max(t2));
         let mut margin = 0u64;
         for chain in [chain_a, chain_b] {
+            // An account chain adds no margin of its own: the day-long floor
+            // of the UTXO leg dwarfs its finality time.
+            if is_account_chain(chain) {
+                continue;
+            }
             let Ok(backend) = self.backend(chain) else {
                 return false;
             };
@@ -7455,8 +9816,13 @@ impl Engine {
             return false; // cheap prefilter — no chain reads for young swaps
         }
         for chain in [chain_a, chain_b] {
-            match self.backend(chain).and_then(|b| b.tip_median_time_min()) {
-                Ok(mtp) if mtp >= last_t.saturating_add(margin) => {}
+            let clock = if is_account_chain(chain) {
+                self.chain_clock(chain)
+            } else {
+                self.backend(chain).and_then(|b| b.tip_median_time_min())
+            };
+            match clock {
+                Ok(now) if now >= last_t.saturating_add(margin) => {}
                 _ => return false,
             }
         }
@@ -7572,6 +9938,13 @@ impl Engine {
         // our-leg purge below gates on the SPECIFIC leg's own target instead.
         let needed_confs = n_a.max(n_b);
         let needed = u64::from(needed_confs.max(1));
+        // The tip-drift buffer counts blocks: on a swap with an account leg
+        // it runs on the UTXO chain (an all-UTXO swap keeps chain A).
+        let tip_chain = if is_account_chain(chain_a) {
+            chain_b
+        } else {
+            chain_a
+        };
         let inconclusive = |v: &LegVerdict| {
             matches!(v, Unknown)
                 || matches!(
@@ -7586,17 +9959,17 @@ impl Engine {
         // witness = anomaly (never a terminal signal). Both also reset the
         // legacy tier-L buffer, exactly like the pre-reconstruction code.
         if inconclusive(&va) || inconclusive(&vb) {
-            return self.purge_followed_if_deep(swap_id, chain_a, needed_confs, false, is_v2);
+            return self.purge_followed_if_deep(swap_id, tip_chain, needed_confs, false, is_v2);
         }
         if matches!(va, FundedLive { .. }) || matches!(vb, FundedLive { .. }) {
-            return self.purge_followed_if_deep(swap_id, chain_a, needed_confs, false, is_v2);
+            return self.purge_followed_if_deep(swap_id, tip_chain, needed_confs, false, is_v2);
         }
         // Legs are now ∈ {Unfunded, Spent(redeem|refund), ResolvedNoDepth}.
         let resolved = |v: &LegVerdict| matches!(v, Spent { .. }) || matches!(v, ResolvedNoDepth);
         if resolved(&va) && resolved(&vb) {
             // Tier-L depth is unknowable → the legacy tip-drift buffer.
             if matches!(va, ResolvedNoDepth) || matches!(vb, ResolvedNoDepth) {
-                return self.purge_followed_if_deep(swap_id, chain_a, needed_confs, true, is_v2);
+                return self.purge_followed_if_deep(swap_id, tip_chain, needed_confs, true, is_v2);
             }
             let (
                 Spent {
@@ -7845,66 +10218,73 @@ impl Engine {
         &self,
         rec: &SwapRecord,
     ) -> Option<(crate::reconstruct::LegClass, crate::reconstruct::LegClass)> {
-        use crate::reconstruct::{classify_leg, classify_v1_spend, LegClass};
         let params = self.swap_params(rec).ok()?;
-        let htlc_a = params.htlc_a().ok()?;
-        let htlc_b = params.htlc_b().ok()?;
-        let hash_h = params.hash_h;
+        let a = self.classify_v1_utxo_leg(rec, 'a', &params.htlc_a().ok()?)?;
+        let b = self.classify_v1_utxo_leg(rec, 'b', &params.htlc_b().ok()?)?;
+        Some((a, b))
+    }
+
+    /// One UTXO leg of a v1 record, classified from chain history. Leg-local:
+    /// it needs only that leg's HTLC, so it also serves the UTXO leg of a swap
+    /// whose other leg is an account coin. `None` on any inconclusiveness.
+    fn classify_v1_utxo_leg(
+        &self,
+        rec: &SwapRecord,
+        leg: char,
+        htlc: &crate::htlc::Htlc,
+    ) -> Option<crate::reconstruct::LegClass> {
+        use crate::reconstruct::{classify_leg, classify_v1_spend};
+        let hash_h = parse_hash(&rec.hash_h).ok()?;
         let classify = |w: &[Vec<u8>]| classify_v1_spend(w, &hash_h);
-        let leg = |chain: &ChainRef,
-                   htlc: &crate::htlc::Htlc,
-                   amount: u64,
-                   ptr: Option<(OutPoint, u64)>|
-         -> Option<LegClass> {
-            let spk = htlc.script_pubkey();
-            match classify_leg(&self.backend(chain).ok()?, &spk, amount, &classify) {
-                Ok(Some(c)) => Some(c),
-                // Tier L → wallet-assisted (#171): a v1 claim/refund of our
-                // leg reveals the exact witness script we can rebuild — then
-                // the block-scan fallback for spends no wallet can see.
-                Ok(None) => {
-                    let ws = htlc.witness_script();
-                    let probe = |tx: &bitcoin::Transaction, idx: usize| {
-                        spend_items(&tx.input[idx])
-                            .and_then(|items| items.last().map(|w| w == ws.as_bytes()))
-                            .unwrap_or(false)
-                    };
-                    let wallet_class = self
-                        .wallet_leg_evidence(chain, &spk, amount, rec.created_at, &classify, &probe)
-                        .and_then(|ev| self.wallet_evidence_class(chain, &spk, ev));
-                    self.scan_upgrade_leg(
-                        chain,
-                        &spk,
-                        amount,
-                        rec.created_at,
-                        &classify,
-                        wallet_class,
-                        ptr,
-                    )
-                }
-                Err(_) => None,
-            }
+        let (chain, amount, txid, vout, height) = match leg {
+            'a' => (
+                &rec.chain_a,
+                rec.amount_a,
+                &rec.htlc_a_txid,
+                rec.htlc_a_vout,
+                &rec.htlc_a_height,
+            ),
+            'b' => (
+                &rec.chain_b,
+                rec.amount_b,
+                &rec.htlc_b_txid,
+                rec.htlc_b_vout,
+                &rec.htlc_b_height,
+            ),
+            _ => return None,
         };
-        let ptr = |txid: &Option<String>,
-                   vout: Option<u32>,
-                   height: &Option<u64>|
-         -> Option<(OutPoint, u64)> {
+        let ptr = (|| {
             let txid = bitcoin::Txid::from_str(txid.as_deref()?).ok()?;
             Some((OutPoint { txid, vout: vout? }, height.unwrap_or(0)))
-        };
-        let a = leg(
-            &rec.chain_a,
-            &htlc_a,
-            rec.amount_a,
-            ptr(&rec.htlc_a_txid, rec.htlc_a_vout, &rec.htlc_a_height),
-        )?;
-        let b = leg(
-            &rec.chain_b,
-            &htlc_b,
-            rec.amount_b,
-            ptr(&rec.htlc_b_txid, rec.htlc_b_vout, &rec.htlc_b_height),
-        )?;
-        Some((a, b))
+        })();
+        let spk = htlc.script_pubkey();
+        match classify_leg(&self.backend(chain).ok()?, &spk, amount, &classify) {
+            Ok(Some(c)) => Some(c),
+            // Tier L → wallet-assisted (#171): a v1 claim/refund of our
+            // leg reveals the exact witness script we can rebuild — then
+            // the block-scan fallback for spends no wallet can see.
+            Ok(None) => {
+                let ws = htlc.witness_script();
+                let probe = |tx: &bitcoin::Transaction, idx: usize| {
+                    spend_items(&tx.input[idx])
+                        .and_then(|items| items.last().map(|w| w == ws.as_bytes()))
+                        .unwrap_or(false)
+                };
+                let wallet_class = self
+                    .wallet_leg_evidence(chain, &spk, amount, rec.created_at, &classify, &probe)
+                    .and_then(|ev| self.wallet_evidence_class(chain, &spk, ev));
+                self.scan_upgrade_leg(
+                    chain,
+                    &spk,
+                    amount,
+                    rec.created_at,
+                    &classify,
+                    wallet_class,
+                    ptr,
+                )
+            }
+            Err(_) => None,
+        }
     }
 
     /// Fresh classification of a v2 record's two legs — see
@@ -8481,6 +10861,10 @@ impl Engine {
     /// demands before ITS terminal decision, so no second read is needed.
     fn reconcile_driven_v1(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
         use crate::reconstruct::{LegClass, SpendKind};
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            return self.reconcile_driven_mixed(rec);
+        }
         if rec.settled || rec.state == State::Aborted {
             self.mark_reconciled(&rec.swap_id);
             return Ok(None);
@@ -8598,6 +10982,41 @@ impl Engine {
             swap_id: rec.swap_id.clone(),
             action: "reconciled".into(),
             detail: format!("chain truth → {state:?}: {detail}"),
+        }))
+    }
+
+    /// [`Engine::reconcile_driven_v1`] for a swap with an account leg: a driven
+    /// record that fell behind the chain (a same-seed machine took the swap
+    /// over and moved it on while this one was down) is brought forward by the
+    /// same chain reading a takeover uses. It only ever moves a record
+    /// FORWARD — a record that is ahead of the confirmed chain (its own
+    /// settlement still unconfirmed) is left to its driver. Reads the chain,
+    /// writes the record, broadcasts nothing.
+    #[cfg(feature = "account-coins")]
+    fn reconcile_driven_mixed(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        let rank = mixed_progress_rank;
+        if rec.settled || rank(rec.state) == 5 {
+            self.mark_reconciled(&rec.swap_id);
+            return Ok(None);
+        }
+        let mut updated = rec.clone();
+        // Unreadable chain (or a leg this backend cannot show): try again
+        // next tick; the driver goes on from the record meanwhile.
+        let Ok(note) = self.fast_forward_mixed(&mut updated) else {
+            return Ok(None);
+        };
+        self.mark_reconciled(&rec.swap_id);
+        let Some(detail) = note else {
+            return Ok(None);
+        };
+        if rank(updated.state) <= rank(rec.state) {
+            return Ok(None);
+        }
+        self.store.put(&updated)?;
+        Ok(Some(TickEvent {
+            swap_id: rec.swap_id.clone(),
+            action: "reconciled".into(),
+            detail,
         }))
     }
 
@@ -8753,6 +11172,10 @@ impl Engine {
     /// Read-only chain evaluator for a followed v1 record.
     fn follow_one(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
         use crate::reconstruct::{classify_v1_spend, LegClass, SpendKind};
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            return self.follow_mixed_one(rec);
+        }
         let params = match self.swap_params(rec) {
             Ok(p) => p,
             Err(_) => return Ok(None), // handshake incomplete → nothing to observe yet
@@ -8871,6 +11294,355 @@ impl Engine {
             vb,
             &fresh_verify,
         )
+    }
+
+    /// Align a mixed swap with the chain at takeover, before its first driving
+    /// tick. Both legs are read fresh — the UTXO leg from chain history, the
+    /// account leg from the contract's record — and
+    /// [`mixed_takeover_target`] decides where the driver resumes. An error
+    /// (a leg that cannot be read, a spend that cannot be classified) refuses
+    /// the takeover: driving from a guessed state is how a leg gets funded
+    /// twice or a refund missed. `Ok(None)` when nothing changed.
+    #[cfg(feature = "account-coins")]
+    fn fast_forward_mixed(&self, rec: &mut SwapRecord) -> Result<Option<String>> {
+        use crate::reconstruct::{LegClass, SpendKind};
+        use account_leg::{Finality, LockStatus};
+        if rec.settled || rec.state == State::Aborted {
+            return Ok(None);
+        }
+        let (utxo, acct) = if crate::account::is_account_leg(rec, 'a') {
+            ('b', 'a')
+        } else {
+            ('a', 'b')
+        };
+        // Handshake incomplete: nothing can be on chain yet.
+        let (Ok(htlc), Ok(terms)) = (
+            Self::utxo_leg_htlc(rec, utxo),
+            crate::account::account_leg_terms(rec, acct),
+        ) else {
+            return Ok(None);
+        };
+        let (utxo_chain, n_utxo) = match utxo {
+            'a' => (&rec.chain_a, rec.n_a),
+            _ => (&rec.chain_b, rec.n_b),
+        };
+        let utxo_coin = utxo_chain.coin_id.clone();
+        // A backend without address history (an own node with no index)
+        // cannot tell "never funded" from "funded and spent" for a lock it
+        // holds no pointer to. For OUR OWN lock that is a refusal. For the
+        // COUNTERPARTY's it must not be: this machine may still have its own
+        // lock to reclaim, and waiting is what lets the secret's holder take
+        // it. A lock that is not live is nothing we can claim either way, so
+        // the takeover goes ahead on what a live read shows (`blind`).
+        let utxo_is_ours = (utxo == 'a') == (rec.role == Role::Initiator);
+        let mut blind = false;
+        let class = match self.classify_v1_utxo_leg(rec, utxo, &htlc) {
+            Some(class) => class,
+            None if utxo_is_ours => bail!(
+                "this backend cannot show our {utxo_coin} lock of swap {} (it has no \
+                 address history, or {utxo_coin} is unreachable). If this wallet never \
+                 locked {utxo_coin} for the swap there is nothing to recover; otherwise \
+                 attach a server with address history for {utxo_coin} and try again",
+                rec.swap_id
+            ),
+            None => {
+                let live = self
+                    .locate_funding_leg(rec, if utxo == 'a' { "a" } else { "b" }, &htlc)
+                    .with_context(|| {
+                        format!(
+                            "the {utxo_coin} leg of swap {} could not be read from the \
+                             chain — check the coin is reachable and try again",
+                            rec.swap_id
+                        )
+                    })?;
+                match live {
+                    Some((outpoint, confs)) => LegClass::Funded {
+                        outpoint,
+                        height: 0,
+                        confs,
+                    },
+                    None => {
+                        blind = true;
+                        LegClass::Unfunded
+                    }
+                }
+            }
+        };
+        let status = self
+            .account_swap_leg(rec, acct)?
+            .lock_status(&terms)
+            .map_err(|e| anyhow::anyhow!("the account leg could not be read: {e}"))?;
+
+        let (utxo_fact, pointer, spent) = match &class {
+            LegClass::Unfunded => (LegFact::Unfunded, None, None),
+            LegClass::Funded {
+                outpoint,
+                height,
+                confs,
+            } => (
+                LegFact::Live(*confs >= u64::from(n_utxo.max(1))),
+                Some((*outpoint, *height)),
+                None,
+            ),
+            LegClass::Spent(s) => {
+                let fact = match s.kind {
+                    SpendKind::Redeem => LegFact::Redeemed,
+                    SpendKind::Refund => LegFact::Refunded,
+                    SpendKind::Unknown => bail!(
+                        "the {utxo_coin} leg of swap {} was spent by {}, which is neither \
+                         a claim nor a refund of this swap — not taking it over blind",
+                        rec.swap_id,
+                        s.spend_txid
+                    ),
+                };
+                (fact, Some((s.outpoint, s.funding_height)), Some(s))
+            }
+            LegClass::Vanished { outpoint, .. } => bail!(
+                "the {utxo_coin} leg of swap {} ({outpoint}) is spent, but this backend \
+                 cannot show the spending transaction — attach a server with address \
+                 history for {utxo_coin} and try again",
+                rec.swap_id
+            ),
+        };
+        let acct_fact = match status {
+            LockStatus::Absent => LegFact::Unfunded,
+            LockStatus::Locked(f) => LegFact::Live(f == Finality::Final),
+            LockStatus::Claimed(_) => LegFact::Redeemed,
+            LockStatus::Refunded(_) => LegFact::Refunded,
+        };
+        // The UTXO leg's funding pointer, fresh from the chain.
+        if let Some((outpoint, height)) = pointer {
+            let (txid, vout, h) = match utxo {
+                'a' => (
+                    &mut rec.htlc_a_txid,
+                    &mut rec.htlc_a_vout,
+                    &mut rec.htlc_a_height,
+                ),
+                _ => (
+                    &mut rec.htlc_b_txid,
+                    &mut rec.htlc_b_vout,
+                    &mut rec.htlc_b_height,
+                ),
+            };
+            *txid = Some(outpoint.txid.to_string());
+            *vout = Some(outpoint.vout);
+            *h = (height > 0).then_some(height).or(*h);
+        }
+        let claim_leg = match rec.role {
+            Role::Initiator => 'b',
+            Role::Participant => 'a',
+        };
+        let claim_is_utxo = claim_leg == utxo;
+        let (claim, fund) = if claim_is_utxo {
+            (utxo_fact, acct_fact)
+        } else {
+            (acct_fact, utxo_fact)
+        };
+        let before = rec.state;
+        let target = mixed_takeover_target(rec.role, claim_is_utxo, claim, fund);
+        // "Lost" is a verdict on the counterparty's lock; a blind read cannot
+        // carry it (the lock may have been claimed by a past run of ours).
+        // Nothing of ours is locked here, so refusing costs nothing.
+        if blind && target == TakeoverTarget::Lost {
+            bail!(
+                "the counterparty claimed our lock of swap {}, and this backend cannot \
+                 show what became of the {utxo_coin} leg — attach a server with address \
+                 history for {utxo_coin} and try again",
+                rec.swap_id
+            );
+        }
+        match target {
+            TakeoverTarget::Keep => {}
+            TakeoverTarget::Resume(state) => {
+                rec.state = state;
+                // No settlement of ours is recorded yet: the arm adopts it.
+                rec.final_txid = None;
+                rec.final_tx_hex = None;
+            }
+            TakeoverTarget::AdoptSettlement(state) => {
+                let s = spent.context("a UTXO settlement without its transaction")?;
+                rec.state = state;
+                rec.final_txid = Some(s.spend_txid.clone());
+                rec.final_tx_hex = Some(s.spend_tx_hex.clone());
+                // A UTXO refund is buried by the shared path, not the
+                // account-refund nurse.
+                self.store
+                    .meta_del(&format!("account_refund:{}", rec.swap_id))?;
+            }
+            TakeoverTarget::Lost => {
+                rec.state = State::Refunded;
+                rec.final_txid = None;
+                rec.final_tx_hex = None;
+                rec.settled = true;
+                rec.settlement_loss = true;
+            }
+        }
+        Ok((rec.state != before).then(|| {
+            format!(
+                "{before:?} -> {:?} from the chain (claim leg {claim:?}, funding leg {fund:?})",
+                rec.state
+            )
+        }))
+    }
+
+    /// Read-only chain evaluator for a followed swap with an account leg: the
+    /// UTXO leg is observed exactly like a v1 leg, the account leg through the
+    /// contract's own record of the lock, and the two verdicts go through the
+    /// SAME terminal decision as every other followed swap. Never drives.
+    #[cfg(feature = "account-coins")]
+    fn follow_mixed_one(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        use crate::reconstruct::{classify_v1_spend, LegClass, SpendKind};
+        let (utxo, acct) = if crate::account::is_account_leg(rec, 'a') {
+            ('b', 'a')
+        } else {
+            ('a', 'b')
+        };
+        // Handshake incomplete → nothing to observe yet.
+        let (Ok(htlc), Ok(terms), Ok(hash_h)) = (
+            Self::utxo_leg_htlc(rec, utxo),
+            crate::account::account_leg_terms(rec, acct),
+            parse_hash(&rec.hash_h),
+        ) else {
+            return Ok(None);
+        };
+        let classify = |w: &[Vec<u8>]| classify_v1_spend(w, &hash_h);
+        let spk = htlc.script_pubkey();
+        let (chain, amount, ptr_txid, ptr_vout) = match utxo {
+            'a' => (
+                &rec.chain_a,
+                rec.amount_a,
+                &rec.htlc_a_txid,
+                rec.htlc_a_vout,
+            ),
+            _ => (
+                &rec.chain_b,
+                rec.amount_b,
+                &rec.htlc_b_txid,
+                rec.htlc_b_vout,
+            ),
+        };
+        let ws = htlc.witness_script();
+        let wallet = || {
+            let probe = |tx: &bitcoin::Transaction, idx: usize| {
+                spend_items(&tx.input[idx])
+                    .and_then(|items| items.last().map(|w| w == ws.as_bytes()))
+                    .unwrap_or(false)
+            };
+            self.wallet_leg_evidence(chain, &spk, amount, rec.created_at, &classify, &probe)
+        };
+        let mut hint = None;
+        let v_utxo = self.follow_eval_leg(
+            &rec.swap_id,
+            &utxo.to_string(),
+            chain,
+            &spk,
+            amount,
+            rec.created_at,
+            ptr_txid,
+            ptr_vout,
+            &classify,
+            &wallet,
+            &mut hint,
+        );
+        let v_acct = self.account_leg_verdict(rec, acct, &terms);
+        let (va, vb) = if utxo == 'a' {
+            (v_utxo, v_acct)
+        } else {
+            (v_acct, v_utxo)
+        };
+        // Display state and the UTXO leg's pointer follow the chain
+        // (status-only write, never a transaction).
+        let new_state = Self::followed_display_state_v1(rec.state, rec.role, &va, &vb, rec.n_a);
+        if hint.is_some() || new_state != rec.state {
+            let mut updated = rec.clone();
+            if let Some(h) = hint {
+                if utxo == 'a' {
+                    updated.htlc_a_txid = Some(h.txid);
+                    updated.htlc_a_vout = Some(h.vout);
+                    updated.htlc_a_height = h.height.or(updated.htlc_a_height);
+                } else {
+                    updated.htlc_b_txid = Some(h.txid);
+                    updated.htlc_b_vout = Some(h.vout);
+                    updated.htlc_b_height = h.height.or(updated.htlc_b_height);
+                }
+            }
+            updated.state = new_state;
+            let _ = self.store.put(&updated);
+        }
+        // Pre-upgrade history is observed, never purged (as in `follow_one`).
+        if rec.derive_scope == 0 {
+            return Ok(None);
+        }
+        // The decision that deletes re-derives both legs fresh from the chain.
+        let fresh_verify = || {
+            let Some(LegClass::Spent(spent)) = self.classify_v1_utxo_leg(rec, utxo, &htlc) else {
+                return false;
+            };
+            let LegVerdict::Spent {
+                kind: acct_kind,
+                spend_confs: acct_confs,
+            } = self.account_leg_verdict(rec, acct, &terms)
+            else {
+                return false;
+            };
+            if spent.kind == SpendKind::Unknown {
+                return false;
+            }
+            let (ka, kb, ca, cb) = if utxo == 'a' {
+                (spent.kind, acct_kind, spent.spend_confs, acct_confs)
+            } else {
+                (acct_kind, spent.kind, acct_confs, spent.spend_confs)
+            };
+            Self::follow_purge_ok(rec.role, &ka, &kb, ca, cb, rec.n_a, rec.n_b)
+        };
+        self.follow_settle(
+            &rec.swap_id,
+            false,
+            rec.role,
+            &rec.chain_a,
+            &rec.chain_b,
+            rec.t1,
+            rec.t2,
+            rec.n_a,
+            rec.n_b,
+            va,
+            vb,
+            &fresh_verify,
+        )
+    }
+
+    /// What the contract's record of an account leg's lock means for a
+    /// follower. A settlement in a solid block counts as deep at the leg's
+    /// own confirmation target; before that it has no depth. Any read failure
+    /// is `Unknown` (the record is left untouched).
+    #[cfg(feature = "account-coins")]
+    fn account_leg_verdict(
+        &self,
+        rec: &SwapRecord,
+        leg: char,
+        terms: &account_leg::LegTerms,
+    ) -> LegVerdict {
+        use crate::reconstruct::SpendKind;
+        use account_leg::{Finality, LockStatus};
+        let needed = u64::from(if leg == 'a' { rec.n_a } else { rec.n_b }.max(1));
+        let depth = |f: Finality| if f == Finality::Final { needed } else { 0 };
+        let status = self.account_swap_leg(rec, leg).and_then(|l| {
+            l.lock_status(terms)
+                .map_err(|e| anyhow::anyhow!(e.to_string()))
+        });
+        match status {
+            Ok(LockStatus::Absent) => LegVerdict::Unfunded,
+            Ok(LockStatus::Locked(f)) => LegVerdict::FundedLive { confs: depth(f) },
+            Ok(LockStatus::Claimed(f)) => LegVerdict::Spent {
+                kind: SpendKind::Redeem,
+                spend_confs: depth(f),
+            },
+            Ok(LockStatus::Refunded(f)) => LegVerdict::Spent {
+                kind: SpendKind::Refund,
+                spend_confs: depth(f),
+            },
+            Err(_) => LegVerdict::Unknown,
+        }
     }
 
     /// Read-only chain evaluator for a followed v2 (adaptor) record.
@@ -9148,6 +11920,13 @@ impl Engine {
         if rec.role == Role::Initiator && rec.state == State::RedeemedB && !rec.settled {
             let latest = self.store.get(&rec.swap_id)?;
             if latest.state == State::RedeemedB && !latest.settled {
+                #[cfg(feature = "account-coins")]
+                if crate::account::record_has_account_leg(&latest) {
+                    if let Some(refund) = self.try_refund_leg_a_after_reveal_mixed(&latest)? {
+                        return Ok(Some(refund));
+                    }
+                    return result;
+                }
                 if let Some(refund) = self.try_refund_due(&latest, "a")? {
                     return Ok(Some(refund));
                 }
@@ -9157,6 +11936,17 @@ impl Engine {
     }
 
     fn tick_one_inner(&self, rec: &SwapRecord) -> Result<Option<TickEvent>> {
+        // Route-away for account-chain swaps (P2 increment 4b-3,
+        // `docs/design/usdt-tron-p2-wiring.md`): a swap with an account leg is
+        // driven by a dedicated, account-aware state machine. The whole-swap
+        // UTXO helpers (`swap_params`/`fund`/`redeem`/`refund`) require a
+        // `ChainParams` for BOTH legs, which an account coin does not have, so
+        // the battle-tested all-UTXO arms below are left literally untouched and
+        // never see an account record. Feature-gated: absent in the default build.
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            return self.tick_account_swap(rec);
+        }
         if rec.settled {
             self.store
                 .meta_del(&format!("claim_pending:{}", rec.swap_id))?;
@@ -9352,29 +12142,7 @@ impl Engine {
             // in a mempool as T2 approaches).
             (Role::Initiator, State::RedeemedB) => {
                 let backend_b = self.backend(&rec.chain_b)?;
-                let txid = rec.final_txid.as_deref().context("no redeem txid")?;
-                // Finality gate (#101, security review 2026-09-09 #6): MIN
-                // over the integrity quorum, never the display max — one
-                // lying view must not stop the nurse or fake a Completed.
-                let confs = backend_b.tx_confirmations_min(txid, spend_spk(rec).as_ref())?;
-                // Completion needs the chain's full confirmation policy,
-                // not 1 conf — a shallow redeem can still reorg away, and
-                // the T1 refund stays armed until this point (spec §9.5).
-                if confs >= u64::from(rec.n_b) {
-                    let mut updated = rec.clone();
-                    updated.state = State::Completed;
-                    updated.settled = true; // n_b-deep on leg B: watch retired
-                    self.store.put(&updated)?;
-                    let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
-                    return event("completed", txid.to_string());
-                }
-                // Mined but shallow (1..n_b): the redeem is in a block, so it
-                // can't be RBF'd — nursing it would only emit rejected
-                // double-spend broadcasts every tick. Just wait for depth.
-                if confs >= 1 {
-                    return Ok(None);
-                }
-                self.nurse_settlement(rec, &backend_b)
+                self.bury_redeemed_leg_b_initiator(rec, &backend_b)
             }
             // Bob's chain-A redeem unconfirmed: bump until it lands (his
             // deadline is T1).
@@ -9400,19 +12168,7 @@ impl Engine {
             }
             // A refund that has not confirmed yet: keep it moving; once it is
             // buried to the leg's depth, retire the watch (`latch_settled_v1`).
-            (role, State::Refunded) => {
-                let (chain, depth) = match role {
-                    Role::Initiator => (&rec.chain_a, rec.n_a),
-                    Role::Participant => (&rec.chain_b, rec.n_b),
-                };
-                let backend = self.backend(chain)?;
-                let txid = rec.final_txid.as_deref().context("no refund txid")?;
-                let confs = backend.tx_confirmations_min(txid, spend_spk(rec).as_ref())?;
-                if confs >= 1 {
-                    return self.latch_settled_v1(rec, txid, confs, depth);
-                }
-                self.nurse_settlement(rec, &backend)
-            }
+            (_, State::Refunded) => self.bury_refunded_leg(rec),
             // Bob with both legs funded: watch chain B for Alice's reveal;
             // redeem chain A when it appears, refund chain B after T2.
             // `RedeemedB` matches here too: no driven writer produces it for a
@@ -9795,22 +12551,14 @@ impl Engine {
             bitcoin::consensus::encode::deserialize(&hex::decode(tx_hex)?)
                 .context("corrupt final_tx_hex")?;
         let old_txid = old_tx.compute_txid().to_string();
-        let params = self.swap_params(rec)?;
-        let (htlc, chain, amount, is_redeem) = match (rec.role, rec.state) {
-            (Role::Initiator, State::RedeemedB) => {
-                (params.htlc_b()?, &rec.chain_b, rec.amount_b, true)
-            }
-            (Role::Participant, State::Completed) => {
-                (params.htlc_a()?, &rec.chain_a, rec.amount_a, true)
-            }
-            (Role::Initiator, State::Refunded) => {
-                (params.htlc_a()?, &rec.chain_a, rec.amount_a, false)
-            }
-            (Role::Participant, State::Refunded) => {
-                (params.htlc_b()?, &rec.chain_b, rec.amount_b, false)
-            }
+        let (leg, chain, amount, is_redeem) = match (rec.role, rec.state) {
+            (Role::Initiator, State::RedeemedB) => ('b', &rec.chain_b, rec.amount_b, true),
+            (Role::Participant, State::Completed) => ('a', &rec.chain_a, rec.amount_a, true),
+            (Role::Initiator, State::Refunded) => ('a', &rec.chain_a, rec.amount_a, false),
+            (Role::Participant, State::Refunded) => ('b', &rec.chain_b, rec.amount_b, false),
             _ => return Ok(None),
         };
+        let htlc = self.settlement_leg_htlc(rec, leg)?;
         // Deadline distance for a redeem (None for refunds), BEFORE the cadence
         // guard: the final band escalates cadence too.
         let remaining = if is_redeem {
@@ -10019,6 +12767,23 @@ impl Engine {
         }
     }
 
+    /// The HTLC of one UTXO leg, for the nurses that work on a single leg
+    /// (funding resync and fee bump, settlement fee bump). An all-UTXO swap
+    /// builds it from the whole-swap parameters, as ever; a swap with an
+    /// account leg has none, so its UTXO leg is built leg-locally — the
+    /// nurses must work for it too.
+    fn settlement_leg_htlc(&self, rec: &SwapRecord, leg: char) -> Result<crate::htlc::Htlc> {
+        #[cfg(feature = "account-coins")]
+        if crate::account::record_has_account_leg(rec) {
+            return Self::utxo_leg_htlc(rec, leg);
+        }
+        let params = self.swap_params(rec)?;
+        match leg {
+            'a' => params.htlc_a(),
+            _ => params.htlc_b(),
+        }
+    }
+
     /// Step 1 of [`Self::nurse_settlement`]: find the tx actually spending
     /// the settled HTLC outpoint. If it is not the recorded settlement but IS
     /// provably ours ([`settlement_spend_is_ours`]), adopt it as `final_*` so
@@ -10036,14 +12801,15 @@ impl Engine {
             bitcoin::consensus::encode::deserialize(&hex::decode(tx_hex)?)
                 .context("corrupt final_tx_hex")?;
         let old_txid = old_tx.compute_txid();
-        let params = self.swap_params(rec)?;
-        let (htlc, from_height, is_redeem) = match (rec.role, rec.state) {
-            (Role::Initiator, State::RedeemedB) => (params.htlc_b()?, rec.htlc_b_height, true),
-            (Role::Participant, State::Completed) => (params.htlc_a()?, rec.htlc_a_height, true),
-            (Role::Initiator, State::Refunded) => (params.htlc_a()?, rec.htlc_a_height, false),
-            (Role::Participant, State::Refunded) => (params.htlc_b()?, rec.htlc_b_height, false),
+        let (leg, from_height, is_redeem) = match (rec.role, rec.state) {
+            (Role::Initiator, State::RedeemedB) => ('b', rec.htlc_b_height, true),
+            (Role::Participant, State::Completed) => ('a', rec.htlc_a_height, true),
+            (Role::Initiator, State::Refunded) => ('a', rec.htlc_a_height, false),
+            (Role::Participant, State::Refunded) => ('b', rec.htlc_b_height, false),
             _ => return Ok(None),
         };
+        let htlc = self.settlement_leg_htlc(rec, leg)?;
+        let hash_h = parse_hash(&rec.hash_h)?;
         let script = htlc.witness_script();
         let (Some(outpoint), Some(destination)) = (
             old_tx
@@ -10067,7 +12833,7 @@ impl Engine {
         if spend_txid == old_txid {
             return Ok(None); // the recorded settlement itself — pending, not a race
         }
-        if !settlement_spend_is_ours(&spend_tx, outpoint, &destination, &params.hash_h, is_redeem) {
+        if !settlement_spend_is_ours(&spend_tx, outpoint, &destination, &hash_h, is_redeem) {
             // Foreign spend (e.g. the counterparty's settlement won a §7.4
             // window race): only a fresh classification can judge it (#201).
             self.request_reconcile(&rec.swap_id);
@@ -10111,19 +12877,17 @@ impl Engine {
         leg: &str,
         backend: &MultiBackend,
     ) -> Result<Option<TickEvent>> {
-        let params = self.swap_params(rec)?;
-        let (chain, amount, htlc, txid, vout) = match leg {
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
+        let (chain, amount, txid, vout) = match leg {
             "a" => (
                 &rec.chain_a,
                 rec.amount_a,
-                params.htlc_a()?,
                 rec.htlc_a_txid.as_deref(),
                 rec.htlc_a_vout,
             ),
             _ => (
                 &rec.chain_b,
                 rec.amount_b,
-                params.htlc_b()?,
                 rec.htlc_b_txid.as_deref(),
                 rec.htlc_b_vout,
             ),
@@ -10259,10 +13023,10 @@ impl Engine {
         outpoint: OutPoint,
         height: Option<u64>,
     ) -> Result<()> {
-        let params = self.swap_params(rec)?;
-        let (chain, amount, htlc) = match leg {
-            "a" => (&rec.chain_a, rec.amount_a, params.htlc_a()?),
-            _ => (&rec.chain_b, rec.amount_b, params.htlc_b()?),
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
+        let (chain, amount) = match leg {
+            "a" => (&rec.chain_a, rec.amount_a),
+            _ => (&rec.chain_b, rec.amount_b),
         };
         let seed = self.store.seed()?;
         let key = v1_swap_key(&seed, rec, coin_of(chain)?)?;
@@ -10320,18 +13084,10 @@ impl Engine {
         leg: &str,
         backend: &MultiBackend,
     ) -> Result<Option<TickEvent>> {
-        let params = self.swap_params(rec)?;
-        let (htlc, txid, vout) = match leg {
-            "a" => (
-                params.htlc_a()?,
-                rec.htlc_a_txid.as_deref(),
-                rec.htlc_a_vout,
-            ),
-            _ => (
-                params.htlc_b()?,
-                rec.htlc_b_txid.as_deref(),
-                rec.htlc_b_vout,
-            ),
+        let htlc = self.settlement_leg_htlc(rec, if leg == "a" { 'a' } else { 'b' })?;
+        let (txid, vout) = match leg {
+            "a" => (rec.htlc_a_txid.as_deref(), rec.htlc_a_vout),
+            _ => (rec.htlc_b_txid.as_deref(), rec.htlc_b_vout),
         };
         let (Some(txid), Some(vout)) = (txid, vout) else {
             return Ok(None); // our leg isn't funded yet — nothing to heal
@@ -10604,6 +13360,16 @@ impl Engine {
     pub fn take_over_swap(&self, swap_id: &str) -> Result<bool> {
         if let Ok(mut rec) = self.store.get(swap_id) {
             rec.adopted = true;
+            // A swap with an account leg has its own fast-forward; it refuses
+            // the takeover when the chain cannot be read (nothing is written).
+            #[cfg(feature = "account-coins")]
+            if crate::account::record_has_account_leg(&rec) {
+                if let Some(note) = self.fast_forward_mixed(&mut rec)? {
+                    eprintln!("takeover {swap_id}: {note}");
+                }
+                self.store.put(&rec)?;
+                return Ok(false);
+            }
             Self::drop_followed_terminal_v1(&mut rec);
             // §5.2 (docs/design/STATE_RECONSTRUCTION.md): align the snapshot-frozen
             // state with fresh chain reality BEFORE the first driving tick —
@@ -11024,9 +13790,27 @@ impl Engine {
     /// local clock (or, on regtest, mocktime-advanced chains) must never
     /// produce an HTLC that is already refundable at creation.
     fn coordination_now(&self, chain_a: &ChainRef, chain_b: &ChainRef) -> Result<u64> {
-        let mtp_a = self.backend(chain_a)?.tip_median_time()?;
-        let mtp_b = self.backend(chain_b)?.tip_median_time()?;
+        let mtp_a = self.chain_clock(chain_a)?;
+        let mtp_b = self.chain_clock(chain_b)?;
         Ok(local_now().max(mtp_a).max(mtp_b))
+    }
+
+    /// The clock a chain compares timelocks against: a UTXO chain's median
+    /// time, an account chain's head-block time.
+    fn chain_clock(&self, chain: &ChainRef) -> Result<u64> {
+        #[cfg(feature = "account-coins")]
+        if is_account_chain(chain) {
+            let seed = self.store.seed()?;
+            let leg = crate::account::build_tvm_wallet_leg(
+                &seed,
+                &chain.coin_id,
+                chain.network,
+                self.account_endpoints(&chain.coin_id),
+            )?;
+            return account_leg::AccountLeg::now_secs(&leg)
+                .map_err(|e| anyhow::anyhow!(e.to_string()));
+        }
+        self.backend(chain)?.tip_median_time()
     }
 
     /// Post a signed offer advert to the board. Returns the offer id.
@@ -11052,24 +13836,6 @@ impl Engine {
         // Reject a swap that could fund but then strand, unspendable above dust
         // once fees are paid near its deadline — BEFORE it ever reaches a board.
         // Each leg against its own chain's minimum.
-        crate::swap::ensure_leg_values_viable_on(
-            (
-                chain_params(&ChainRef {
-                    coin_id: give.0.clone(),
-                    network,
-                })?,
-                give.1,
-            ),
-            (
-                chain_params(&ChainRef {
-                    coin_id: get.0.clone(),
-                    network,
-                })?,
-                get.1,
-            ),
-        )?;
-        let proto = resolve_offer_protocol(&give.0, &get.0, network, protocol)?;
-        // Don't advertise a swap we can't service: both legs' nodes must be live.
         let chain_a = ChainRef {
             coin_id: give.0.clone(),
             network,
@@ -11078,13 +13844,34 @@ impl Engine {
             coin_id: get.0.clone(),
             network,
         };
+        ensure_leg_values_viable_for((&chain_a, give.1), (&chain_b, get.1))?;
+        let proto = resolve_offer_protocol(&give.0, &get.0, network, protocol)?;
+        if is_account_chain(&chain_a) || is_account_chain(&chain_b) {
+            // An account leg is contract-settled: HTLC only, and only against
+            // an HTLC-capable UTXO chain.
+            ensure!(
+                proto == crate::PROTOCOL_VERSION,
+                "{}<->{} can only run as a {} swap",
+                give.0,
+                get.0,
+                crate::PROTOCOL_VERSION
+            );
+            ensure_mixed_pair_supported(&chain_a, &chain_b)?;
+        }
+        // Don't advertise a swap we can't service: both legs' nodes must be live.
         self.ensure_chains_live(&[&chain_a, &chain_b])?;
         // We fund the `give` leg when this offer is taken — don't advertise a
         // swap the core wallet can't cover, and don't advertise more than the
         // wallet can cover across all our live offers in this coin combined.
         self.ensure_can_fund_new_offer(network, &give.0, give.1)?;
-        let give_fp = Some(registry::fingerprint(&give.0, network)?);
-        let get_fp = Some(registry::fingerprint(&get.0, network)?);
+        let give_fp = Some(leg_fingerprint(&ChainRef {
+            coin_id: give.0.clone(),
+            network,
+        })?);
+        let get_fp = Some(leg_fingerprint(&ChainRef {
+            coin_id: get.0.clone(),
+            network,
+        })?);
         let body = crate::board::OfferBody {
             wire: crate::wire_epoch(&proto),
             protocol: proto,
@@ -11368,14 +14155,20 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // A contract-settled leg only exists in an HTLC swap.
+        ensure!(
+            body.protocol == crate::PROTOCOL_VERSION
+                || !(is_account_chain(&chain_a) || is_account_chain(&chain_b)),
+            "{}<->{} can only run as a {} swap",
+            body.give_asset,
+            body.get_asset,
+            crate::PROTOCOL_VERSION
+        );
         // The maker must define both coins exactly as we do.
         body.ensure_coins_match(network)?;
         // Each leg against its own chain's minimum (Pepecoin/Dogecoin
         // dust 0.01 coin), on top of the chain-agnostic gate.
-        crate::swap::ensure_leg_values_viable_on(
-            (chain_params(&chain_a)?, body.give_amount),
-            (chain_params(&chain_b)?, body.get_amount),
-        )?;
+        ensure_leg_values_viable_for((&chain_a, body.give_amount), (&chain_b, body.get_amount))?;
         self.ensure_chains_live(&[&chain_a, &chain_b])?;
         // Taking means WE fund the maker's `get` leg — refuse if we can't.
         self.ensure_can_fund(network, &body.get_asset, body.get_amount)?;
@@ -11469,8 +14262,14 @@ impl Engine {
         // (after the chain-up gate) and again at `fund`.
         let proto = resolve_offer_protocol(&give.0, &get.0, network, protocol)?;
 
-        let give_fp = Some(registry::fingerprint(&give.0, network)?);
-        let get_fp = Some(registry::fingerprint(&get.0, network)?);
+        let give_fp = Some(leg_fingerprint(&ChainRef {
+            coin_id: give.0.clone(),
+            network,
+        })?);
+        let get_fp = Some(leg_fingerprint(&ChainRef {
+            coin_id: get.0.clone(),
+            network,
+        })?);
         let body = crate::board::OfferBody {
             wire: crate::wire_epoch(&proto),
             protocol: proto,
@@ -11549,14 +14348,20 @@ impl Engine {
             network,
         };
         ensure_pair_supported(&chain_a, &chain_b)?;
+        // A contract-settled leg only exists in an HTLC swap.
+        ensure!(
+            body.protocol == crate::PROTOCOL_VERSION
+                || !(is_account_chain(&chain_a) || is_account_chain(&chain_b)),
+            "{}<->{} can only run as a {} swap",
+            body.give_asset,
+            body.get_asset,
+            crate::PROTOCOL_VERSION
+        );
         // The maker must define both coins exactly as we do.
         body.ensure_coins_match(network)?;
         // Each leg against its own chain's minimum (Pepecoin/Dogecoin
         // dust 0.01 coin), on top of the chain-agnostic gate.
-        crate::swap::ensure_leg_values_viable_on(
-            (chain_params(&chain_a)?, body.give_amount),
-            (chain_params(&chain_b)?, body.get_amount),
-        )?;
+        ensure_leg_values_viable_for((&chain_a, body.give_amount), (&chain_b, body.get_amount))?;
         self.ensure_chains_live(&[&chain_a, &chain_b])?;
         // Taking means WE fund the maker's `get` leg — refuse if we can't.
         self.ensure_can_fund(network, &body.get_asset, body.get_amount)?;
@@ -12464,6 +15269,12 @@ impl Engine {
                     .counterparty_identity
                     .clone()
                     .context("no counterparty pinned")?;
+                // A swap with an account leg is funded by its own driver on
+                // the next tick, never from the message handler.
+                #[cfg(feature = "account-coins")]
+                if crate::account::record_has_account_leg(&record) {
+                    return event(&record.swap_id, "recv", envelope.msg_type.clone());
+                }
                 let should_fund = self.auto_fund
                     && matches!(
                         (record.role, record.state),
@@ -12495,6 +15306,11 @@ impl Engine {
     /// node wallet, NOT the hot pactd seed. A pactd-seed light wallet
     /// (for Electrum-only users) is future bdk work.
     pub fn wallet_balance(&self, network: Network, coin_id: &str) -> Result<u64> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            let view = self.account_wallet_view(network, coin_id)?;
+            return Ok(u64::try_from(view.token_balance).unwrap_or(u64::MAX));
+        }
         self.backend(&ChainRef {
             coin_id: coin_id.to_string(),
             network,
@@ -12509,6 +15325,16 @@ impl Engine {
         network: Network,
         coin_id: &str,
     ) -> Result<crate::chain::WalletBalances> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            // An account balance has no pending/immature buckets: the token
+            // balance is what the contract will let us lock.
+            return Ok(crate::chain::WalletBalances {
+                spendable_sat: self.wallet_balance(network, coin_id)?,
+                pending_sat: 0,
+                immature_sat: 0,
+            });
+        }
         self.backend(&ChainRef {
             coin_id: coin_id.to_string(),
             network,
@@ -12517,6 +15343,14 @@ impl Engine {
     }
 
     pub fn wallet_address(&self, network: Network, coin_id: &str) -> Result<String> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin_id) {
+            // The one wallet account (no fresh-address rotation on an account
+            // chain); known offline, straight from the seed.
+            let _ = network;
+            let seed = self.store.seed()?;
+            return crate::account::account_wallet_address(&seed, coin_id);
+        }
         self.backend(&ChainRef {
             coin_id: coin_id.to_string(),
             network,
@@ -12707,64 +15541,69 @@ impl Engine {
             give_coin != get_coin,
             "give and get must be different coins"
         );
-        // Validate both coins are in the registry (network-appropriate) so the
-        // preview rejects nonsense pairs the same way `offer` would.
-        chain_params(&ChainRef {
-            coin_id: give_coin.to_string(),
-            network,
-        })?;
-        chain_params(&ChainRef {
-            coin_id: get_coin.to_string(),
-            network,
-        })?;
-
-        let (give_rate, give_fallback) = self.fee_rate_or_fallback(network, give_coin);
-        let (get_rate, get_fallback) = self.fee_rate_or_fallback(network, get_coin);
-
-        let leg = |name: &str, vbytes: u64, rate: u64| serde_json::json!({ "name": name, "vbytes": vbytes, "fee_sat": spend_fee_sat(rate, vbytes) });
-        // Sizes follow each coin's HTLC wrap (P2SH spends are larger).
-        let p2sh = |coin: &str| {
-            matches!(
-                crate::registry::htlc_wrap_for(coin),
-                Ok(crate::htlc::HtlcWrap::P2sh)
-            )
-        };
-        let (fund_vb, refund_vb) = if p2sh(give_coin) {
-            (
-                crate::swap::FUND_TX_VSIZE_LEGACY,
-                crate::swap::REFUND_TX_VSIZE_P2SH,
-            )
-        } else {
-            (FUND_TX_VSIZE, REFUND_TX_VSIZE)
-        };
-        let redeem_vb = if p2sh(get_coin) {
-            crate::swap::REDEEM_TX_VSIZE_P2SH
-        } else {
-            REDEEM_TX_VSIZE
-        };
-
+        let give = self.fee_side(network, give_coin, true)?;
+        let get = self.fee_side(network, get_coin, false)?;
         Ok(serde_json::json!({
             // ALWAYS 0 — the Corkboard is a noticeboard, not an exchange: no
             // matching, no execution, no fees. This field reinforces that.
             "platform_fee_sat": 0,
-            "give": {
-                "coin_id": give_coin,
-                "fee_rate_sat_per_vb": give_rate,
-                "fee_rate_is_fallback": give_fallback,
-                "legs": [
-                    leg("fund", fund_vb, give_rate),
-                    // Unhappy-path alternative to redeem-on-the-other-chain.
-                    leg("refund", refund_vb, give_rate),
-                ],
-            },
-            "get": {
-                "coin_id": get_coin,
-                "fee_rate_sat_per_vb": get_rate,
-                "fee_rate_is_fallback": get_fallback,
-                "legs": [
-                    leg("redeem", redeem_vb, get_rate),
-                ],
-            },
+            "give": give,
+            "get": get,
+        }))
+    }
+
+    /// One side of the fee preview: the steps we pay for on the coin we give
+    /// (lock, and the refund that is the unhappy alternative) or on the coin
+    /// we get (the claim).
+    fn fee_side(&self, network: Network, coin: &str, give: bool) -> Result<Value> {
+        #[cfg(feature = "account-coins")]
+        if pact_coins::account::is_account_coin(coin) {
+            ensure!(
+                pact_coins::account::account_lookup(coin, network).is_some(),
+                "{coin} is not available on {network:?}"
+            );
+            return Ok(self.account_fee_side(network, coin, give));
+        }
+        // The coin is in the registry (network-appropriate), so the preview
+        // rejects nonsense pairs the same way `offer` would.
+        chain_params(&ChainRef {
+            coin_id: coin.to_string(),
+            network,
+        })?;
+        let (rate, fallback) = self.fee_rate_or_fallback(network, coin);
+        let leg = |name: &str, vbytes: u64| serde_json::json!({ "name": name, "vbytes": vbytes, "fee_sat": spend_fee_sat(rate, vbytes) });
+        // Sizes follow the coin's HTLC wrap (P2SH spends are larger).
+        let p2sh = matches!(
+            crate::registry::htlc_wrap_for(coin),
+            Ok(crate::htlc::HtlcWrap::P2sh)
+        );
+        let legs = if give {
+            let (fund_vb, refund_vb) = if p2sh {
+                (
+                    crate::swap::FUND_TX_VSIZE_LEGACY,
+                    crate::swap::REFUND_TX_VSIZE_P2SH,
+                )
+            } else {
+                (FUND_TX_VSIZE, REFUND_TX_VSIZE)
+            };
+            // The refund is the unhappy-path alternative to redeeming on the
+            // other chain.
+            vec![leg("fund", fund_vb), leg("refund", refund_vb)]
+        } else {
+            vec![leg(
+                "redeem",
+                if p2sh {
+                    crate::swap::REDEEM_TX_VSIZE_P2SH
+                } else {
+                    REDEEM_TX_VSIZE
+                },
+            )]
+        };
+        Ok(serde_json::json!({
+            "coin_id": coin,
+            "fee_rate_sat_per_vb": rate,
+            "fee_rate_is_fallback": fallback,
+            "legs": legs,
         }))
     }
 
@@ -12785,6 +15624,48 @@ impl Engine {
             !our_leg_funded,
             "cannot abort: our HTLC is funded — use refund after the timelock instead"
         );
+        // An account leg records no funding pointer, so the check above cannot
+        // see it. Aborting with our tokens locked in the contract would stop
+        // the refund watch and strand them: refuse on the state, and — in the
+        // crash window where the lock exists but the state was never written —
+        // on the chain itself. If the chain cannot be read, fail closed.
+        #[cfg(feature = "account-coins")]
+        {
+            let our_leg = match rec.role {
+                Role::Initiator => 'a',
+                Role::Participant => 'b',
+            };
+            if crate::account::is_account_leg(&rec, our_leg) {
+                let funded_by_state = match rec.role {
+                    Role::Initiator => !matches!(rec.state, State::Created | State::Accepted),
+                    Role::Participant => {
+                        !matches!(rec.state, State::Created | State::Accepted | State::FundedA)
+                    }
+                };
+                ensure!(
+                    !funded_by_state,
+                    "cannot abort: our account leg is funded — it is refunded after the timelock"
+                );
+                // Before `accept` the counterparty's account is unknown: no lock
+                // can exist yet, and there are no terms to look one up by.
+                if let Ok(terms) = crate::account::account_leg_terms(&rec, our_leg) {
+                    let (existing, _) = self
+                        .account_swap_leg(&rec, our_leg)?
+                        .verify_funding(&terms)
+                        .map_err(|e| {
+                            anyhow::anyhow!(
+                                "cannot abort: could not check whether our account leg is \
+                                 already locked ({e})"
+                            )
+                        })?;
+                    ensure!(
+                        existing.is_none(),
+                        "cannot abort: our account leg is already locked on-chain — it is \
+                         refunded after the timelock"
+                    );
+                }
+            }
+        }
         rec.state = State::Aborted;
         self.store.put(&rec)?;
         let _ = self.tombstone_swap(&rec.swap_id); // terminal (#54)
@@ -13090,6 +15971,39 @@ pub struct PendingTakeInfo {
     pub last_error: Option<String>,
 }
 
+// Test-only dispatch seam for the account driver (P2 increment 4b-3). A
+// thread-local factory lets a constructed test `Engine` yield an in-memory mock
+// `SwapLeg` from `account_swap_leg`, so `tick_account_swap` is driven
+// deterministically with NO TRON node. Thread-local (not an `Engine` field) so
+// the mock's interior mutability never has to be `Send + Sync`. Compiled only
+// under `--features account-coins` tests.
+#[cfg(all(test, feature = "account-coins"))]
+type AccountLegFactory = Box<dyn Fn(&SwapRecord, char) -> Box<dyn account_leg::SwapLeg>>;
+
+#[cfg(all(test, feature = "account-coins"))]
+thread_local! {
+    static ACCOUNT_LEG_HOOK: std::cell::RefCell<Option<AccountLegFactory>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Build a mock account leg from the installed test hook, if any.
+#[cfg(all(test, feature = "account-coins"))]
+fn account_leg_hook_build(rec: &SwapRecord, leg: char) -> Option<Box<dyn account_leg::SwapLeg>> {
+    ACCOUNT_LEG_HOOK.with(|h| h.borrow().as_ref().map(|f| f(rec, leg)))
+}
+
+/// Install the test account-leg factory for the current thread.
+#[cfg(all(test, feature = "account-coins"))]
+pub(crate) fn set_account_leg_hook(f: AccountLegFactory) {
+    ACCOUNT_LEG_HOOK.with(|h| *h.borrow_mut() = Some(f));
+}
+
+/// Remove the test account-leg factory for the current thread.
+#[cfg(all(test, feature = "account-coins"))]
+pub(crate) fn clear_account_leg_hook() {
+    ACCOUNT_LEG_HOOK.with(|h| *h.borrow_mut() = None);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -13105,6 +16019,1625 @@ mod tests {
             Engine::open(&dir, passphrase, BTreeMap::new()).unwrap(),
             dir,
         )
+    }
+
+    // ---- P2 increment 4b-3a: the account route-away + dispatch seam ----------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn account_records_route_to_the_dedicated_driver() {
+        // A swap with an account leg must bypass the all-UTXO arms entirely and
+        // be driven by `tick_account_swap`. A thread-local mock leg stands in for
+        // the real `TvmLeg`, so no TRON node is touched and the engine→adapter
+        // dispatch seam is exercised end to end.
+        struct RoutingMock;
+        impl account_leg::SwapLeg for RoutingMock {
+            fn coin_id(&self) -> &str {
+                "usdt-tron"
+            }
+            fn preflight(&self, _t: &account_leg::LegTerms) -> account_leg::Result<()> {
+                Ok(())
+            }
+            fn fund(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<account_leg::FundingRef> {
+                unreachable!("4b-3a hold never moves funds")
+            }
+            fn verify_funding(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<(Option<account_leg::FundingRef>, account_leg::Finality)>
+            {
+                unreachable!()
+            }
+            fn claim(
+                &self,
+                _t: &account_leg::LegTerms,
+                _s: &account_leg::Preimage,
+            ) -> account_leg::Result<account_leg::Settlement> {
+                unreachable!()
+            }
+            fn watch_for_reveal(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<Option<account_leg::Preimage>> {
+                unreachable!()
+            }
+            fn refund(
+                &self,
+                _t: &account_leg::LegTerms,
+            ) -> account_leg::Result<account_leg::Settlement> {
+                unreachable!()
+            }
+            fn nurse(
+                &self,
+                _s: &account_leg::Settlement,
+            ) -> account_leg::Result<account_leg::Finality> {
+                unreachable!()
+            }
+            fn now_secs(&self) -> account_leg::Result<u64> {
+                unreachable!()
+            }
+        }
+
+        let (engine, dir) = engine_with("account-route", None);
+        super::set_account_leg_hook(Box::new(|_rec, _leg| Box::new(RoutingMock)));
+
+        // A Created record does not act yet (handshake incomplete): a quiet
+        // wait, never the UTXO arms (which would fail on the account coin's
+        // missing ChainParams), and never the mock's fund/claim verbs.
+        let rec = crate::account::sample_account_record(Some(0));
+        assert!(engine.tick_one_inner(&rec).unwrap().is_none());
+
+        // A settled account record retires (None), exactly like the UTXO path.
+        let mut settled = rec.clone();
+        settled.settled = true;
+        assert!(engine.tick_one_inner(&settled).unwrap().is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // A stateful in-memory `SwapLeg` shared across `account_swap_leg` rebuilds
+    // (the engine rebuilds the leg each tick), so funding done in one tick is
+    // visible to the next. The test holds an `Rc` to the same state to drive the
+    // clock and assert the verb order. Models the TRON HTLC closely enough for
+    // the driver: fund locks it, claim publishes a SHA256-checked preimage,
+    // refund is clock-gated. The real `TvmLeg` is proven live on Nile.
+    #[cfg(feature = "account-coins")]
+    #[derive(Default)]
+    struct MockState {
+        now: u64,
+        funded: Option<account_leg::FundingRef>,
+        funding_final: bool,
+        revealed: Option<account_leg::Preimage>,
+        refunded: bool,
+        /// The account cannot pay for gas: `preflight` fails closed.
+        out_of_gas: bool,
+        calls: Vec<&'static str>,
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[derive(Clone)]
+    struct SharedMock {
+        st: std::rc::Rc<std::cell::RefCell<MockState>>,
+    }
+
+    #[cfg(feature = "account-coins")]
+    impl SharedMock {
+        fn new(now: u64) -> Self {
+            SharedMock {
+                st: std::rc::Rc::new(std::cell::RefCell::new(MockState {
+                    now,
+                    ..Default::default()
+                })),
+            }
+        }
+        /// Install this mock as the thread-local factory and return a handle to
+        /// its shared state for assertions.
+        fn install(now: u64) -> SharedMock {
+            let mock = SharedMock::new(now);
+            let handle = mock.clone();
+            super::set_account_leg_hook(Box::new(move |_rec, _leg| Box::new(mock.clone())));
+            handle
+        }
+        fn calls(&self) -> Vec<&'static str> {
+            self.st.borrow().calls.clone()
+        }
+        fn id(t: &account_leg::LegTerms) -> [u8; 32] {
+            let r = match &t.refunder {
+                account_leg::Party::Account20(a) => *a,
+                _ => [0u8; 20],
+            };
+            let c = match &t.claimant {
+                account_leg::Party::Account20(a) => *a,
+                _ => [0u8; 20],
+            };
+            account_leg::abi::swap_id(t.hashlock, r, c, t.amount, t.locktime)
+        }
+    }
+
+    #[cfg(feature = "account-coins")]
+    impl account_leg::SwapLeg for SharedMock {
+        fn coin_id(&self) -> &str {
+            "usdt-tron"
+        }
+        fn preflight(&self, _t: &account_leg::LegTerms) -> account_leg::Result<()> {
+            let mut st = self.st.borrow_mut();
+            st.calls.push("preflight");
+            if st.out_of_gas {
+                return Err(account_leg::LegError::GasReserve("no TRX".into()));
+            }
+            Ok(())
+        }
+        fn fund(&self, t: &account_leg::LegTerms) -> account_leg::Result<account_leg::FundingRef> {
+            let mut st = self.st.borrow_mut();
+            st.calls.push("fund");
+            let fr = account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: Self::id(t),
+                tx: Some([7u8; 32]),
+            };
+            // The chain keeps the lock, not the transaction that made it.
+            st.funded = Some(account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: Self::id(t),
+                tx: None,
+            });
+            Ok(fr)
+        }
+        fn verify_funding(
+            &self,
+            _t: &account_leg::LegTerms,
+        ) -> account_leg::Result<(Option<account_leg::FundingRef>, account_leg::Finality)> {
+            self.st.borrow_mut().calls.push("verify_funding");
+            let st = self.st.borrow();
+            // As on chain: a claimed or refunded lock holds nothing.
+            if st.revealed.is_some() || st.refunded {
+                return Ok((None, account_leg::Finality::Absent));
+            }
+            let fin = match (&st.funded, st.funding_final) {
+                (None, _) => account_leg::Finality::Absent,
+                (Some(_), true) => account_leg::Finality::Final,
+                (Some(_), false) => account_leg::Finality::Pending,
+            };
+            Ok((st.funded.clone(), fin))
+        }
+        fn lock_status(
+            &self,
+            _t: &account_leg::LegTerms,
+        ) -> account_leg::Result<account_leg::LockStatus> {
+            use account_leg::{Finality, LockStatus};
+            let st = self.st.borrow();
+            Ok(if st.funded.is_none() {
+                LockStatus::Absent
+            } else if st.revealed.is_some() {
+                LockStatus::Claimed(Finality::Final)
+            } else if st.refunded {
+                LockStatus::Refunded(Finality::Final)
+            } else if st.funding_final {
+                LockStatus::Locked(Finality::Final)
+            } else {
+                LockStatus::Locked(Finality::Pending)
+            })
+        }
+        fn claim(
+            &self,
+            t: &account_leg::LegTerms,
+            s: &account_leg::Preimage,
+        ) -> account_leg::Result<account_leg::Settlement> {
+            let mut st = self.st.borrow_mut();
+            st.calls.push("claim");
+            use bitcoin::hashes::{sha256, Hash};
+            if sha256::Hash::hash(s).to_byte_array() != t.hashlock {
+                return Err(account_leg::LegError::BadPreimage);
+            }
+            st.revealed = Some(*s);
+            Ok(account_leg::Settlement {
+                txid: vec![0xc1; 32],
+            })
+        }
+        fn watch_for_reveal(
+            &self,
+            _t: &account_leg::LegTerms,
+        ) -> account_leg::Result<Option<account_leg::Preimage>> {
+            self.st.borrow_mut().calls.push("watch_for_reveal");
+            Ok(self.st.borrow().revealed)
+        }
+        fn refund(
+            &self,
+            t: &account_leg::LegTerms,
+        ) -> account_leg::Result<account_leg::Settlement> {
+            let mut st = self.st.borrow_mut();
+            st.calls.push("refund");
+            // Mirrors `TvmLeg::refund`'s gas-free maturity guard: before the
+            // leg's timelock the contract would only revert, so the adapter
+            // returns the typed `TooEarly` and the driver holds.
+            if st.now < t.locktime {
+                return Err(account_leg::LegError::TooEarly {
+                    now: st.now,
+                    locktime: t.locktime,
+                });
+            }
+            st.refunded = true;
+            Ok(account_leg::Settlement {
+                txid: vec![0xf1; 32],
+            })
+        }
+        fn nurse(
+            &self,
+            _s: &account_leg::Settlement,
+        ) -> account_leg::Result<account_leg::Finality> {
+            self.st.borrow_mut().calls.push("nurse");
+            Ok(account_leg::Finality::Final)
+        }
+        fn now_secs(&self) -> account_leg::Result<u64> {
+            Ok(self.st.borrow().now)
+        }
+    }
+
+    // ---- 4b-3b: funding our leg when it is the account leg -------------------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_funds_the_account_leg_b() {
+        // Bob (participant) in FundedA, leg B = USDT-TRON (account): the fund
+        // step locks the account leg and advances to FundedB, with the gas
+        // preflight first. Called leg-locally: through the tick Bob first
+        // re-verifies leg A (btc here, which needs a node — that whole path runs
+        // in the cross-chain e2e, tests/usdt_tron.py).
+        let (engine, dir) = engine_with("acct-fund-b", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.fund_account_leg(&rec, 'b').unwrap().expect("event");
+        assert_eq!(ev.action, "account-fund");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        // Idempotency probe, then the gas gate, then the lock.
+        assert_eq!(mock.calls(), vec!["verify_funding", "preflight", "fund"]);
+        // The lock's transaction is kept for the swap's on-chain detail, and
+        // the output pointers stay empty: nothing may read it as a UTXO.
+        let kept = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(kept.account_lock_txid, Some("07".repeat(32)));
+        assert!(kept.htlc_b_txid.is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_funds_the_account_leg_a() {
+        // Alice (initiator) in Accepted, leg A = USDT-TRON (account): she funds
+        // the account leg and advances to FundedA.
+        let (engine, dir) = engine_with("acct-fund-a", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a');
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-fund");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding", "preflight", "fund"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn account_funding_is_idempotent_adopt_not_double_fund() {
+        // If the account HTLC is already on-chain (crash before we persisted, or
+        // a same-seed machine), the driver ADOPTS it: it advances state WITHOUT
+        // a second fund. Pre-seed the mock as funded, then tick.
+        let (engine, dir) = engine_with("acct-fund-adopt", None);
+        let mock = SharedMock::install(1_000);
+        mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
+            contract: [9u8; 20],
+            id: [7u8; 32],
+            tx: None,
+        });
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-fund-adopt");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        // Only lock probes ran (the tick's "already locked?" check, then the
+        // fund step's own) — no clock read, no preflight, no second fund. An
+        // already-locked leg also skips the deadline abort and the leg-A
+        // re-verify: the money is committed, there is nothing left to decide.
+        assert_eq!(mock.calls(), vec!["verify_funding", "verify_funding"]);
+        // An adopted lock: we did not see its transaction.
+        let kept = engine.store.get(&rec.swap_id).unwrap();
+        assert!(kept.account_lock_txid.is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_aborts_instead_of_funding_leg_b_past_the_fund_deadline() {
+        // Bob at FundedA, leg B = usdt-tron, and the chain clock is inside the
+        // §7.4 fund margin of T2: funding now would leave Alice no time to
+        // claim. Nothing is locked on his side, so he aborts cleanly — and
+        // never funds.
+        let (engine, dir) = engine_with("acct-fund-b-deadline", None);
+        let mock = SharedMock::install(1_900_000_000 - 100); // T2 = 1_900_000_000
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "abort-fund-deadline");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Aborted
+        );
+        assert!(!mock.calls().contains(&"fund"), "calls: {:?}", mock.calls());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn stale_mixed_handshake_aborts_once_the_window_passes() {
+        // Bob accepted, Alice never funded leg A. Inside the pre-funding window
+        // he waits quietly; past it the swap is aborted instead of lingering
+        // as active for ever. Nothing was locked on his side.
+        let (engine, dir) = engine_with("acct-stale-handshake", None);
+        let mock = SharedMock::install(1_000);
+
+        // Participant; leg A is the account leg.
+        let mut rec = crate::account::sample_account_record_side(None, 'a');
+        rec.state = State::Accepted;
+        rec.created_at = local_now();
+        engine.store.put(&rec).unwrap();
+        assert!(engine.tick_one_inner(&rec).unwrap().is_none());
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Accepted
+        );
+
+        rec.created_at = local_now() - pre_funding_timeout_secs() - 1;
+        engine.store.put(&rec).unwrap();
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "abort-timeout");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Aborted
+        );
+        assert!(!mock.calls().contains(&"fund"), "calls: {:?}", mock.calls());
+
+        // Alice, stale at Accepted with her account leg A never locked: past
+        // the window she aborts and does NOT fund — the record may belong to
+        // a swap long over.
+        let mut alice = crate::account::sample_account_record_side(Some(0), 'a');
+        alice.swap_id = "stale-alice".into();
+        alice.state = State::Accepted;
+        alice.created_at = local_now() - pre_funding_timeout_secs() - 1;
+        engine.store.put(&alice).unwrap();
+        let ev = engine.tick_one_inner(&alice).unwrap().expect("event");
+        assert_eq!(ev.action, "abort-timeout");
+        assert!(!mock.calls().contains(&"fund"), "calls: {:?}", mock.calls());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn board_offer_gates_know_account_legs() {
+        let chain = |coin: &str| ChainRef {
+            coin_id: coin.into(),
+            network: Network::Testnet,
+        };
+        let (usdt, btc) = (chain("usdt-tron"), chain("btc"));
+        // An account leg only has to be non-zero: its fees are gas, never paid
+        // out of the locked amount. The UTXO leg keeps its dust minimum.
+        ensure_leg_values_viable_for((&usdt, 1), (&btc, 100_000)).unwrap();
+        ensure_leg_values_viable_for((&btc, 100_000), (&usdt, 1)).unwrap();
+        assert!(ensure_leg_values_viable_for((&usdt, 0), (&btc, 100_000)).is_err());
+        assert!(ensure_leg_values_viable_for((&usdt, 1), (&btc, 100)).is_err());
+
+        // An offer names the contract deployment it means: a taker whose
+        // catalog disagrees (or an offer without the fingerprint) is refused.
+        let mut body = crate::board::OfferBody {
+            wire: crate::wire_epoch(crate::PROTOCOL_VERSION),
+            protocol: crate::PROTOCOL_VERSION.into(),
+            network: "testnet".into(),
+            give_asset: "usdt-tron".into(),
+            give_amount: 1_000_000,
+            get_asset: "btc".into(),
+            get_amount: 100_000,
+            t1_secs: 12 * 3600,
+            t2_secs: 6 * 3600,
+            ttl_secs: None,
+            created: local_now(),
+            give_fp: Some(leg_fingerprint(&usdt).unwrap()),
+            get_fp: Some(leg_fingerprint(&btc).unwrap()),
+        };
+        body.ensure_coins_match(Network::Testnet).unwrap();
+        body.give_fp = Some("0".repeat(64));
+        assert!(body.ensure_coins_match(Network::Testnet).is_err());
+        body.give_fp = None;
+        assert!(body.ensure_coins_match(Network::Testnet).is_err());
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_refuses_leg_b_when_the_account_leg_a_lock_is_gone() {
+        // The reorg guard: Alice's account leg A must still be locked AND final
+        // at the moment Bob commits leg B.
+        let (engine, dir) = engine_with("acct-reverify-a", None);
+        let mock = SharedMock::install(1_000);
+        let mut rec = crate::account::sample_account_record_side(None, 'a'); // leg A account
+        rec.state = State::FundedA;
+
+        // Gone (never there / reorged out).
+        let err = engine.reverify_leg_a_before_funding_b(&rec).unwrap_err();
+        assert!(err.to_string().contains("no longer visible"), "{err}");
+        // There but not final yet.
+        mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
+            contract: [9u8; 20],
+            id: [7u8; 32],
+            tx: None,
+        });
+        assert!(engine.reverify_leg_a_before_funding_b(&rec).is_err());
+        // Locked and final: go.
+        mock.st.borrow_mut().funding_final = true;
+        engine.reverify_leg_a_before_funding_b(&rec).unwrap();
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn abort_refuses_while_our_account_leg_is_locked() {
+        // An account leg records no funding pointer, so `abort` must look at
+        // the state and at the chain: aborting with tokens in the contract
+        // would stop the refund watch and strand them.
+        let (engine, dir) = engine_with("acct-abort-locked", None);
+        let mock = SharedMock::install(1_000);
+
+        // Bob, leg B = usdt-tron. Nothing locked yet: abort is fine.
+        let mut rec = crate::account::sample_account_record(None);
+        rec.swap_id = "free".into();
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+        assert_eq!(engine.abort("free", "test").unwrap().state, State::Aborted);
+
+        // Locked on-chain but the state was never written (crash window).
+        mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
+            contract: [9u8; 20],
+            id: [7u8; 32],
+            tx: None,
+        });
+        rec.swap_id = "crash".into();
+        engine.store.put(&rec).unwrap();
+        let err = engine.abort("crash", "test").unwrap_err().to_string();
+        assert!(err.contains("already locked on-chain"), "{err}");
+        assert_eq!(engine.store.get("crash").unwrap().state, State::FundedA);
+
+        // Funded by state: refused without even asking the chain.
+        rec.swap_id = "funded".into();
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+        let err = engine.abort("funded", "test").unwrap_err().to_string();
+        assert!(err.contains("our account leg is funded"), "{err}");
+        assert_eq!(engine.store.get("funded").unwrap().state, State::FundedB);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn followed_account_record_never_funds() {
+        // The §5 drive belt: a record this machine only FOLLOWS (foreign scope,
+        // not adopted) must never commit funds.
+        let (mut engine, dir) = engine_with("acct-fund-follow", None);
+        engine.machine_scope = crate::keys::DeriveScope(0xABCD);
+        let _mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedA;
+        rec.derive_scope = 0x9999; // foreign → followed
+        rec.adopted = false;
+        engine.store.put(&rec).unwrap();
+
+        assert!(engine.tick_one_inner(&rec).is_err());
+        // Unchanged: still FundedA, nothing funded.
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3c: initiator redeems the account leg B + completes --------------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_claims_account_leg_b_and_completes() {
+        let (engine, dir) = engine_with("acct-claim-b", None);
+        let mock = SharedMock::install(1_000);
+
+        // The initiator's hashlock H = SHA256(seed preimage), so the real derived
+        // `s` opens the lock (the belt and the mock's SHA256 check both pass).
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        let h = sha256::Hash::hash(&s).to_byte_array();
+
+        let mut rec = crate::account::sample_account_record(Some(0)); // initiator, leg B account
+        rec.hash_h = hex::encode(h);
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        // Redeem: reveal s, advance to RedeemedB, store preimage + claim txid.
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-auto-redeem");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::RedeemedB);
+        assert_eq!(after.preimage.as_deref(), Some(hex::encode(s).as_str()));
+        assert!(after.final_txid.is_some());
+        assert_eq!(mock.calls(), vec!["watch_for_reveal", "claim"]);
+
+        // Complete: solid-block finality on the account claim → Completed+settled.
+        let ev2 = engine.tick_one_inner(&after).unwrap().expect("event2");
+        assert_eq!(ev2.action, "completed");
+        let done = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(done.state, State::Completed);
+        assert!(done.settled);
+        assert_eq!(*mock.calls().last().unwrap(), "nurse");
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_adopts_an_existing_account_reveal_without_reclaiming() {
+        // If leg B already shows our reveal (a crash after the claim broadcast
+        // but before we persisted), the driver adopts it — no second claim.
+        let (engine, dir) = engine_with("acct-claim-adopt", None);
+        let mock = SharedMock::install(1_000);
+
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        mock.st.borrow_mut().revealed = Some(s); // reveal already on-chain
+
+        let mut rec = crate::account::sample_account_record(Some(0));
+        rec.hash_h = hex::encode(sha256::Hash::hash(&s).to_byte_array());
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-redeem-adopt");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::RedeemedB);
+        assert_eq!(after.preimage.as_deref(), Some(hex::encode(s).as_str()));
+        // Only the reveal probe ran — no claim.
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3d: participant reveal-watch + timeout refunds + refund finality -
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_extracts_reveal_from_leg_b() {
+        // Bob in FundedB, leg B = account: Alice's reveal is on-chain, so he
+        // extracts `s` and advances to RedeemedB (his leg-A redeem is 4b-3e).
+        let (engine, dir) = engine_with("acct-watch-b", None);
+        let mock = SharedMock::install(1_000);
+        let s: account_leg::Preimage = [0x5au8; 32];
+        mock.st.borrow_mut().revealed = Some(s);
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-reveal-seen");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::RedeemedB);
+        assert_eq!(after.preimage.as_deref(), Some(hex::encode(s).as_str()));
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_refunds_leg_b_when_no_reveal_then_t2_passes() {
+        // Bob in FundedB, leg B = account, no reveal: before T2 he holds (gas
+        // free); once the leg clock reaches T2 he reclaims leg B, then nurses
+        // the refund to solid-block finality and the watch is retired.
+        let (engine, dir) = engine_with("acct-refund-b", None);
+        let mock = SharedMock::install(1_000); // well below T2
+        let t2 = 1_900_000_000u64;
+
+        let mut rec = crate::account::sample_account_record(None); // participant
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        // Tick 1 — immature: watch finds nothing, refund holds, state unchanged.
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-leg");
+        assert!(
+            ev.detail.contains("holding refund"),
+            "detail: {}",
+            ev.detail
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        assert_eq!(mock.calls(), vec!["watch_for_reveal", "refund"]);
+
+        // The leg clock reaches T2.
+        mock.st.borrow_mut().now = t2;
+        let rec = engine.store.get(&rec.swap_id).unwrap();
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-refund");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::Refunded);
+        assert!(after.final_txid.is_some());
+        assert_eq!(
+            engine
+                .store
+                .meta_get(&format!("account_refund:{}", rec.swap_id))
+                .unwrap()
+                .as_deref(),
+            Some("b")
+        );
+
+        // Nurse the refund to finality: settled + the flag cleared.
+        let ev = engine.tick_one_inner(&after).unwrap().expect("event");
+        assert_eq!(ev.action, "refunded");
+        let done = engine.store.get(&rec.swap_id).unwrap();
+        assert!(done.settled);
+        assert_eq!(*mock.calls().last().unwrap(), "nurse");
+        assert!(engine
+            .store
+            .meta_get(&format!("account_refund:{}", rec.swap_id))
+            .unwrap()
+            .is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_refunds_account_leg_a_after_t1() {
+        // Alice stuck in FundedA, leg A = account, leg B = btc (UTXO). Bob never
+        // funds leg B, and its chain is unreadable in this test — which must NOT
+        // suppress her due leg-A refund (the leg-B verify is isolated): she holds
+        // until T1, then reclaims leg A.
+        let (engine, dir) = engine_with("acct-refund-a", None);
+        let mock = SharedMock::install(1_000); // below T1
+        let t1 = 1_900_000_001u64;
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // initiator
+        rec.state = State::FundedA;
+        rec.htlc_b_txid = Some("11".repeat(32)); // a leg-B pointer so the verify reaches backend
+        rec.htlc_b_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        // Immature: a gas-free hold, state unchanged.
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-leg");
+        assert!(
+            ev.detail.contains("holding refund"),
+            "detail: {}",
+            ev.detail
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+        assert_eq!(mock.calls(), vec!["refund"]);
+
+        // T1 reached — reclaim leg A.
+        mock.st.borrow_mut().now = t1;
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-refund");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::Refunded);
+        assert_eq!(
+            engine
+                .store
+                .meta_get(&format!("account_refund:{}", rec.swap_id))
+                .unwrap()
+                .as_deref(),
+            Some("a")
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn followed_account_record_never_refunds() {
+        // The §5 drive belt also guards the refund path: a followed record must
+        // never spend, even to reclaim.
+        let (mut engine, dir) = engine_with("acct-refund-follow", None);
+        engine.machine_scope = crate::keys::DeriveScope(0xABCD);
+        let _mock = SharedMock::install(1_900_000_001); // past both timelocks
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // initiator
+        rec.state = State::FundedA;
+        rec.derive_scope = 0x9999; // foreign → followed
+        rec.adopted = false;
+        engine.store.put(&rec).unwrap();
+
+        assert!(engine.tick_one_inner(&rec).is_err());
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn a_reconcile_only_moves_a_mixed_swap_forward() {
+        use super::mixed_progress_rank as rank;
+        let order = [
+            State::Created,
+            State::Accepted,
+            State::FundedA,
+            State::FundedB,
+            State::RedeemedB,
+            State::Completed,
+        ];
+        for pair in order.windows(2) {
+            assert!(rank(pair[0]) < rank(pair[1]), "{pair:?}");
+        }
+        // A claim still in the mempool reads as "both legs locked" on chain:
+        // that is behind the record, and must not pull it back.
+        assert!(rank(State::FundedB) < rank(State::RedeemedB));
+        // No ending is ahead of another; a finished record is never rewritten.
+        assert_eq!(rank(State::Completed), rank(State::Refunded));
+        assert_eq!(rank(State::Completed), rank(State::Aborted));
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_takeover_resumes_where_the_chain_is() {
+        use super::{mixed_takeover_target as target, LegFact::*, TakeoverTarget::*};
+        use Role::{Initiator as I, Participant as P};
+        // (role, claim leg is the UTXO leg, claim leg fact, funding leg fact)
+        // We were paid: a UTXO claim is adopted and buried, an account claim
+        // is adopted by the claim arm.
+        assert_eq!(
+            target(I, true, Redeemed, Live(true)),
+            AdoptSettlement(State::RedeemedB)
+        );
+        assert_eq!(
+            target(P, true, Redeemed, Redeemed),
+            AdoptSettlement(State::Completed)
+        );
+        assert_eq!(target(I, false, Redeemed, Redeemed), Resume(State::FundedB));
+        assert_eq!(
+            target(P, false, Redeemed, Live(true)),
+            Resume(State::RedeemedB)
+        );
+        // Our funding came back: a UTXO refund (the claim leg is the account
+        // leg) is adopted; an account refund is adopted by the refund arm.
+        assert_eq!(
+            target(I, false, Refunded, Refunded),
+            AdoptSettlement(State::Refunded)
+        );
+        assert_eq!(
+            target(P, false, Unfunded, Refunded),
+            AdoptSettlement(State::Refunded)
+        );
+        assert_eq!(
+            target(I, true, Live(true), Refunded),
+            Resume(State::FundedA)
+        );
+        assert_eq!(target(P, true, Refunded, Refunded), Resume(State::FundedB));
+        // The case a follower's display state gets wrong: the counterparty
+        // refunded, OUR leg is still locked — keep driving to our timelock.
+        assert_eq!(
+            target(I, true, Refunded, Live(true)),
+            Resume(State::FundedA)
+        );
+        assert_eq!(
+            target(P, false, Refunded, Live(true)),
+            Resume(State::FundedB)
+        );
+        // The secret is out and our funding is gone: claim while we can.
+        assert_eq!(
+            target(P, true, Live(true), Redeemed),
+            Resume(State::FundedB)
+        );
+        assert_eq!(
+            target(I, false, Live(true), Redeemed),
+            Resume(State::FundedB)
+        );
+        // ... or nothing is left to claim: a loss, and over.
+        assert_eq!(target(P, true, Refunded, Redeemed), Lost);
+        assert_eq!(target(I, false, Unfunded, Redeemed), Lost);
+        // In flight.
+        assert_eq!(
+            target(I, true, Live(false), Live(true)),
+            Resume(State::FundedB)
+        );
+        assert_eq!(
+            target(I, true, Unfunded, Live(false)),
+            Resume(State::FundedA)
+        );
+        assert_eq!(
+            target(P, true, Live(true), Unfunded),
+            Resume(State::FundedA)
+        );
+        assert_eq!(
+            target(P, true, Live(false), Unfunded),
+            Resume(State::Accepted)
+        );
+        // Nothing of ours on chain: the record stands.
+        assert_eq!(target(P, false, Unfunded, Unfunded), Keep);
+        assert_eq!(target(I, true, Refunded, Unfunded), Keep);
+        assert_eq!(target(I, false, Live(true), Unfunded), Keep);
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn account_refund_already_on_chain_is_adopted_not_repeated() {
+        // Past T1 the account leg A was refunded elsewhere (another machine,
+        // or anyone: the contract lets any caller trigger it). The driver
+        // books it and retires the swap without sending a second refund.
+        let (engine, dir) = engine_with("acct-refund-adopt", None);
+        let mock = SharedMock::install(2_000_000_000); // past both timelocks
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a');
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+        {
+            let mut st = mock.st.borrow_mut();
+            st.funded = Some(account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: [7u8; 32],
+                tx: None,
+            });
+            st.refunded = true;
+        }
+        let ev = engine
+            .refund_account_leg(&rec, 'a')
+            .unwrap()
+            .expect("event");
+        assert_eq!(ev.action, "refunded");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::Refunded);
+        assert!(after.settled);
+        assert!(
+            !mock.calls().contains(&"refund"),
+            "calls: {:?}",
+            mock.calls()
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn follower_reads_an_account_leg_from_the_contracts_record() {
+        // A second machine never drives: it reads what the contract says about
+        // the lock and reduces it to the same verdicts a UTXO leg yields.
+        use crate::reconstruct::SpendKind;
+        let (engine, dir) = engine_with("acct-follow-verdict", None);
+        let mock = SharedMock::install(1_000);
+        let rec = crate::account::sample_account_record_side(Some(0), 'a');
+        let terms = crate::account::account_leg_terms(&rec, 'a').unwrap();
+        let verdict = || engine.account_leg_verdict(&rec, 'a', &terms);
+
+        assert!(matches!(verdict(), LegVerdict::Unfunded));
+        mock.st.borrow_mut().funded = Some(account_leg::FundingRef::Contract {
+            contract: [9u8; 20],
+            id: [7u8; 32],
+            tx: None,
+        });
+        assert!(matches!(verdict(), LegVerdict::FundedLive { confs: 0 }));
+        mock.st.borrow_mut().funding_final = true;
+        assert!(matches!(verdict(), LegVerdict::FundedLive { confs } if confs >= 1));
+        mock.st.borrow_mut().refunded = true;
+        assert!(matches!(
+            verdict(),
+            LegVerdict::Spent {
+                kind: SpendKind::Refund,
+                spend_confs
+            } if spend_confs >= 1
+        ));
+        mock.st.borrow_mut().refunded = false;
+        mock.st.borrow_mut().revealed = Some([1u8; 32]);
+        assert!(matches!(
+            verdict(),
+            LegVerdict::Spent {
+                kind: SpendKind::Redeem,
+                ..
+            }
+        ));
+        // A settled lock never reads as funded.
+        let leg = engine.account_swap_leg(&rec, 'a').unwrap();
+        assert!(leg.verify_funding(&terms).unwrap().0.is_none());
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3e: the UTXO leg of a mixed swap (leg-local orchestration) -------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn utxo_leg_of_a_mixed_swap_builds_leg_locally_and_faithfully() {
+        // Initiator record: leg A = btc (UTXO), leg B = usdt-tron (account).
+        let rec = crate::account::sample_account_record(Some(0));
+
+        // The account leg has no UTXO ChainParams, so building IT as a UTXO leg
+        // must fail — that is exactly the choke point the leg-local builder
+        // routes around. The UTXO leg builds fine despite its account sibling.
+        assert!(Engine::utxo_leg_htlc(&rec, 'b').is_err());
+        let leg_a = Engine::utxo_leg_htlc(&rec, 'a').expect("btc leg A builds");
+
+        // Per-leg composition matches the record (spec §6 leg-A roles/locktime).
+        assert_eq!(hex::encode(leg_a.hash_h), rec.hash_h);
+        assert_eq!(leg_a.locktime, rec.t1);
+        assert_eq!(
+            leg_a.redeem_pubkey,
+            parse_pubkey(rec.bob_redeem_pubkey_a.as_deref().unwrap(), "r").unwrap()
+        );
+        assert_eq!(
+            leg_a.refund_pubkey,
+            parse_pubkey(&rec.alice_refund_pubkey_a, "f").unwrap()
+        );
+
+        // Byte-faithful to the whole-swap builder: SwapParams::htlc_a reads only
+        // chain_a, so reuse btc params in both slots and compare the scripts.
+        let btc = chain_params(&rec.chain_a).unwrap();
+        let params = crate::swap::SwapParams {
+            chain_a: btc,
+            chain_b: btc,
+            amount_a: rec.amount_a,
+            amount_b: rec.amount_a,
+            hash_h: parse_hash(&rec.hash_h).unwrap(),
+            t1: rec.t1,
+            t2: rec.t2,
+            n_a: rec.n_a,
+            n_b: rec.n_b,
+            alice_refund_pubkey_a: parse_pubkey(&rec.alice_refund_pubkey_a, "a").unwrap(),
+            alice_redeem_pubkey_b: parse_pubkey(&rec.alice_redeem_pubkey_b, "b").unwrap(),
+            bob_redeem_pubkey_a: parse_pubkey(rec.bob_redeem_pubkey_a.as_deref().unwrap(), "c")
+                .unwrap(),
+            bob_refund_pubkey_b: parse_pubkey(rec.bob_refund_pubkey_b.as_deref().unwrap(), "d")
+                .unwrap(),
+        };
+        let whole_a = params.htlc_a().unwrap();
+        assert_eq!(leg_a.witness_script(), whole_a.witness_script());
+        assert_eq!(leg_a.script_pubkey(), whole_a.script_pubkey());
+        assert_eq!(leg_a.wrap, whole_a.wrap);
+        assert_eq!(leg_a.min_output_sat, whole_a.min_output_sat);
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_to_the_shared_fund_body() {
+        // Initiator: leg A = btc (UTXO), leg B = usdt-tron (account). She funds
+        // her UTXO leg A. The driver must route to the SHARED fund body
+        // (utxo_leg_htlc + backend lookup), NOT the account path and NOT a hold.
+        // We prove that by reaching the real backend() lookup, which fails only
+        // because the test engine has no btc chain-data configured — the money
+        // path itself is the hardened, e2e-proven fund_utxo_leg_body. The
+        // account leg is consulted for ONE thing only, the gas gate on the leg
+        // she will claim, and nothing is funded/advanced.
+        let (engine, dir) = engine_with("acct-utxo-fund-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record(Some(0)); // leg A btc
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert_eq!(mock.calls(), vec!["preflight"]);
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Accepted
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn a_funded_note_on_a_mixed_swap_is_a_hint_and_never_moves_it() {
+        // The counterparty says "I have locked". On a swap with an account leg
+        // that note must never advance the swap (the driver does, on the
+        // chain's word), never fail (a failure would be retried and block the
+        // mailbox), and never set a pointer it could not check.
+        let (engine, dir) = engine_with("acct-funded-note", None);
+        let secp = bitcoin::secp256k1::Secp256k1::new();
+        let cp_sk = bitcoin::secp256k1::SecretKey::from_slice(&[7u8; 32]).unwrap();
+        let cp_kp = bitcoin::secp256k1::Keypair::from_secret_key(&secp, &cp_sk);
+        let cp_x = cp_kp.x_only_public_key().0.to_string();
+        let note = |swap: &str, chain: &str, txid: String| {
+            let mut env = Envelope {
+                v: 1,
+                msg_type: "funded".into(),
+                swap_id: swap.into(),
+                from: String::new(),
+                body: serde_json::to_value(FundedBody {
+                    chain: chain.into(),
+                    txid,
+                    vout: 0,
+                })
+                .unwrap(),
+                sig: String::new(),
+            };
+            crate::messages::sign(&mut env, &cp_kp).unwrap();
+            env
+        };
+        let untouched = |rec: &SwapRecord, state: State| {
+            let now = engine.store.get(&rec.swap_id).unwrap();
+            assert_eq!(now.state, state);
+            assert!(now.htlc_a_txid.is_none() && now.htlc_b_txid.is_none());
+        };
+
+        // We sell BTC (leg A) for USDT (leg B) and have locked; the
+        // counterparty announces their USDT lock. Nothing to keep: an account
+        // lock is found by its terms. An adopted lock sends no id at all.
+        let mut alice = crate::account::sample_account_record(Some(0));
+        alice.swap_id = "alice".into();
+        alice.state = State::FundedA;
+        alice.counterparty_identity = Some(cp_x.clone());
+        engine.store.put(&alice).unwrap();
+        for txid in ["07".repeat(32), String::new()] {
+            let out = engine.recv(&note("alice", "b", txid)).unwrap();
+            assert_eq!(out.state, State::FundedA);
+            untouched(&alice, State::FundedA);
+        }
+        // A note about OUR leg is not theirs to send: ignored.
+        engine.recv(&note("alice", "a", "aa".repeat(32))).unwrap();
+        untouched(&alice, State::FundedA);
+
+        // We buy BTC (leg A) with USDT; the counterparty announces their BTC
+        // lock. The output cannot be checked here (no backend), so the pointer
+        // is dropped, quietly. The same goes for an id that is not one.
+        let mut bob = crate::account::sample_account_record(None);
+        bob.swap_id = "bob".into();
+        bob.state = State::Accepted;
+        bob.counterparty_identity = Some(cp_x.clone());
+        engine.store.put(&bob).unwrap();
+        for txid in ["ab".repeat(32), "not a txid".into()] {
+            engine.recv(&note("bob", "a", txid)).unwrap();
+            untouched(&bob, State::Accepted);
+        }
+
+        // Junk is refused for good, so the mailbox moves past it.
+        assert!(engine.recv(&note("bob", "z", String::new())).is_err());
+        untouched(&bob, State::Accepted);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_does_not_fund_its_utxo_leg_without_gas_for_the_claim() {
+        // Initiator: leg A = btc (UTXO), leg B = usdt-tron (account) — she will
+        // CLAIM the account leg. If her account cannot pay for that claim she
+        // must not lock her bitcoin: the gas gate fails closed BEFORE the fund
+        // body (the btc backend lookup is never reached), and nothing advances.
+        let (engine, dir) = engine_with("acct-utxo-fund-nogas", None);
+        let mock = SharedMock::install(1_000);
+        mock.st.borrow_mut().out_of_gas = true;
+
+        let mut rec = crate::account::sample_account_record(Some(0)); // leg A btc
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("cannot pay to claim") && !err.contains("backend"),
+            "expected the gas gate to refuse, got: {err}"
+        );
+        assert_eq!(mock.calls(), vec!["preflight"]);
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Accepted
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_b_redeem_to_the_shared_body() {
+        // Initiator: leg A = usdt-tron (account, funded), leg B = btc (UTXO).
+        // She reveals s on her UTXO leg B. The driver routes to the shared
+        // redeem body (which carries the §7.4 reveal-deadline guard + the
+        // confirmation gate + build_redeem_tx), reaching the real backend()
+        // lookup that fails only for lack of btc chain-data. The account mock is
+        // never consulted and nothing advances. A dummy leg-B pointer lets us
+        // reach backend() rather than stop at the "no chain-B HTLC" check.
+        let (engine, dir) = engine_with("acct-utxo-redeem-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // leg B btc
+        rec.state = State::FundedB;
+        rec.htlc_b_txid = Some("11".repeat(32));
+        rec.htlc_b_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO redeem must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_b_burial_to_the_shared_body() {
+        // Initiator at RedeemedB: leg A = usdt-tron (account), leg B = btc
+        // (UTXO) — her reveal is out on the UTXO leg B and must bury to Completed
+        // through the SHARED `bury_redeemed_leg_b_initiator` (the finality gate +
+        // nurse). The driver routes there, reaching the real backend() lookup
+        // that fails only for lack of btc chain-data — NOT the account completion
+        // path and NOT a hold. The account mock is never consulted.
+        let (engine, dir) = engine_with("acct-utxo-bury-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'a'); // leg B btc
+        rec.state = State::RedeemedB;
+        rec.final_txid = Some("11".repeat(32));
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO burial must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::RedeemedB
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_a_redeem_to_the_shared_body() {
+        // Participant at RedeemedB: leg A = btc (UTXO), leg B = usdt-tron
+        // (account). Bob has already extracted s from the account leg B (it is in
+        // `preimage`) and now claims the UTXO leg A through the SHARED
+        // `redeem_utxo_leg_a_participant_body`. The driver routes there, building
+        // the leg-local HTLC and reaching the real backend() lookup that fails
+        // only for lack of btc chain-data — NOT a hold. The account mock is never
+        // consulted (the reveal watch was a prior tick).
+        let (engine, dir) = engine_with("acct-utxo-redeem-a-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(None, 'b'); // participant, leg A btc
+        rec.state = State::RedeemedB;
+        rec.preimage = Some("22".repeat(32));
+        rec.htlc_a_txid = Some("33".repeat(32));
+        rec.htlc_a_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO leg-A redeem must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::RedeemedB
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_a_refund_to_the_shared_body() {
+        // Initiator at FundedA: leg A = btc (UTXO), leg B = usdt-tron (account).
+        // She first checks Bob's account leg B (verify_funding on the mock →
+        // Absent, not final), then — not funded — falls back to reclaiming her
+        // UTXO leg A through the SHARED refund path, reaching the real backend()
+        // lookup that fails only for lack of btc chain-data. So the account mock
+        // sees ONLY the leg-B verify, the leg-A refund is the UTXO path, and
+        // nothing advances.
+        let (engine, dir) = engine_with("acct-utxo-refund-a-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // leg A btc
+        rec.state = State::FundedA;
+        rec.htlc_a_txid = Some("44".repeat(32));
+        rec.htlc_a_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error from the leg-A refund, got: {err}"
+        );
+        // The only account-leg call is the leg-B funding verify; the leg-A refund
+        // never builds the account leg.
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_refund_burial_to_the_shared_body() {
+        // A mixed swap whose UTXO leg was reclaimed reaches `Refunded` with NO
+        // `account_refund` meta flag (that flag marks an account-leg refund). The
+        // driver must bury it through the SHARED `bury_refunded_leg` — reaching
+        // the real backend() lookup that fails only for lack of btc chain-data —
+        // NOT treat it as an account refund and NOT hold.
+        let (engine, dir) = engine_with("acct-utxo-refund-bury-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // leg A btc
+        rec.state = State::Refunded;
+        rec.final_txid = Some("55".repeat(32));
+        engine.store.put(&rec).unwrap();
+        // No `account_refund:{id}` meta flag ⇒ the UTXO leg was the one refunded.
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO refund burial must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Refunded
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- mirror orientation: account leg A, UTXO leg B (participant side) -----
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn mixed_swap_routes_its_utxo_leg_b_reveal_watch_to_the_shared_body() {
+        // Participant at FundedB, mirror orientation: leg A = usdt-tron
+        // (account, he will claim it), leg B = btc (UTXO, he funded it). He
+        // watches the UTXO leg B for Alice's reveal through the leg-local
+        // `watch_utxo_leg_b_participant`, reaching the real backend() lookup that
+        // fails only for lack of btc chain-data — NOT the account path, NOT a
+        // hold. The account mock is never consulted and nothing advances.
+        let (engine, dir) = engine_with("acct-utxo-watch-b-route", None);
+        let mock = SharedMock::install(1_000);
+
+        let mut rec = crate::account::sample_account_record_side(None, 'a'); // participant, leg B btc
+        rec.state = State::FundedB;
+        rec.htlc_b_txid = Some("66".repeat(32));
+        rec.htlc_b_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected a btc backend-lookup error, got: {err}"
+        );
+        assert!(
+            mock.calls().is_empty(),
+            "the UTXO reveal watch must not build the account leg, calls: {:?}",
+            mock.calls()
+        );
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_claims_account_leg_a_and_completes() {
+        // Participant at RedeemedB, mirror orientation: having extracted s from
+        // the UTXO leg B (it is in `preimage`), he claims the account leg A and
+        // completes once the claim reaches solid-block finality.
+        let (engine, dir) = engine_with("acct-claim-a", None);
+        let mock = SharedMock::install(1_000);
+
+        use bitcoin::hashes::{sha256, Hash};
+        let s = [0x5au8; 32];
+        let h = sha256::Hash::hash(&s).to_byte_array();
+
+        let mut rec = crate::account::sample_account_record_side(None, 'a'); // participant, leg A account
+        rec.hash_h = hex::encode(h);
+        rec.preimage = Some(hex::encode(s)); // learned from the UTXO leg B earlier
+        rec.state = State::RedeemedB;
+        engine.store.put(&rec).unwrap();
+
+        // Claim: reveal s on the account leg A, record the claim txid; still
+        // RedeemedB (completion gates on finality).
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-redeem");
+        let after = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(after.state, State::RedeemedB);
+        assert!(after.final_txid.is_some());
+        assert_eq!(mock.calls(), vec!["watch_for_reveal", "claim"]);
+
+        // Complete: finality on the account leg-A claim → Completed + settled.
+        let ev2 = engine.tick_one_inner(&after).unwrap().expect("event2");
+        assert_eq!(ev2.action, "completed");
+        let done = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(done.state, State::Completed);
+        assert!(done.settled);
+        assert_eq!(*mock.calls().last().unwrap(), "nurse");
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_refuses_account_leg_b_reveal_inside_the_s74_deadline() {
+        // §7.4: within `reveal_margin` (+ skew) of T2 the initiator MUST NOT make
+        // a fresh reveal on the account leg B — past it the counterparty can
+        // refund leg B at T2 and still claim leg A with the revealed `s`. The
+        // driver refuses (the mock's `claim` is NEVER called) and falls back to
+        // reclaiming its own leg A (btc UTXO here) at T1 — which reaches the real
+        // backend() lookup, failing only for lack of btc chain-data in the test.
+        let (engine, dir) = engine_with("acct-claim-b-deadline", None);
+        // leg A = btc (UTXO), leg B = usdt-tron (account): T2 = 1_900_000_000.
+        let near_t2 = 1_900_000_000 - 100; // well inside the 2h + skew window
+        let mock = SharedMock::install(near_t2);
+
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // leg B account
+        rec.hash_h = hex::encode(sha256::Hash::hash(&s).to_byte_array());
+        rec.state = State::FundedB;
+        rec.htlc_a_txid = Some("77".repeat(32)); // her funded leg A (btc)
+        rec.htlc_a_vout = Some(0);
+        engine.store.put(&rec).unwrap();
+
+        let err = engine.tick_one_inner(&rec).unwrap_err().to_string();
+        assert!(
+            err.contains("btc") && err.contains("backend"),
+            "expected the leg-A (btc) refund fallback to reach backend(), got: {err}"
+        );
+        // The reveal was refused: only the idempotency probe ran, never `claim`.
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_adopts_account_leg_b_reveal_even_past_the_deadline() {
+        // A reveal already on-chain is adopted REGARDLESS of the §7.4 deadline:
+        // `s` is irreversibly public, so completing leg B beats abandoning it.
+        let (engine, dir) = engine_with("acct-claim-b-adopt-late", None);
+        let near_t2 = 1_900_000_000 - 100; // past the reveal deadline
+        let mock = SharedMock::install(near_t2);
+
+        let seed = engine.store.seed().unwrap();
+        let s = seed.preimage(crate::keys::DeriveScope(0), 0).unwrap();
+        use bitcoin::hashes::{sha256, Hash};
+        mock.st.borrow_mut().revealed = Some(s); // reveal already on-chain
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b');
+        rec.hash_h = hex::encode(sha256::Hash::hash(&s).to_byte_array());
+        rec.state = State::FundedB;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "account-redeem-adopt");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::RedeemedB
+        );
+        // Adopt bypasses the deadline: only the reveal probe ran, never `claim`.
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_adopts_an_existing_account_leg_a_claim() {
+        // If leg A already shows our reveal (a crash after the claim broadcast
+        // but before we persisted the txid), the driver adopts it as final — no
+        // second claim, straight to Completed.
+        let (engine, dir) = engine_with("acct-claim-a-adopt", None);
+        let mock = SharedMock::install(1_000);
+
+        use bitcoin::hashes::{sha256, Hash};
+        let s = [0x5au8; 32];
+        mock.st.borrow_mut().revealed = Some(s); // reveal already on-chain
+
+        let mut rec = crate::account::sample_account_record_side(None, 'a');
+        rec.hash_h = hex::encode(sha256::Hash::hash(&s).to_byte_array());
+        rec.preimage = Some(hex::encode(s));
+        rec.state = State::RedeemedB;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "completed");
+        let done = engine.store.get(&rec.swap_id).unwrap();
+        assert_eq!(done.state, State::Completed);
+        assert!(done.settled);
+        // Only the reveal probe ran — no claim, no nurse.
+        assert_eq!(mock.calls(), vec!["watch_for_reveal"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    // ---- 4b-3f-2: counterparty-funding verify advances the mixed swap --------
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_accepted_advances_to_funded_a_when_account_leg_a_is_final() {
+        // Bob at Accepted, leg A = usdt-tron (account): once Alice's account leg A
+        // is present AND solid-block-final he advances to FundedA (the next tick
+        // funds his leg B). A single verify_funding probe, no funds moved.
+        let (engine, dir) = engine_with("acct-accepted-verify-a", None);
+        let mock = SharedMock::install(1_000);
+        {
+            let mut st = mock.st.borrow_mut();
+            st.funded = Some(account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: [7u8; 32],
+                tx: None,
+            });
+            st.funding_final = true;
+        }
+
+        let mut rec = crate::account::sample_account_record_side(None, 'a'); // participant, leg A account
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "funded-a");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedA
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn participant_accepted_holds_while_account_leg_a_not_final() {
+        // Absent (or present-but-not-final) leg A keeps Bob at Accepted — nothing
+        // locked on his side, so it is a quiet wait, not an advance.
+        let (engine, dir) = engine_with("acct-accepted-hold-a", None);
+        let mock = SharedMock::install(1_000); // funded = None ⇒ Absent
+
+        let mut rec = crate::account::sample_account_record_side(None, 'a');
+        rec.state = State::Accepted;
+        engine.store.put(&rec).unwrap();
+
+        assert!(engine.tick_one_inner(&rec).unwrap().is_none());
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::Accepted
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn initiator_funded_a_advances_to_funded_b_when_account_leg_b_is_final() {
+        // Alice at FundedA, leg B = usdt-tron (account): once Bob's account leg B
+        // is present AND final she advances to FundedB (the next tick reveals s).
+        // The verify probe short-circuits before the leg-A refund fallback.
+        let (engine, dir) = engine_with("acct-fundeda-verify-b", None);
+        let mock = SharedMock::install(1_000);
+        {
+            let mut st = mock.st.borrow_mut();
+            st.funded = Some(account_leg::FundingRef::Contract {
+                contract: [9u8; 20],
+                id: [7u8; 32],
+                tx: None,
+            });
+            st.funding_final = true;
+        }
+
+        let mut rec = crate::account::sample_account_record_side(Some(0), 'b'); // initiator, leg B account
+        rec.state = State::FundedA;
+        engine.store.put(&rec).unwrap();
+
+        let ev = engine.tick_one_inner(&rec).unwrap().expect("event");
+        assert_eq!(ev.action, "funded-b");
+        assert_eq!(
+            engine.store.get(&rec.swap_id).unwrap().state,
+            State::FundedB
+        );
+        assert_eq!(mock.calls(), vec!["verify_funding"]);
+
+        super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
@@ -16723,5 +21256,119 @@ mod tests {
             ..fast
         };
         assert_eq!(default_confirmations_with(&fast_rt, policy), 1);
+    }
+
+    // ---- the v1 handshake for a swap with an account leg ---------------------
+    #[cfg(feature = "account-coins")]
+    fn mixed_handshake(
+        tag: &str,
+        give: &str,
+        get: &str,
+    ) -> (SwapRecord, SwapRecord, Engine, Engine) {
+        let (alice, ad) = engine_with(&format!("{tag}-alice"), None);
+        let (bob, bd) = engine_with(&format!("{tag}-bob"), None);
+        let now = local_now() as u32;
+        let (_, init) = alice
+            .offer(
+                Network::Testnet,
+                (give.into(), 100_000),
+                (get.into(), 100_000),
+                now + 12 * 3600,
+                now + 6 * 3600,
+                None,
+                None,
+            )
+            .unwrap();
+        let (bob_rec, accept) = bob.accept(&init).unwrap();
+        let alice_rec = alice.recv(&accept).unwrap();
+        std::fs::remove_dir_all(ad).ok();
+        std::fs::remove_dir_all(bd).ok();
+        (alice_rec, bob_rec, alice, bob)
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn handshake_puts_the_wallet_account_in_the_account_leg_b_slots() {
+        // BTC (leg A) for USDT-TRON (leg B): Bob funds the account leg, Alice
+        // claims it. Both name their ONE wallet account there; the BTC leg keeps
+        // its per-swap keys.
+        let (alice_rec, bob_rec, alice, bob) = mixed_handshake("hs-acct-b", "btc", "usdt-tron");
+        let wallet = |e: &Engine| {
+            crate::account::account_wallet_pubkey(&e.store.seed().unwrap(), "usdt-tron")
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(alice_rec.state, State::Accepted);
+        assert_eq!(bob_rec.state, State::Accepted);
+        assert_eq!(alice_rec.alice_redeem_pubkey_b, wallet(&alice));
+        assert_eq!(alice_rec.bob_refund_pubkey_b, Some(wallet(&bob)));
+        assert_ne!(alice_rec.alice_refund_pubkey_a, wallet(&alice));
+        assert_ne!(alice_rec.bob_redeem_pubkey_a, Some(wallet(&bob)));
+        // Both sides hold the same four keys, and the account leg's nominal depth.
+        assert_eq!(
+            bob_rec.alice_redeem_pubkey_b,
+            alice_rec.alice_redeem_pubkey_b
+        );
+        assert_eq!(bob_rec.bob_refund_pubkey_b, alice_rec.bob_refund_pubkey_b);
+        assert_eq!((alice_rec.n_b, bob_rec.n_b), (1, 1));
+        // The account leg's contract terms resolve to the two wallet accounts.
+        let terms = crate::account::account_leg_terms(&alice_rec, 'b').unwrap();
+        assert_ne!(terms.refunder, terms.claimant);
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn handshake_puts_the_wallet_account_in_the_account_leg_a_slots() {
+        // The mirror: USDT-TRON (leg A) for BTC (leg B) — Alice funds the account
+        // leg, Bob claims it.
+        let (alice_rec, bob_rec, alice, bob) = mixed_handshake("hs-acct-a", "usdt-tron", "btc");
+        let wallet = |e: &Engine| {
+            crate::account::account_wallet_pubkey(&e.store.seed().unwrap(), "usdt-tron")
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(alice_rec.alice_refund_pubkey_a, wallet(&alice));
+        assert_eq!(alice_rec.bob_redeem_pubkey_a, Some(wallet(&bob)));
+        assert_ne!(alice_rec.alice_redeem_pubkey_b, wallet(&alice));
+        assert_eq!((alice_rec.n_a, bob_rec.n_a), (1, 1));
+        assert_eq!(bob_rec.state, State::Accepted);
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn handshake_refuses_unsupported_account_pairs() {
+        let (alice, dir) = engine_with("hs-acct-pairs", None);
+        let now = local_now() as u32;
+        let offer = |network, give: &str, get: &str| {
+            alice.offer(
+                network,
+                (give.into(), 100_000),
+                (get.into(), 100_000),
+                now + 12 * 3600,
+                now + 6 * 3600,
+                None,
+                None,
+            )
+        };
+        // Mainnet USDT-TRON is not in the catalog until the contract is deployed
+        // and audited; regtest only with a deployments file.
+        assert!(offer(Network::Regtest, "btc", "usdt-tron").is_err());
+        // An account leg cannot swap against itself.
+        assert!(offer(Network::Testnet, "usdt-tron", "usdt-tron").is_err());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn a_wallet_cannot_swap_an_account_leg_with_itself() {
+        // The same account on both sides of the contract lock (one seed playing
+        // both parties) is refused before any state exists.
+        let (engine, dir) = engine_with("hs-acct-self", None);
+        let mut rec = crate::account::sample_account_record(Some(0));
+        assert!(engine.ensure_legs_constructible(&rec).is_ok());
+        rec.bob_refund_pubkey_b = Some(rec.alice_redeem_pubkey_b.clone());
+        let err = engine.ensure_legs_constructible(&rec).unwrap_err();
+        assert!(err.to_string().contains("cannot swap with itself"), "{err}");
+        std::fs::remove_dir_all(dir).ok();
     }
 }

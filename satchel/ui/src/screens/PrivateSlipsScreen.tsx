@@ -75,11 +75,11 @@ export default function PrivateSlipsScreen() {
               >
                 <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Typography sx={{ fontFamily: C.mono, fontSize: 13 }}>
-                    {fmtBare(o.give_amount)} {symOf(o.give_asset)}
+                    {fmtBare(o.give_amount, o.give_asset)} {symOf(o.give_asset)}
                     <Box component="span" sx={{ color: "text.secondary" }}>
                       {" → "}
                     </Box>
-                    {fmtBare(o.get_amount)} {symOf(o.get_asset)}
+                    {fmtBare(o.get_amount, o.get_asset)} {symOf(o.get_asset)}
                   </Typography>
                   <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
                     {o.expired

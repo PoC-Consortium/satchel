@@ -58,6 +58,7 @@ export const zhCn: Bundle = {
     pricePlaceholder: "单价",
     balance: "余额：{amt} {sym}",
     balanceLoading: "余额：…",
+    tooManyDecimals: "{sym} 最多支持 {n} 位小数。",
     noCoins: "尚未配置币种",
     legDown: "这两种币中有一种未连接 — 请在发布前到设置 → 币种中检查。",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const zhCn: Bundle = {
     coinUnconfigured: "{name} — 未设置",
     viaNode: "节点 RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "网络端点",
+    coinOkPlain: "{name} — 已连接 · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Nostr 中继 — 已连接 {up}/{total}",
     relaysDown: "Nostr 中继 — {total} 个均未连接",
@@ -389,6 +392,7 @@ export const zhCn: Bundle = {
     noPairs: "暂无可用交易对。",
     notSetUp: "未设置",
     connectedTip: "已连接 · 区块高度 {tip}",
+    connectedPlain: "已连接",
     connError: "连接错误",
     setUp: "设置",
     editConnection: "编辑连接",
@@ -416,6 +420,23 @@ export const zhCn: Bundle = {
     checking: "正在检查节点…",
     genesisOk: "创世区块匹配 — 这是正确的链",
     genesisDetail: "区块高度 {tip} · 创世 {hash}…",
+    endpointOk: "网络正确 — 代币和交换合约都在",
+    endpointDetail: "区块 {tip}",
+    setupIntroAccount:
+      "{sym} 是一种代币：通过其网络的公共地址访问，无需设置节点或钱包。你的 {sym} 钱包是你 Pact 种子上的一个地址。那里的网络手续费用 {gas} 支付，因此同一地址还需要有一些 {gas}。在保存任何内容之前，会先检查该地址：它必须服务于正确的网络并识别该代币。",
+    endpointUrlsLabel: "网络地址（每行一个）",
+    endpointUrlsHelp:
+      "以 https:// 开头（你自己的节点可用 http://）。请添加多个由不同运营方提供的地址：最多三个分担工作，其余作为备用，在某个地址失效时接替。",
+    endpointNeedUrl: "请至少输入一个网络地址（https://…）。",
+    endpointBadUrl: "网络地址必须以 http:// 或 https:// 开头 — 收到的是：{url}",
+    validateEndpoint: "检查地址",
+    capContract: "代币合约",
+    capContractTip:
+      "在交换期间，{sym} 会锁定在其自身网络上的合约中。它可与能以标准交换完成己方一侧的币种进行交易。",
+    connEndpointLocal: "端点（本地）",
+    connEndpointRemote: "端点（公共）",
+    connEndpointTip:
+      "通过网络的 HTTP 地址访问。钱包是你 Pact 种子上的一个地址。",
     genesisBad: "已拒绝 — 不保存",
     errorShort: "错误",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const zhCn: Bundle = {
     walletDefaultHint:
       "此币种未设置钱包，因此 RPC 使用节点的默认钱包。请在设置 → 币种中设置一个，以将每次调用限定到指定钱包。",
     balanceLabel: "{symbol} 余额",
+    accountSeedHint:
+      "你的 {sym} 钱包是从你的 Pact 种子派生的一个地址。恢复种子即可恢复它。",
+    gasLine: "{amt} {gas} 用于手续费",
+    gasTip:
+      "{sym} 的网络手续费用 {gas} 从同一地址支付。一笔交换要求该地址持有约 {need} {gas}；交换的实际花费远低于此。",
+    gasShortTip:
+      "{gas} 不足，无法交易 {sym}：一笔交换要求该地址持有约 {need} {gas} 用于网络手续费。请向此钱包的地址发送 {gas}（接收）。",
+    sendGas: "发送 {gas}",
+    receiveIntroAccount:
+      "这是你唯一的 {sym} 地址，不会改变。用于支付网络手续费的 {gas} 也在同一地址接收。",
+    accountFee: "预估网络手续费：~{fee} {gas}，从此钱包的 {gas} 中支付。",
+    accountNoGas:
+      "此钱包持有的 {gas} 太少，不足以支付一笔 {sym} 转账。请先充值 {gas}。",
+    accountSending: "发送中 — 正在等待网络确认…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "pact 种子钱包",
     pactSeedHint:
@@ -572,6 +607,19 @@ export const zhCn: Bundle = {
     activityPending: "待确认",
     activitySent: "已发送",
     activityReceived: "已接收",
+    activityWhat: "内容",
+    activityAmountPlain: "金额",
+    activityFeeIn: "手续费（{gas}）",
+    activityWith: "来自 / 发往",
+    activitySwapLock: "为交换锁定",
+    activitySwapClaim: "从交换收到",
+    activitySwapRefund: "从交换退回",
+    activitySwapIn: "来自交换合约",
+    activityApprove: "交换授权",
+    activityCall: "合约调用",
+    activityFailed: "失败",
+    activityNoIndex: "为 {sym} 设置的网络地址都不保存交易历史，因此这里没有可显示的内容。余额和交换不需要它。",
+    activitySource: "此列表来自单个网络地址，仅供参考。余额和交换会通过多个地址核对。",
     bump: "加速",
     bumpHint: "支付更高的手续费，让这笔待确认交易更快确认（RBF）。",
     bumpTitle: "提高手续费（{sym}）",
@@ -643,6 +691,8 @@ export const zhCn: Bundle = {
   relays: {
     title: "网络",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "{coin} 的网络地址：最多三个承载流量，其余为备用。健康状态仅从真实流量中观测；备用地址在需要之前不会被连接。",
     serversSubtitle: "{coin} 的 Electrum 服务器 — 钱包主服务器、活跃视图和冷备份。健康状态仅从真实流量中观测；备用服务器在被提升前绝不会被连接。",
     healthyCount: "{healthy} / {total} 健康",
     roleWallet: "钱包",
@@ -719,6 +769,7 @@ export const zhCn: Bundle = {
       youLocked: "你锁定了",
       theyLocked: "对方锁定了",
       funding: "注资",
+      contract: "交换合约",
       received: "已收到",
       refunded: "已退款",
       pending: "尚未上链",
@@ -736,11 +787,16 @@ export const zhCn: Bundle = {
     total: "手续费合计：约 {give} + {get}",
     details: "显示详情",
     hideDetails: "隐藏详情",
+    accountSide: "{sym} · 以 {coin} 支付",
   },
   funds: {
     checking: "正在检查资金…",
     insufficient:
       "{sym} 不足以为此交换注资 — 需要约 {need} {sym}（金额 + 注资费用），钱包仅有 {have} {sym}。",
+    gasNote:
+      "{sym} 一侧的网络手续费用 {gas} 从你的钱包支付（钱包持有 {have} {gas}）。",
+    gasShort:
+      "{gas} 不足，无法交易 {sym}：一笔交换要求你的钱包持有约 {need} {gas} 用于网络手续费，而钱包仅有 {have} {gas}。请先向你的 {sym} 地址发送 {gas}。",
   },
   wizard: {
     back: "返回",

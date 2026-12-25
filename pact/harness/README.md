@@ -101,6 +101,12 @@ python -m play                                   # cork board, node-backed, one 
 python -m play --board nostr                     # relays-only book
 python -m play --btcx nodeless [--electrs 4]     # pact-seed bdk wallet (+failover fleet)
 python -m play --board nostr --btcx nodeless     # the end-user vision stack
+python -m play --tron                            # USDT on TRON: a bot trades BTC<->USDT and takes your USDT offers;
+                                                 #   "Dave" locks his BTC and walks away (refund drill, ~8 min).
+                                                 #   Bitcoin runs on the real clock here, so only BTC/USDT settles
+python -m play --tron --satchel two-observer     # the same with two windows on one seed: takeover by hand
+                                                 #   (local node: docker run -d --name tre -p 9090:9090 tronbox/tre:dev)
+python -m play --built                           # the built app instead of `cargo tauri dev`
 python -m play --satchel two-observer            # main + observer pair, one seed
 python -m play --satchel none                    # headless backdrop (drive via pact-cli)
 python -m play --satchel viewer [--persist]      # mainnet board viewer (no backdrop)

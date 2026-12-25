@@ -191,7 +191,7 @@ export default function CoinsScreen() {
 // A credentials-free summary of a saved connection: structured host:port + auth
 // kind when present, else the host:port parsed out of a legacy chain_data URL.
 function connSummary(saved: CoinConn): string {
-  if (saved.funding_wallet === "pact-seed") {
+  if (saved.funding_wallet === "pact-seed" || saved.funding_wallet === "account") {
     const urls = (saved.extra_backends?.length ? saved.extra_backends : saved.chain_data.split(","))
       .map((u) => u.trim())
       .filter(Boolean);
@@ -218,12 +218,16 @@ function hostOf(url: string): string {
 /// Transport + locality of a saved connection, for the card's kind chip:
 /// RPC (a Bitcoin-Core-style node) vs Electrum (server list, pact-seed
 /// wallet); local when every host is loopback, remote otherwise.
-function connKind(saved: CoinConn): { electrum: boolean; local: boolean } {
-  if (saved.funding_wallet === "pact-seed") {
+function connKind(saved: CoinConn): { electrum: boolean; endpoint?: boolean; local: boolean } {
+  if (saved.funding_wallet === "pact-seed" || saved.funding_wallet === "account") {
     const urls = (saved.extra_backends?.length ? saved.extra_backends : saved.chain_data.split(","))
       .map((u) => u.trim())
       .filter(Boolean);
-    return { electrum: true, local: urls.every((u) => LOCAL_HOSTS.has(hostOf(u))) };
+    const local = urls.every((u) => LOCAL_HOSTS.has(hostOf(u)));
+    // A contract chain's HTTP API: neither a node wallet nor Electrum.
+    return saved.funding_wallet === "account"
+      ? { electrum: false, endpoint: true, local }
+      : { electrum: true, local };
   }
   const host = saved.rpc_host?.trim() || hostOf(saved.chain_data.split(",")[0] ?? "");
   return { electrum: false, local: LOCAL_HOSTS.has(host) };
@@ -231,8 +235,12 @@ function connKind(saved: CoinConn): { electrum: boolean; local: boolean } {
 
 function ConnKindChip({ saved }: { saved: CoinConn }) {
   const t = useT();
-  const { electrum, local } = connKind(saved);
-  const label = electrum
+  const { electrum, endpoint, local } = connKind(saved);
+  const label = endpoint
+    ? local
+      ? t("coins.connEndpointLocal")
+      : t("coins.connEndpointRemote")
+    : electrum
     ? local
       ? t("coins.connElectrumLocal")
       : t("coins.connElectrumRemote")
@@ -240,7 +248,9 @@ function ConnKindChip({ saved }: { saved: CoinConn }) {
       ? t("coins.connRpcLocal")
       : t("coins.connRpcRemote");
   return (
-    <Tooltip title={electrum ? t("coins.connElectrumTip") : t("coins.connRpcTip")}>
+    <Tooltip
+      title={endpoint ? t("coins.connEndpointTip") : electrum ? t("coins.connElectrumTip") : t("coins.connRpcTip")}
+    >
       <Box
         component="span"
         sx={{
@@ -273,7 +283,10 @@ function StatusPill({ c }: { c: CoinInfo }) {
       <Chip
         size="small"
         variant="outlined"
-        label={t("coins.connectedTip", { tip: commas(c.tip_height) })}
+        label={
+          // A contract chain is asked for balances, not followed block by block.
+          c.kind === "account" ? t("coins.connectedPlain") : t("coins.connectedTip", { tip: commas(c.tip_height) })
+        }
         sx={{ height: 24, color: C.good, borderColor: C.goodTintBorder, bgcolor: C.goodTintBg }}
       />
     );
@@ -342,9 +355,20 @@ function CoinCard({
           </Box>
         </Box>
         <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap", alignItems: "center" }}>
-          <Cap label="CLTV" on={caps.cltv} />
-          <Cap label="SegWit" on={caps.segwit_v0} />
-          <Cap label="Taproot" on={caps.taproot} />
+          {c.kind === "account" ? (
+            // A token swaps by a hashlock contract on its own chain.
+            <Tooltip title={t("coins.capContractTip", { sym: c.symbol })}>
+              <span>
+                <Cap label={t("coins.capContract")} on />
+              </span>
+            </Tooltip>
+          ) : (
+            <>
+              <Cap label="CLTV" on={caps.cltv} />
+              <Cap label="SegWit" on={caps.segwit_v0} />
+              <Cap label="Taproot" on={caps.taproot} />
+            </>
+          )}
           {saved && <ConnKindChip saved={saved} />}
           {c.official === false && <UnofficialChip />}
         </Box>

@@ -74,7 +74,7 @@ A machine restored from the seed alone can rediscover in-flight swaps from encry
 | `offer` | Start a swap as initiator (`give`/`get` = `coin:amount`, `t1`/`t2`). |
 | `acceptoffer` | Accept an offer envelope. |
 | `recv` | Receive/ingest a counterparty envelope. |
-| `fund` | Fund our HTLC leg (broadcasts), then **relays the `funded` envelope to the counterparty** — so a manually-recovered swap notifies the maker just like the automatic auto-fund path. Swap fundings (v1 and v2) spend **confirmed coins only**: when the confirmed balance is short but coins still confirming would cover the amount, the funding is queued (`funding-queued` event) and retried on later ticks instead of failing. The swap still completes via chain-watching even without the `funded` message; relay envelopes are accelerators. |
+| `fund` | For a daemon started with `--manual-fund`, and for recovery: fund our HTLC leg (broadcasts), then **relays the `funded` envelope to the counterparty** — so a manually-recovered swap notifies the maker just like the automatic auto-fund path. Swap fundings (v1 and v2) spend **confirmed coins only**: when the confirmed balance is short but coins still confirming would cover the amount, the funding is queued (`funding-queued` event) and retried on later ticks instead of failing. The swap still completes via chain-watching even without the `funded` message; relay envelopes are accelerators. |
 | `redeem` | Redeem the counterparty leg (broadcasts). |
 | `refund` | Refund our funded leg after timeout (broadcasts). |
 | `abort` | Cancel before our leg is funded — routes to a v1 record, a v2 adaptor record, or a pending take (by offer id), whichever matches `swap_id`. |

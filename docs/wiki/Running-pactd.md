@@ -10,7 +10,7 @@ This page is a quick reference. For the full flag table, RPC-auth details, and d
 pactd [--data-dir <DIR>] [--coins-dir <DIR>] [--coin <id>=<url[,url]> ...]
       [--coin-config-file <FILE> [--delete-coin-config-file]]
       [--coin-confs <id>=<N> ...] [--listen <addr:port>] [--network <net>]
-      [--board-url <url[,url]>] [--nostr-relay <wss://…[,…]>] [--auto-fund]
+      [--board-url <url[,url]>] [--nostr-relay <wss://…[,…]>] [--manual-fund]
       [--tick-secs <s>] [--once] [--auto-init] [--merchants]
 ```
 
@@ -32,7 +32,7 @@ pactd [--data-dir <DIR>] [--coins-dir <DIR>] [--coin <id>=<url[,url]> ...]
 | `--merchants` | off | Nested `merchants/<id>/` layout (one seed = one trading identity). Without it: flat single-seed layout in the data-dir root. |
 | `--auto-init` | off | Create seed + state on first run (flat layout). No-op if a seed already exists. |
 | `--once` | off | Run a single scheduler pass, print its events as JSON, and exit. |
-| `--auto-fund` | off | Auto-fund our leg of swaps. The CLI flag is opt-in, but **Satchel always launches with it on** — auto-funding is the single always-on behaviour. (v2 adaptor swaps auto-fund regardless, via the autopilot.) |
+| `--manual-fund` | off | Test and command-line switch. Without it `pactd` locks our leg of every agreed swap by itself. With it, a standard (HTLC) swap between two Bitcoin-family coins waits for the `fund` command. Adaptor swaps and USDT swaps always lock by themselves. Satchel never passes it. |
 
 > **Note** — the default RPC port is `9737`. Coin P2P/RPC ports live in each coin's chain params and are unrelated to this.
 

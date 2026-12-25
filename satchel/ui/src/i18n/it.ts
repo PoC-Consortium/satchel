@@ -58,6 +58,7 @@ export const it: Bundle = {
     pricePlaceholder: "prezzo unitario",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym} ha al massimo {n} cifre decimali.",
     noCoins: "Nessuna coin configurata",
     legDown: "Una di queste coin non è connessa — controllala in Impostazioni → Coin prima di pubblicare.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const it: Bundle = {
     coinUnconfigured: "{name} — non configurata",
     viaNode: "nodo RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "endpoint di rete",
+    coinOkPlain: "{name} — connesso · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relay Nostr — {up}/{total} connessi",
     relaysDown: "Relay Nostr — nessuno di {total} connesso",
@@ -389,6 +392,7 @@ export const it: Bundle = {
     noPairs: "Nessuna coppia disponibile.",
     notSetUp: "Non configurata",
     connectedTip: "Connesso · tip {tip}",
+    connectedPlain: "Connesso",
     connError: "Errore di connessione",
     setUp: "Configura",
     editConnection: "Modifica connessione",
@@ -416,6 +420,23 @@ export const it: Bundle = {
     checking: "Verifica del nodo…",
     genesisOk: "Genesis corrispondente — questa è la chain corretta",
     genesisDetail: "altezza tip {tip} · genesis {hash}…",
+    endpointOk: "Rete corretta — il token e il contratto di swap ci sono",
+    endpointDetail: "blocco {tip}",
+    setupIntroAccount:
+      "{sym} è un token: si raggiunge tramite un indirizzo pubblico della sua rete, senza nodo e senza wallet da configurare. Il tuo wallet {sym} è un solo indirizzo sul tuo seed Pact. Lì le commissioni di rete si pagano in {gas}, quindi lo stesso indirizzo ha bisogno anche di un po' di {gas}. Prima di salvare qualsiasi cosa, l'indirizzo viene verificato: deve servire la rete corretta e conoscere il token.",
+    endpointUrlsLabel: "Indirizzo di rete (uno per riga)",
+    endpointUrlsHelp:
+      "Inizia con https:// (o http:// per il tuo nodo). Aggiungine diversi, gestiti da operatori differenti: fino a tre si dividono il lavoro, gli altri sono riserve che subentrano quando uno smette di funzionare.",
+    endpointNeedUrl: "Inserisci almeno un indirizzo di rete (https://…).",
+    endpointBadUrl: "Un indirizzo di rete deve iniziare con http:// o https:// — ricevuto: {url}",
+    validateEndpoint: "Verifica indirizzo",
+    capContract: "Contratto del token",
+    capContractTip:
+      "{sym} resta bloccato in un contratto sulla propria rete per la durata di uno swap. Si scambia con le coin che possono sostenere il loro lato con uno swap Standard.",
+    connEndpointLocal: "Endpoint (locale)",
+    connEndpointRemote: "Endpoint (pubblico)",
+    connEndpointTip:
+      "Raggiunto tramite l'indirizzo HTTP della rete. Il wallet è un solo indirizzo sul tuo seed Pact.",
     genesisBad: "Rifiutato — non salvo",
     errorShort: "errore",
     // Structured connection form (CoinSetup v2).
@@ -508,6 +529,20 @@ export const it: Bundle = {
     walletDefaultHint:
       "Nessun wallet impostato per questa coin, quindi le RPC usano il wallet predefinito del nodo. Impostane uno in Impostazioni → Coin per limitare ogni chiamata a un wallet specifico.",
     balanceLabel: "Saldo {symbol}",
+    accountSeedHint:
+      "Il tuo wallet {sym} è un solo indirizzo derivato dal tuo seed Pact. Ripristinando il seed lo ripristini.",
+    gasLine: "{amt} {gas} per le commissioni",
+    gasTip:
+      "Le commissioni di rete per {sym} si pagano in {gas} dallo stesso indirizzo. Uno swap richiede che l'indirizzo contenga circa {need} {gas}; il costo reale di uno swap è molto inferiore.",
+    gasShortTip:
+      "{gas} insufficienti per scambiare {sym}: uno swap richiede che l'indirizzo contenga circa {need} {gas} per le commissioni di rete. Invia {gas} all'indirizzo di questo wallet (Ricevi).",
+    sendGas: "Invia {gas}",
+    receiveIntroAccount:
+      "Questo è il tuo unico indirizzo {sym}. Non cambia. I {gas} che pagano le commissioni di rete si ricevono sullo stesso indirizzo.",
+    accountFee: "Commissione di rete stimata: ~{fee} {gas}, pagata con i {gas} di questo wallet.",
+    accountNoGas:
+      "Questo wallet ha troppo pochi {gas} per pagare un trasferimento di {sym}. Ricarica prima i {gas}.",
+    accountSending: "Invio in corso — in attesa della conferma della rete…",
     pactSeed: "wallet del seed Pact",
     pactSeedHint:
       "Questa coin funziona senza nodo: il suo wallet vive sul tuo seed Pact, sincronizzato dai server Electrum — nessun nodo richiesto. Invio, ricezione e cronologia sono proprio qui.",
@@ -570,6 +605,19 @@ export const it: Bundle = {
     activityPending: "in attesa",
     activitySent: "Inviato",
     activityReceived: "Ricevuto",
+    activityWhat: "Cosa",
+    activityAmountPlain: "Importo",
+    activityFeeIn: "Commissione ({gas})",
+    activityWith: "Da / a",
+    activitySwapLock: "Bloccato per uno swap",
+    activitySwapClaim: "Ricevuto da uno swap",
+    activitySwapRefund: "Rimborsato da uno swap",
+    activitySwapIn: "Dal contratto di swap",
+    activityApprove: "Autorizzazione per lo swap",
+    activityCall: "Chiamata a un contratto",
+    activityFailed: "non riuscita",
+    activityNoIndex: "Nessuno degli indirizzi di rete configurati per {sym} conserva una cronologia delle transazioni, quindi qui non c'è nulla da mostrare. Saldi e swap non ne hanno bisogno.",
+    activitySource: "Questo elenco proviene da un solo indirizzo di rete ed è a titolo informativo. Saldi e swap vengono verificati su più indirizzi.",
     bump: "Accelera",
     bumpHint: "Paga una commissione più alta perché questa transazione in attesa si confermi prima (RBF).",
     bumpTitle: "Aumenta la commissione ({sym})",
@@ -641,6 +689,8 @@ export const it: Bundle = {
   relays: {
     title: "Rete",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Indirizzi di rete per {coin}: fino a tre gestiscono il traffico, gli altri sono riserve. Lo stato è osservato solo dal traffico reale; una riserva non viene contattata finché non serve.",
     serversSubtitle: "Server Electrum per {coin} — il server del portafoglio, le viste attive e le riserve fredde. Lo stato è osservato solo dal traffico reale; i server di riserva non vengono mai contattati finché non promossi.",
     healthyCount: "{healthy} / {total} sani",
     roleWallet: "portafoglio",
@@ -717,6 +767,7 @@ export const it: Bundle = {
       youLocked: "hai bloccato",
       theyLocked: "hanno bloccato",
       funding: "Funding",
+      contract: "Contratto di swap",
       received: "Ricevuto",
       refunded: "Rimborsato",
       pending: "non ancora on-chain",
@@ -734,11 +785,16 @@ export const it: Bundle = {
     total: "Commissioni totali: circa {give} + {get}",
     details: "Mostra dettagli",
     hideDetails: "Nascondi dettagli",
+    accountSide: "{sym} · pagato in {coin}",
   },
   funds: {
     checking: "Verifica dei fondi…",
     insufficient:
       "{sym} insufficienti per finanziare questo swap — servono ~{need} {sym} (importo + fee di funding), il wallet ne ha {have} {sym}.",
+    gasNote:
+      "Le commissioni di rete sul lato {sym} si pagano in {gas} dal tuo wallet (ha {have} {gas}).",
+    gasShort:
+      "{gas} insufficienti per scambiare {sym}: uno swap richiede che il tuo wallet contenga circa {need} {gas} per le commissioni di rete, e ha {have} {gas}. Invia prima dei {gas} al tuo indirizzo {sym}.",
   },
   wizard: {
     back: "Indietro",

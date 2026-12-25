@@ -1,5 +1,5 @@
 import type { Swap } from "../api/types";
-import { asset } from "../format";
+import { asset, symbolFor } from "../format";
 import { tr } from "../i18n";
 
 /** The notification-worthy event kinds (issue #55) — 1:1 with the NotifyPrefs
@@ -67,8 +67,8 @@ export function milestone(s: Swap): { rank: number; event: NotifyEvent | null } 
 // module mirror rather than the useT() hook.
 export function narrate(s: Swap): string {
   if (s.settlement_loss) return tr("settlement.loss");
-  const a = asset(s.chain_a).toUpperCase();
-  const b = asset(s.chain_b).toUpperCase();
+  const a = symbolFor(asset(s.chain_a));
+  const b = symbolFor(asset(s.chain_b));
   const t1 = new Date(s.t1 * 1000).toLocaleTimeString();
   const t2 = new Date(s.t2 * 1000).toLocaleTimeString();
   const maker = s.role === "initiator";

@@ -58,6 +58,7 @@ export const ru: Bundle = {
     pricePlaceholder: "цена за единицу",
     balance: "Баланс: {amt} {sym}",
     balanceLoading: "Баланс: …",
+    tooManyDecimals: "У {sym} не больше {n} знаков после запятой.",
     noCoins: "Монеты не настроены",
     legDown: "Одна из этих монет не подключена — проверьте её в Настройки → Монеты перед размещением.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const ru: Bundle = {
     coinUnconfigured: "{name} — не настроено",
     viaNode: "узел RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "сетевой эндпоинт",
+    coinOkPlain: "{name} — подключено · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Реле Nostr — подключено {up}/{total}",
     relaysDown: "Реле Nostr — ни одно из {total} не подключено",
@@ -389,6 +392,7 @@ export const ru: Bundle = {
     noPairs: "Нет доступных пар.",
     notSetUp: "Не настроено",
     connectedTip: "Подключено · вершина {tip}",
+    connectedPlain: "Подключено",
     connError: "Ошибка соединения",
     setUp: "Настроить",
     editConnection: "Изменить соединение",
@@ -416,6 +420,23 @@ export const ru: Bundle = {
     checking: "Проверка узла…",
     genesisOk: "Генезис совпал — это правильная цепочка",
     genesisDetail: "высота вершины {tip} · генезис {hash}…",
+    endpointOk: "Сеть правильная — токен и контракт свопа на месте",
+    endpointDetail: "блок {tip}",
+    setupIntroAccount:
+      "{sym} — это токен: доступ к нему идёт через публичный адрес его сети, без узла и без настройки кошелька. Ваш кошелёк {sym} — это один адрес на вашем сиде Pact. Сетевые комиссии там платятся в {gas}, поэтому на том же адресе нужно и немного {gas}. Перед любым сохранением адрес проверяется: он должен обслуживать правильную сеть и знать токен.",
+    endpointUrlsLabel: "Сетевой адрес (по одному в строке)",
+    endpointUrlsHelp:
+      "Начинается с https:// (или http:// для своего узла). Добавьте несколько адресов от разных операторов: до трёх делят работу между собой, остальные — резервные и подключаются, когда один из них отказывает.",
+    endpointNeedUrl: "Введите хотя бы один сетевой адрес (https://…).",
+    endpointBadUrl: "Сетевой адрес должен начинаться с http:// или https:// — получено: {url}",
+    validateEndpoint: "Проверить адрес",
+    capContract: "Контракт токена",
+    capContractTip:
+      "{sym} блокируется в контракте в своей сети на время свопа. Торгуется против монет, которые могут обеспечить свою сторону Стандартным свопом.",
+    connEndpointLocal: "Эндпоинт (локальный)",
+    connEndpointRemote: "Эндпоинт (публичный)",
+    connEndpointTip:
+      "Доступ через HTTP-адрес сети. Кошелёк — это один адрес на вашем сиде Pact.",
     genesisBad: "Отклонено — не сохраняется",
     errorShort: "ошибка",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const ru: Bundle = {
     walletDefaultHint:
       "Для этой монеты кошелёк не задан, поэтому RPC используют кошелёк узла по умолчанию. Задайте его в Настройки → Монеты, чтобы привязать каждый вызов к конкретному кошельку.",
     balanceLabel: "Баланс {symbol}",
+    accountSeedHint:
+      "Ваш кошелёк {sym} — это один адрес, выведенный из вашего сида Pact. Восстановление сида восстанавливает и его.",
+    gasLine: "{amt} {gas} на комиссии",
+    gasTip:
+      "Сетевые комиссии за {sym} платятся в {gas} с того же адреса. Для свопа на адресе должно быть около {need} {gas}; на деле своп стоит намного меньше.",
+    gasShortTip:
+      "Недостаточно {gas} для торговли {sym}: для свопа на адресе должно быть около {need} {gas} на сетевые комиссии. Отправьте {gas} на адрес этого кошелька (Получить).",
+    sendGas: "Отправить {gas}",
+    receiveIntroAccount:
+      "Это ваш единственный адрес {sym}. Он не меняется. {gas} для оплаты сетевых комиссий приходит на тот же адрес.",
+    accountFee: "Расчётная сетевая комиссия: ~{fee} {gas}, оплачивается из {gas} этого кошелька.",
+    accountNoGas:
+      "В этом кошельке слишком мало {gas}, чтобы оплатить перевод {sym}. Сначала пополните {gas}.",
+    accountSending: "Отправка — ждём подтверждения сети…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "кошелёк на сиде Pact",
     pactSeedHint:
@@ -572,6 +607,19 @@ export const ru: Bundle = {
     activityPending: "в ожидании",
     activitySent: "Отправлено",
     activityReceived: "Получено",
+    activityWhat: "Что",
+    activityAmountPlain: "Сумма",
+    activityFeeIn: "Комиссия ({gas})",
+    activityWith: "От / кому",
+    activitySwapLock: "Заблокировано для свопа",
+    activitySwapClaim: "Получено из свопа",
+    activitySwapRefund: "Возвращено из свопа",
+    activitySwapIn: "От контракта свопа",
+    activityApprove: "Разрешение для свопа",
+    activityCall: "Вызов контракта",
+    activityFailed: "не удалось",
+    activityNoIndex: "Ни один из сетевых адресов, настроенных для {sym}, не хранит историю транзакций, поэтому здесь нечего показать. Балансам и свопам она не нужна.",
+    activitySource: "Этот список получен с одного сетевого адреса и служит только для информации. Балансы и свопы проверяются по нескольким.",
     bump: "Ускорить",
     bumpHint: "Заплатите более высокую комиссию, чтобы эта ожидающая транзакция подтвердилась быстрее (RBF).",
     bumpTitle: "Повысить комиссию ({sym})",
@@ -643,6 +691,8 @@ export const ru: Bundle = {
   relays: {
     title: "Сеть",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Сетевые адреса для {coin}: до трёх обслуживают трафик, остальные — резервные. Состояние наблюдается только по реальному трафику; резервный адрес не опрашивается, пока не понадобится.",
     serversSubtitle: "Серверы Electrum для {coin} — сервер кошелька, активные обзоры и холодный резерв. Состояние наблюдается только по реальному трафику; резервные серверы не опрашиваются, пока не будут задействованы.",
     healthyCount: "{healthy} / {total} исправны",
     roleWallet: "кошелёк",
@@ -719,6 +769,7 @@ export const ru: Bundle = {
       youLocked: "вы заблокировали",
       theyLocked: "они заблокировали",
       funding: "Фандинг",
+      contract: "Контракт свопа",
       received: "Получено",
       refunded: "Возвращено",
       pending: "ещё не on-chain",
@@ -736,11 +787,16 @@ export const ru: Bundle = {
     total: "Комиссии всего: около {give} + {get}",
     details: "Показать подробности",
     hideDetails: "Скрыть подробности",
+    accountSide: "{sym} · оплата в {coin}",
   },
   funds: {
     checking: "Проверка средств…",
     insufficient:
       "Недостаточно {sym} для финансирования этого свопа — нужно ~{need} {sym} (объём + комиссия фандинга), в кошельке {have} {sym}.",
+    gasNote:
+      "Сетевые комиссии на стороне {sym} платятся в {gas} из вашего кошелька (в нём {have} {gas}).",
+    gasShort:
+      "Недостаточно {gas} для торговли {sym}: для свопа в вашем кошельке должно быть около {need} {gas} на сетевые комиссии, а в нём {have} {gas}. Сначала отправьте {gas} на ваш адрес {sym}.",
   },
   wizard: {
     back: "Назад",

@@ -17,7 +17,7 @@ import { useDenom } from "../denom";
 import { useFx } from "../fx";
 import CounterpartyTag from "../components/CounterpartyTag";
 import FeePreview from "../components/FeePreview";
-import InsufficientFunds from "../components/InsufficientFunds";
+import InsufficientFunds, { GasNotice, gasShort } from "../components/InsufficientFunds";
 import { assessLockFunds } from "../api/tauri";
 import { ago, baseQuote, denomLabel, fmtBare, fmtCash, fmtDenom, hours, offerCash } from "../format";
 import { C } from "../theme";
@@ -34,7 +34,7 @@ export type ConfirmTake = (b: OfferBody, ctx?: TakeCtx) => Promise<boolean>;
 /** Returns `confirmTake(body, ctx?)`: opens the shared summary dialog and
  *  resolves to the user's decision. Callers do the actual RPC. */
 export function useTakeConfirm(): ConfirmTake {
-  const { symOf } = useApp();
+  const { symOf, coins } = useApp();
   const { get } = useContacts();
   const { denom } = useDenom();
   const { enabled: fxOn, rateOf } = useFx();
@@ -48,8 +48,8 @@ export function useTakeConfirm(): ConfirmTake {
       const { quote } = baseQuote(b.give_asset, b.get_asset);
       const leg = (sats: number, coin: string) =>
         coin === quote
-          ? `${fmtDenom(sats, denom)} ${denomLabel(coin, symOf(coin), denom)}`
-          : `${fmtBare(sats)} ${symOf(coin)}`;
+          ? `${fmtDenom(sats, denom, coin)} ${denomLabel(coin, symOf(coin), denom)}`
+          : `${fmtBare(sats, coin)} ${symOf(coin)}`;
 
       // From the taker's perspective: you give what the maker WANTS (get_*),
       // and you receive what the maker OFFERS (give_*).
@@ -88,7 +88,7 @@ export function useTakeConfirm(): ConfirmTake {
         title: t("takeConfirm.title"),
         wide: true,
         confirmLabel: t("takeConfirm.confirm"),
-        confirmDisabled: funds ? !funds.ok : false,
+        confirmDisabled: (funds ? !funds.ok : false) || !!gasShort(coins, b.give_asset, b.get_asset),
         body: (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
             {/* Who you'd trade with. */}
@@ -158,11 +158,12 @@ export function useTakeConfirm(): ConfirmTake {
             {/* Network-cost summary — taker-perspective legs (you fund the coin
                 you give, redeem the coin you get). Corkboard charges nothing. */}
             <FeePreview giveCoin={b.get_asset} getCoin={b.give_asset} />
+            <GasNotice pair={[b.give_asset, b.get_asset]} />
             <InsufficientFunds check={funds} />
           </Box>
         ),
       });
     },
-    [confirm, symOf, denom, fxOn, rateOf, t, get],
+    [confirm, symOf, coins, denom, fxOn, rateOf, t, get],
   );
 }

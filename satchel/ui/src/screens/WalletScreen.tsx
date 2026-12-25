@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
 import { useApp, type Bal } from "../AppContext";
-import { fmtBare } from "../format";
+import { fmtBare, fmtNative, fmtNativeBare } from "../format";
 import { useNavigate } from "../ui/nav";
 import { useT } from "../i18n";
 import { EmptyState } from "../components/StatusViews";
 import CoinGlyph from "../components/CoinGlyph";
 import { ActivityDialog, ReceiveDialog, SendDialog } from "../dialogs/WalletActions";
+import { AccountActivityDialog } from "../dialogs/AccountActivity";
+import { AccountSendDialog } from "../dialogs/AccountSend";
 import { C } from "../theme";
 import type { CoinInfo } from "../api/types";
 
@@ -107,7 +109,10 @@ function WalletCard({
   onChanged: () => void | Promise<void>;
 }) {
   const t = useT();
-  const [dialog, setDialog] = useState<null | "receive" | "send" | "activity">(null);
+  const [dialog, setDialog] = useState<null | "receive" | "send" | "sendGas" | "activity">(null);
+  // A token on a contract chain (USDT on TRON): one address from the seed,
+  // and a second balance - the chain's own coin, which pays every fee.
+  const account = c.kind === "account";
   // Degraded, not dead (issue #98/#100): the coin still works off healthy
   // servers, but the wallet-home server is down (balance may be stale,
   // sends fall over to views) or a minority of the fleet is down.
@@ -148,7 +153,13 @@ function WalletCard({
             )}
           </Typography>
           <Typography sx={{ color: "text.secondary", fontFamily: C.mono, fontSize: 12 }}>{c.symbol}</Typography>
-          {c.nodeless ? (
+          {account ? (
+            <Tooltip title={t("wallets.accountSeedHint", { sym: c.symbol })}>
+              <Typography sx={{ color: "success.main", fontFamily: C.mono, fontSize: 11 }}>
+                {t("wallets.pactSeed")}
+              </Typography>
+            </Tooltip>
+          ) : c.nodeless ? (
             <Tooltip title={t("wallets.pactSeedHint")}>
               <Typography sx={{ color: "success.main", fontFamily: C.mono, fontSize: 11 }}>
                 {t("wallets.pactSeed")}
@@ -212,8 +223,35 @@ function WalletCard({
                 fontVariantNumeric: "tabular-nums",
               }}
             >
-              {`${fmtBare(bal.pendingSat)} ${t("wallets.activityPending")}`}
+              {`${fmtBare(bal.pendingSat, c.id)} ${t("wallets.activityPending")}`}
             </Typography>
+          )}
+          {account && c.gas_balance != null && (
+            // The fee coin. A plain fact while it covers a swap; amber, with
+            // what a swap asks for, when it does not.
+            <Tooltip
+              title={t(c.gas_ready === false ? "wallets.gasShortTip" : "wallets.gasTip", {
+                sym: c.symbol,
+                gas: c.gas_symbol ?? "",
+                need: fmtNative(c.gas_reserve ?? 0, c.gas_decimals),
+              })}
+            >
+              <Typography
+                sx={{
+                  fontFamily: C.mono,
+                  fontSize: 11.5,
+                  mt: 0.25,
+                  whiteSpace: "nowrap",
+                  color: c.gas_ready === false ? "warning.main" : "text.secondary",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {t("wallets.gasLine", {
+                  amt: fmtNativeBare(c.gas_balance, c.gas_decimals),
+                  gas: c.gas_symbol ?? "",
+                })}
+              </Typography>
+            </Tooltip>
           )}
         </Box>
       </CardContent>
@@ -225,7 +263,12 @@ function WalletCard({
           <Button size="small" variant="outlined" onClick={() => setDialog("send")}>
             {t("wallets.send")}
           </Button>
-          {c.nodeless && (
+          {account && (
+            <Button size="small" variant="outlined" onClick={() => setDialog("sendGas")}>
+              {t("wallets.sendGas", { gas: c.gas_symbol ?? "" })}
+            </Button>
+          )}
+          {(c.nodeless || account) && (
             <Button size="small" color="inherit" onClick={() => setDialog("activity")}>
               {t("wallets.activity")}
             </Button>
@@ -233,7 +276,16 @@ function WalletCard({
         </Stack>
       </CardContent>
       {dialog === "receive" && <ReceiveDialog coin={c} onClose={() => setDialog(null)} />}
-      {dialog === "send" && (
+      {(dialog === "send" || dialog === "sendGas") && account && (
+        <AccountSendDialog
+          coin={c}
+          asset={dialog === "send" ? "token" : "gas"}
+          balance={bal?.sat}
+          onClose={() => setDialog(null)}
+          onSent={onChanged}
+        />
+      )}
+      {dialog === "send" && !account && (
         <SendDialog
           coin={c}
           balanceSat={bal?.sat}
@@ -241,7 +293,10 @@ function WalletCard({
           onSent={onChanged}
         />
       )}
-      {dialog === "activity" && <ActivityDialog coin={c} onClose={() => setDialog(null)} />}
+      {dialog === "activity" && !account && <ActivityDialog coin={c} onClose={() => setDialog(null)} />}
+      {dialog === "activity" && account && (
+        <AccountActivityDialog coin={c} onClose={() => setDialog(null)} />
+      )}
     </Card>
   );
 }

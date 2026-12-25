@@ -331,11 +331,19 @@ class Harness:
     """
 
     def __init__(self, workdir=None, keep=False, with_ltc=False, pocx_rest=False,
-                 btc_rest=False, use_cache=False):
+                 btc_rest=False, use_cache=False, btc_wall_clock=False):
         import tempfile
         self.workdir = workdir or tempfile.mkdtemp(prefix="pact-regtest-")
         self.keep = keep
         self.use_cache = use_cache
+        # btc_wall_clock: start the BTC node on the real wall clock instead of
+        # the shared mock clock. PoCX forging auto-advances mocktime, so the
+        # shared clock sits HOURS ahead of wall time on a cached stack — fine
+        # between two bitcoind-style chains, but a leg on a chain with no
+        # mocktime (TRON, tests/usdt_tron.py) lives on the wall clock, and
+        # both legs' timelocks are absolute. The two nodes then run on
+        # different clocks: a scenario using this must not rely on PoCX.
+        self.btc_wall_clock = btc_wall_clock
         # pocx_rest: nodeless/electrs stacks need the PoCX node on the regtest
         # DEFAULT RPC port with REST on (bindex hardcodes :18443 — see
         # POCX_REST_RPC_PORT). Everything else is unchanged.
@@ -390,9 +398,15 @@ class Harness:
             runtime_args = [f"-mocktime={now}"]
         else:
             now = int(time.time())
+        btc_now, btc_args = now, runtime_args
+        if self.btc_wall_clock and self.use_cache:
+            # The BTC cache tip is stamped at cache-build wall time (no
+            # auto-advance on this chain), so the wall clock is past it.
+            btc_now = max(int(time.time()), cache_tips["btc"] + 1)
+            btc_args = [f"-mocktime={btc_now}"]
         self.pocx.start(runtime_args=runtime_args)
         print(f"[harness] pocx node up (rpc :{self.pocx.rpc_port})")
-        self.btc.start(runtime_args=runtime_args)
+        self.btc.start(runtime_args=btc_args)
         print(f"[harness] btc node up (rpc :{self.btc.rpc_port})")
         if self.ltc:
             self.ltc.start()
@@ -401,7 +415,7 @@ class Harness:
         # PoCX regtest forging needs mocktime to mine without real delays;
         # keep all chains on the same mock clock so CLTV timelocks line up.
         self.pocx.set_mocktime(now)
-        self.btc.set_mocktime(now)
+        self.btc.set_mocktime(btc_now)
         if self.ltc:
             self.ltc.set_mocktime(now)
 

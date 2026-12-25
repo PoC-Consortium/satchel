@@ -15,7 +15,7 @@ unauthenticated `GET /health`), loopback-only:
 pactd [--data-dir <DIR>] [--coins-dir <DIR>] [--coin <id>=<url[,url]> ...]
       [--coin-config-file <FILE> [--delete-coin-config-file]]
       [--coin-confs <id>=<N> ...] [--listen <addr:port>] [--network <net>]
-      [--board-url <url[,url]>] [--nostr-relay <wss://…[,…]>] [--auto-fund]
+      [--board-url <url[,url]>] [--nostr-relay <wss://…[,…]>] [--manual-fund]
       [--tick-secs <s>] [--once] [--auto-init] [--merchants]
 ```
 
@@ -36,7 +36,7 @@ on any chain until a backend is attached.
 | `--network` | string | `regtest` | One of `regtest`, `testnet`, `mainnet`. |
 | `--board-url` | string | none | Corkboard base URL(s), comma-separated (the HTTP transport). |
 | `--nostr-relay` | string | none | Nostr relay `wss://…` URL(s), comma-separated. Runs **alongside** any `--board-url`; empty or absent disables it. |
-| `--auto-fund` | flag | false | Auto-fund our leg of swaps (the engine mechanism). The standalone CLI flag is opt-in; **Satchel always launches `pactd` with it on**. v2 (adaptor) swaps auto-fund regardless via the autopilot. The end-to-end harness uses this flag to drive manual-vs-auto funding. |
+| `--manual-fund` | flag | false | A test and command-line switch. Without it `pactd` locks our leg of every agreed swap by itself. With it, a standard (HTLC) swap between two Bitcoin-family coins waits for the `fund` command, which the end-to-end harness uses to step through a swap and break it between steps. Adaptor swaps and swaps with a token leg (USDT) always lock by themselves, whatever this says. Satchel never passes it. |
 | `--tick-secs` | u64 | `30` | Scheduler interval in seconds; `0` disables the background loop entirely. |
 | `--once` | flag | false | Run a single scheduler pass (`sync_board` + `tick`), print the resulting events as JSON, and exit. Exit code is `1` if any event has `action == "error"`. |
 | `--auto-init` | flag | false | Create the seed + state on first run (flat layout). No-op if a seed already exists. If `PACT_PASSPHRASE` is set, the new seed is encrypted under it. |
@@ -51,12 +51,13 @@ on any chain until a backend is attached.
 > routable address to share a daemon — it will refuse to start. The RPC has no
 > remote-access model; see the chapter *Architecture & Trust Boundaries*.
 
-> **Note** — The standalone `--auto-fund` flag is opt-in (off by default), but
-> **Satchel always launches `pactd` with it on** — auto-funding is the single,
-> always-on behaviour for app users. It is safe as a default because offers are
-> one-shot: a taken offer cannot be re-taken, so a maker's exposure is bounded by
-> the size of the offers they posted. (v2 adaptor swaps auto-fund regardless, via
-> the autopilot.)
+> **Note** — Locking is automatic: once a swap is agreed, `pactd` locks our
+> leg by itself. That is safe as a default because offers are one-shot: a taken
+> offer cannot be re-taken, so a maker's exposure is bounded by the size of the
+> offers they posted. What it can cost is time: a counterparty who then never
+> locks leaves our coins waiting for the refund timelock. `--manual-fund` is not
+> a way around that for users; it exists so tests can choose the moment of the
+> lock, and it applies to standard swaps between Bitcoin-family coins only.
 
 ## The data-dir lock and machine identity
 

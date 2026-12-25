@@ -30,6 +30,9 @@ Each card also tells you **where that coin's wallet lives**:
   same recovery phrase), and the servers only supply chain data. They never
   see your keys.
 
+> A token wallet such as **USDT on TRON** looks different: one address, and
+> fees paid in a second coin. See the chapter *USDT on TRON*.
+
 ## Send, Receive and Activity
 
 Every card carries **Receive** (a fresh address each time — old ones keep

@@ -79,7 +79,7 @@ def electrum_coin(coin_id, servers, confirmations):
 
 
 def write_satchel_json(net_dir, coins, board_urls, nostr_relays, listen_port,
-                       tick_secs, auto_fund=True, ui_extra=None,
+                       tick_secs, ui_extra=None,
                        omit_relays_key=False):
     """Write <net_dir>/satchel.json, UTF-8 WITHOUT BOM. omit_relays_key: leave
     `nostr_relays` out entirely so the container-level serde default fills the
@@ -92,14 +92,11 @@ def write_satchel_json(net_dir, coins, board_urls, nostr_relays, listen_port,
         "board_urls": board_urls,
         "nostr_relays": nostr_relays,
         "listen": f"127.0.0.1:{listen_port}",
-        "auto_fund": auto_fund,
         "tick_secs": tick_secs,
         "ui": ui,
     }
     if omit_relays_key:
         del cfg["nostr_relays"]
-    if not auto_fund:
-        del cfg["auto_fund"]
     os.makedirs(net_dir, exist_ok=True)
     path = os.path.join(net_dir, "satchel.json")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:  # no BOM
@@ -164,6 +161,17 @@ def build_satchel_exe():
     if not os.path.exists(exe):
         raise RuntimeError(f"satchel binary not found at {exe}")
     return exe
+
+
+def account_coin(coin_id, endpoints):
+    """An account coin (USDT on TRON): `endpoints` is the comma-separated list
+    of network addresses, as the coin-setup UI saves it."""
+    return {
+        "coin_id": coin_id,
+        "chain_data": endpoints,
+        "funding_wallet": "account",
+        "extra_backends": endpoints.split(","),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -255,7 +263,7 @@ def _pids_on_port(port):
     pids = set()
     if IS_WINDOWS:
         out = subprocess.run(["netstat", "-ano", "-p", "TCP"],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.splitlines():
             parts = line.split()
             if (len(parts) >= 5 and parts[0] == "TCP"
@@ -266,7 +274,7 @@ def _pids_on_port(port):
                     pass
     else:
         out = subprocess.run(["lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN"],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.split():
             try:
                 pids.add(int(line))
@@ -303,7 +311,7 @@ def kill_orphan_drivers(cmdline_marker=r"-m play(\s|$)"):
               "Where-Object { $_.CommandLine -and $_.CommandLine -match '%s' } | "
               "Select-Object -ExpandProperty ProcessId" % cmdline_marker)
         out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.split():
             try:
                 pid = int(line)
@@ -313,7 +321,7 @@ def kill_orphan_drivers(cmdline_marker=r"-m play(\s|$)"):
                 kill_pid_tree(pid)
     else:
         out = subprocess.run(["pgrep", "-f", cmdline_marker],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, errors="replace").stdout
         for line in out.split():
             try:
                 pid = int(line)

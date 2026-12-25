@@ -61,6 +61,7 @@ jobs:
             corkboard
             pact-proto
             crier
+            account-leg
       - name: System deps
         run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libssl-dev
       - name: Audit Rust dependencies (merge gate)
@@ -95,6 +96,19 @@ jobs:
         run: cargo test --locked --manifest-path brand/Cargo.toml
       - name: Test coin packs
         run: cargo test --locked --manifest-path coin-packs/Cargo.toml
+      # The account-coins feature (USDT-TRON) is off by default, so the steps
+      # above never compile it. Gate BOTH configs: the default build must stay
+      # byte-identical, and the feature build + the account-leg adapter crate
+      # must stay green. account-leg is intentionally never rustfmt'd (so it is
+      # absent from the fmt job); clippy + tests still apply.
+      - name: Clippy the account-coins feature (deny warnings)
+        run: cargo clippy --locked --manifest-path pact/Cargo.toml -p libswap -p pactd --features account-coins --all-targets -- -D warnings
+      - name: Test the account-coins feature (libswap + pactd)
+        run: cargo test --locked --manifest-path pact/Cargo.toml -p libswap -p pactd --features account-coins
+      - name: Clippy + test the account-leg adapter crate
+        run: |
+          cargo clippy --locked --manifest-path account-leg/Cargo.toml --all-targets -- -D warnings
+          cargo test --locked --manifest-path account-leg/Cargo.toml
 
   app:
     name: Satchel app (clippy + build + tests)
@@ -130,7 +144,8 @@ jobs:
           npm run build
       - name: Build + stage sidecars
         run: |
-          cargo build --locked --manifest-path pact/Cargo.toml -p pactd -p pact-cli
+          # The app ships the daemon with account coins (USDT on TRON) built in.
+          cargo build --locked --manifest-path pact/Cargo.toml -p pactd -p pact-cli --features pactd/account-coins
           mkdir -p satchel/binaries
           cp pact/target/debug/pactd    satchel/binaries/pactd-x86_64-unknown-linux-gnu
           cp pact/target/debug/pact-cli satchel/binaries/pact-cli-x86_64-unknown-linux-gnu

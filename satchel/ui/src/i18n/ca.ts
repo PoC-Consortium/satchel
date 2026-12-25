@@ -58,6 +58,7 @@ export const ca: Bundle = {
     pricePlaceholder: "preu unitari",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "{sym} té com a màxim {n} decimals.",
     noCoins: "No hi ha cap moneda configurada",
     legDown: "Una d'aquestes monedes no està connectada — revisa-la a Configuració → Monedes abans de publicar.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const ca: Bundle = {
     coinUnconfigured: "{name} — no configurat",
     viaNode: "node RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "punt d'accés de xarxa",
+    coinOkPlain: "{name} — connectat · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relés Nostr — {up}/{total} connectats",
     relaysDown: "Relés Nostr — cap de {total} connectat",
@@ -389,6 +392,7 @@ export const ca: Bundle = {
     noPairs: "No hi ha cap parell disponible.",
     notSetUp: "No configurat",
     connectedTip: "Connectat · cim {tip}",
+    connectedPlain: "Connectat",
     connError: "Error de connexió",
     setUp: "Configura",
     editConnection: "Edita la connexió",
@@ -416,6 +420,23 @@ export const ca: Bundle = {
     checking: "Comprovant el node…",
     genesisOk: "Gènesi coincident — aquesta és la cadena correcta",
     genesisDetail: "alçada del cim {tip} · gènesi {hash}…",
+    endpointOk: "Xarxa correcta — el token i el contracte d'intercanvi hi són",
+    endpointDetail: "bloc {tip}",
+    setupIntroAccount:
+      "{sym} és un token: s'hi arriba a través d'una adreça pública de la seva xarxa, sense cap node ni cap cartera per configurar. La teva cartera {sym} és una sola adreça de la teva llavor Pact. Allà les comissions de xarxa es paguen en {gas}, de manera que la mateixa adreça també necessita una mica de {gas}. Abans de desar res, es comprova l'adreça: ha de servir la xarxa correcta i conèixer el token.",
+    endpointUrlsLabel: "Adreça de xarxa (una per línia)",
+    endpointUrlsHelp:
+      "Comença per https:// (o http:// per al teu propi node). Afegeix-ne diverses, gestionades per operadors diferents: fins a tres es reparteixen la feina, la resta són reserves que entren en joc quan una falla.",
+    endpointNeedUrl: "Introdueix almenys una adreça de xarxa (https://…).",
+    endpointBadUrl: "Una adreça de xarxa ha de començar per http:// o https:// — s'ha rebut: {url}",
+    validateEndpoint: "Comprova l'adreça",
+    capContract: "Contracte de token",
+    capContractTip:
+      "{sym} es bloqueja en un contracte a la seva pròpia xarxa mentre dura un intercanvi. S'intercanvia amb monedes que poden garantir la seva part amb un intercanvi Estàndard.",
+    connEndpointLocal: "Punt d'accés (local)",
+    connEndpointRemote: "Punt d'accés (públic)",
+    connEndpointTip:
+      "S'hi arriba a través de l'adreça HTTP de la xarxa. La cartera és una sola adreça de la teva llavor Pact.",
     genesisBad: "Rebutjat — no es desa",
     errorShort: "error",
     // Structured connection form (CoinSetup v2).
@@ -508,6 +529,20 @@ export const ca: Bundle = {
     walletDefaultHint:
       "No hi ha cap cartera definida per a aquesta moneda, així que els RPC fan servir la cartera per defecte del node. Defineix-ne una a Configuració → Monedes per limitar cada crida a una cartera concreta.",
     balanceLabel: "saldo {symbol}",
+    accountSeedHint:
+      "La teva cartera {sym} és una sola adreça derivada de la teva llavor Pact. Restaurar la llavor la restaura.",
+    gasLine: "{amt} {gas} per a comissions",
+    gasTip:
+      "Les comissions de xarxa de {sym} es paguen en {gas} des de la mateixa adreça. Un intercanvi demana que l'adreça tingui uns {need} {gas}; el que costa realment un intercanvi és molt menys.",
+    gasShortTip:
+      "No hi ha prou {gas} per operar amb {sym}: un intercanvi demana que l'adreça tingui uns {need} {gas} per a les comissions de xarxa. Envia {gas} a l'adreça d'aquesta cartera (Rep).",
+    sendGas: "Envia {gas}",
+    receiveIntroAccount:
+      "Aquesta és la teva única adreça {sym}. No canvia. Els {gas} que paguen les comissions de xarxa es reben a la mateixa adreça.",
+    accountFee: "Comissió de xarxa estimada: ~{fee} {gas}, pagada amb els {gas} d'aquesta cartera.",
+    accountNoGas:
+      "Aquesta cartera té massa pocs {gas} per pagar una transferència de {sym}. Primer afegeix-hi {gas}.",
+    accountSending: "S'està enviant — esperant que la xarxa ho confirmi…",
     pactSeed: "cartera de llavor Pact",
     pactSeedHint:
       "Aquesta moneda funciona sense node: la seva cartera viu a la teva llavor Pact, sincronitzada des de servidors Electrum — no cal cap node. Enviar, rebre i l'historial són aquí mateix.",
@@ -572,6 +607,19 @@ export const ca: Bundle = {
     activityPending: "pendent",
     activitySent: "Enviat",
     activityReceived: "Rebut",
+    activityWhat: "Què",
+    activityAmountPlain: "Import",
+    activityFeeIn: "Comissió ({gas})",
+    activityWith: "De / a",
+    activitySwapLock: "Bloquejat per a un intercanvi",
+    activitySwapClaim: "Rebut d'un intercanvi",
+    activitySwapRefund: "Reemborsat d'un intercanvi",
+    activitySwapIn: "Del contracte d'intercanvi",
+    activityApprove: "Autorització d'intercanvi",
+    activityCall: "Crida a un contracte",
+    activityFailed: "ha fallat",
+    activityNoIndex: "Cap de les adreces de xarxa configurades per a {sym} conserva un historial de transaccions, de manera que aquí no hi ha res a mostrar. Els saldos i els intercanvis no en necessiten.",
+    activitySource: "Aquesta llista prové d'una sola adreça de xarxa i és informativa. Els saldos i els intercanvis es comproven amb diverses.",
     bump: "Accelera",
     bumpHint:
       "Paga una comissió més alta perquè aquesta transacció pendent es confirmi abans (RBF).",
@@ -645,6 +693,8 @@ export const ca: Bundle = {
   relays: {
     title: "Xarxa",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Adreces de xarxa per a {coin}: fins a tres porten el trànsit, la resta són reserves. La salut s'observa només del trànsit real; una reserva no es contacta fins que cal.",
     serversSubtitle: "Servidors Electrum per a {coin} — el servidor del moneder, les vistes actives i les reserves fredes. La salut s'observa només del trànsit real; els servidors en reserva no es contacten fins que són promoguts.",
     healthyCount: "{healthy} / {total} sans",
     roleWallet: "moneder",
@@ -721,6 +771,7 @@ export const ca: Bundle = {
       youLocked: "tu vas bloquejar",
       theyLocked: "ells van bloquejar",
       funding: "Finançament",
+      contract: "Contracte d'intercanvi",
       received: "Rebut",
       refunded: "Reemborsat",
       pending: "encara no on-chain",
@@ -738,11 +789,16 @@ export const ca: Bundle = {
     total: "Comissions en total: uns {give} + {get}",
     details: "Mostra els detalls",
     hideDetails: "Amaga els detalls",
+    accountSide: "{sym} · es paga en {coin}",
   },
   funds: {
     checking: "Comprovant els fons…",
     insufficient:
       "No hi ha prou {sym} per finançar aquest intercanvi — calen ~{need} {sym} (quantitat + comissió de finançament), la cartera té {have} {sym}.",
+    gasNote:
+      "Les comissions de xarxa del costat de {sym} es paguen en {gas} des de la teva cartera (té {have} {gas}).",
+    gasShort:
+      "No hi ha prou {gas} per operar amb {sym}: un intercanvi demana que la teva cartera tingui uns {need} {gas} per a les comissions de xarxa, i té {have} {gas}. Primer envia {gas} a la teva adreça {sym}.",
   },
   wizard: {
     back: "Enrere",

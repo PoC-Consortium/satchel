@@ -9,6 +9,7 @@
 //! - this crate holds every other coin's values and everything a swap needs
 //!   to know about a coin.
 
+pub mod account;
 pub mod pack;
 
 /// The pack files themselves (shipped packs embedded at compile time).

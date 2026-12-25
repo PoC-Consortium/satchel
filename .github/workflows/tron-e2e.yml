@@ -1,0 +1,251 @@
+# TRON account-leg e2e (Increment 6) — drives the real AccountLeg trait methods
+# (fund → read_lock → claim → read_revealed_preimage → refund → settlement_final)
+# against a LOCAL java-tron node, so the USDT-TRON adapter is validated on a real
+# TVM in CI — not just mocked.
+#
+# The node is `tronbox/tre` (TRON Runtime Environment): a single java-tron with
+# P2P disabled, producing blocks locally from a genesis witness, with pre-funded
+# accounts and the FullNode/Solidity HTTP on :9090. The same image runs locally
+# (`docker run -p 9090:9090 tronbox/tre:dev`) — the 1:1 property the design calls
+# for.
+#
+# Flow: start tre → wait for the HTTP API → take a pre-funded key → deploy
+# PactHtlcTrc20 + MockUsdt via the spike's deployer (it reads TRON_HOST and
+# writes spike/usdt-tron/.nile-state.json) → run the account-leg live tests with
+# `--ignored`, pointed at tre via TRON_GRID_URL. The live tests read the key +
+# state files the deploy step wrote.
+#
+# Everything the Rust side needs (TRON_GRID_URL / TRON_KEY_FILE / TRON_STATE_FILE
+# overrides) is already wired in account-leg/tests/live_nile.rs.
+#
+# A second job runs the CROSS-CHAIN scenarios (pact/harness/tests/usdt_tron.py):
+# complete v1 swaps and refunds between a Bitcoin regtest node and the same tre
+# node, each party on its own pactd built with `account-coins`.
+
+name: TRON e2e
+
+on:
+  # Manual + PR to master + nightly. It is a slower job than the fast CI gate,
+  # so it is a separate workflow (keep it off the required set until it is
+  # green once).
+  #
+  # Two tiers of the cross-chain scenarios (the `plan` job picks the list):
+  #   pull request   the full suite against Bitcoin on an own node, in three
+  #                  parallel slices, plus a smoke set on each other
+  #                  combination (Electrum-only parties; BTCX as the other coin)
+  #   nightly/manual the full suite on every combination
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * *"
+  pull_request:
+    branches: [master]
+    paths:
+      - "account-leg/**"
+      - "pact/**"
+      - "spike/usdt-tron/**"
+      - ".github/workflows/tron-e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The tronbox/tre image both jobs run (the `dev` tag as of 2026-12-22).
+  TRE_DIGEST: sha256:f4332e11df12a9f360639a4546fd046593909630fda48af00b30410c144342f0
+
+jobs:
+  tron-account-leg:
+    name: account-leg live trait tests (local tre node)
+    runs-on: ubuntu-latest
+    env:
+      TRON_HOST: http://127.0.0.1:9090
+      TRON_GRID_URL: http://127.0.0.1:9090
+      # tronbox/tre rejects feeLimit > 1_000_000_000 (1000 TRX); the spike
+      # deployer defaults to Nile's higher cap, so pin it to tre's max here.
+      TRON_FEE_LIMIT: "1000000000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start a local TRON node (tronbox/tre)
+        run: |
+          # Pinned by digest: `dev` is a moving tag, and a silent node update
+          # must not change what these jobs test. To update: pull `dev`, run
+          # the scenarios locally, then put the new digest here.
+          docker run -d --name tre -p 9090:9090 "tronbox/tre:dev@${TRE_DIGEST}"
+          echo "waiting for the FullNode HTTP API on :9090 …"
+          for i in $(seq 1 60); do
+            if curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null 2>&1; then
+              echo "node up after ${i}s"; break
+            fi
+            sleep 2
+          done
+          curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null
+
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+
+      - name: Install the spike deployer deps
+        working-directory: spike/usdt-tron
+        run: npm ci || npm install
+
+      - name: Take a pre-funded key from the node
+        shell: bash
+        run: |
+          # The quickstart/tre images expose their pre-funded test accounts. Try
+          # the admin endpoint; fall back to the documented throwaway quickstart
+          # key (a PUBLISHED private-net key — not a secret, never used on
+          # mainnet). Confirm against your image on the first run.
+          PK=$(curl -fsS http://127.0.0.1:9090/admin/accounts-json 2>/dev/null \
+               | python3 -c 'import sys,json; d=json.load(sys.stdin); print((d.get("privateKeys") or d.get("more",{}).get("privateKeys") or [""])[0])' 2>/dev/null || true)
+          if [ -z "$PK" ]; then
+            PK=da146374a75310b9666e834ee4ad0866d6f4035967bfc76217c5a495fff9f0d0
+            echo "admin accounts endpoint not available; using the documented quickstart key"
+          fi
+          printf '{"privateKey":"0x%s"}\n' "${PK#0x}" > spike/usdt-tron/.nile-key.json
+          echo "wrote spike/usdt-tron/.nile-key.json (funded key)"
+
+      - name: Deploy PactHtlcTrc20 + MockUsdt and run the JS swap
+        working-directory: spike/usdt-tron
+        # Reads TRON_HOST + .nile-key.json, compiles TVM-safe (istanbul),
+        # deploys, writes .nile-state.json {usdt, htlc}, and exercises the
+        # approve → newSwap → claim JS path as a first e2e signal.
+        run: node test/nile.live.mjs
+
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: account-leg
+
+      - name: Run the account-leg live trait tests against tre
+        # The same tests that run against Nile (now endpoint-parameterized):
+        # fund / claim / refund through the SwapLeg trait on a real TVM.
+        # Single-threaded: the two tests share the funded key, and identical
+        # setup txs (token mint) in the same ref-block window would collide on a
+        # fast deterministic node; the mint helper also retries across a block.
+        run: cargo test --locked --manifest-path account-leg/Cargo.toml --test live_nile -- --ignored --nocapture --test-threads=1
+
+      - name: Node logs on failure
+        if: failure()
+        run: docker logs tre || true
+
+      - name: Stop the node
+        if: always()
+        run: docker rm -f tre || true
+
+  plan:
+    name: Plan the cross-chain runs
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.pick.outputs.runs }}
+    steps:
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          base='{"pair":"btc","backend":"node","set":"all","shard":"1/3"},
+                {"pair":"btc","backend":"node","set":"all","shard":"2/3"},
+                {"pair":"btc","backend":"node","set":"all","shard":"3/3"}'
+          if [ "$EVENT" = "pull_request" ]; then
+            more='{"pair":"btc","backend":"electrum","set":"smoke","shard":"1/1"},
+                  {"pair":"btcx","backend":"node","set":"smoke","shard":"1/1"},
+                  {"pair":"btcx","backend":"electrum","set":"smoke","shard":"1/1"}'
+          else
+            more='{"pair":"btc","backend":"electrum","set":"all","shard":"1/3"},
+                  {"pair":"btc","backend":"electrum","set":"all","shard":"2/3"},
+                  {"pair":"btc","backend":"electrum","set":"all","shard":"3/3"},
+                  {"pair":"btcx","backend":"node","set":"all","shard":"1/1"},
+                  {"pair":"btcx","backend":"electrum","set":"all","shard":"1/1"}'
+          fi
+          echo "runs=$(echo "[$base,$more]" | tr -d ' \n')" >> "$GITHUB_OUTPUT"
+
+  tron-swaps:
+    name: USDT-TRON swaps (${{ matrix.pair }}, ${{ matrix.backend }}, ${{ matrix.set }} ${{ matrix.shard }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.runs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: pact
+          key: account-coins
+
+      # The harness brings up its usual Bitcoin + PoCX regtest nodes. Same
+      # binaries, script and cache keys as the main e2e job (ci.yml), so a warm
+      # cache from there is reused and nothing is built here.
+      - name: System deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake pkgconf libevent-dev libboost-dev \
+            libsqlite3-dev libssl-dev protobuf-compiler
+      - name: Cache harness binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pact/harness/bin
+          key: harness-bins-${{ runner.os }}-${{ hashFiles('pact/harness/ci/fetch-binaries.sh') }}
+      - name: Fetch/build harness binaries
+        run: bash pact/harness/ci/fetch-binaries.sh
+      - name: Cache funded datadirs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pact/harness/cache
+          key: harness-datadirs-${{ runner.os }}-${{ hashFiles('pact/harness/ci/fetch-binaries.sh') }}
+
+      - name: Start a local TRON node (tronbox/tre)
+        run: |
+          # Pinned by digest: `dev` is a moving tag, and a silent node update
+          # must not change what these jobs test. To update: pull `dev`, run
+          # the scenarios locally, then put the new digest here.
+          docker run -d --name tre -p 9090:9090 "tronbox/tre:dev@${TRE_DIGEST}"
+          for i in $(seq 1 60); do
+            if curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null 2>&1; then
+              echo "node up after ${i} tries"; break
+            fi
+            sleep 2
+          done
+          curl -fsS -X POST http://127.0.0.1:9090/wallet/getnowblock >/dev/null
+
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+      - name: Install the contract deploy helper's deps
+        working-directory: spike/usdt-tron
+        run: npm ci || npm install
+
+      - name: Build pactd + pact-cli with the account leg
+        run: cargo build --locked --manifest-path pact/Cargo.toml -p pactd -p pact-cli --features pactd/account-coins
+
+      - name: Run the BTC <-> USDT-TRON scenarios
+        working-directory: pact/harness
+        env:
+          TMPDIR: ${{ runner.temp }}   # failed-scenario workdirs (pact-*) land here
+          PACT_TRON_URL: http://127.0.0.1:9090
+          PACT_USDT_PAIR: ${{ matrix.pair }}
+          PACT_USDT_BACKEND: ${{ matrix.backend }}
+          PACT_USDT_SET: ${{ matrix.set }}
+          SHARD: ${{ matrix.shard }}
+        run: python3 tests/usdt_tron.py --no-build --shard "$SHARD"
+
+      - name: Upload failure workdirs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tron-e2e-failure-workdirs-${{ matrix.pair }}-${{ matrix.backend }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pact-*
+          if-no-files-found: ignore
+      - name: Node logs on failure
+        if: failure()
+        run: docker logs --tail 300 tre || true
+      - name: Stop the node
+        if: always()
+        run: docker rm -f tre || true

@@ -16,6 +16,7 @@
 
 mod merchants;
 mod nostr_service;
+mod quiet;
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use axum::extract::{Request, State};
@@ -169,9 +170,13 @@ struct Args {
     /// (spec/protocol.md §8.8). Empty/absent disables it.
     #[arg(long)]
     nostr_relay: Option<String>,
-    /// Auto-fund our HTLC leg in board-driven swaps (griefing trade-off).
+    /// For tests and step-by-step use from the command line: do NOT lock
+    /// our leg of a standard (HTLC) swap between two Bitcoin-family coins by
+    /// itself; wait for the `fund` command. Without this flag every swap
+    /// locks automatically once it is agreed. Adaptor swaps and swaps with a
+    /// token leg always lock automatically, whatever this says.
     #[arg(long)]
-    auto_fund: bool,
+    manual_fund: bool,
     /// Scheduler interval (s); 0 disables the background loop.
     #[arg(long, default_value_t = 30)]
     tick_secs: u64,
@@ -584,10 +589,17 @@ fn with_source<T: serde::Serialize>(
 /// (lowercase) id.
 fn parse_coin(name: &str) -> Result<String> {
     let id = name.to_ascii_lowercase();
-    if libswap::registry::get(&id).is_none() {
-        bail!("unknown coin {name:?} (not in the shipped registry)");
+    if libswap::registry::get(&id).is_some() {
+        return Ok(id);
     }
-    Ok(id)
+    // Account-chain coins (e.g. usdt-tron) are not in the UTXO registry; accept
+    // them only when this binary was built to swap them, so a default build
+    // keeps rejecting an id it cannot actually drive.
+    #[cfg(feature = "account-coins")]
+    if libswap::is_account_coin(&id) {
+        return Ok(id);
+    }
+    bail!("unknown coin {name:?} (not in the shipped registry)");
 }
 
 /// Parse a `--coin coin_id=url[,url...]` launch argument into
@@ -748,6 +760,12 @@ const METHODS: &[(&str, &str, &str, &str)] = &[
         "sendtoaddress",
         "<coin> <address> <amount> [conf_target] [fee_rate]",
         "Send from the coin's wallet; amount in coin units (e.g. 0.5), or 'all' to sweep (fee off the amount).",
+    ),
+    (
+        "wallet",
+        "sendgas",
+        "<coin> <address> <amount>",
+        "Send the fee coin of an account chain (usdt-tron: TRX) from the wallet account.",
     ),
     (
         "wallet",
@@ -1335,6 +1353,9 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                     },
                 }));
             }
+            // Account coins (e.g. USDT on TRON) follow the UTXO registry; none
+            // in a build that cannot swap them.
+            coins.extend(blocking(app, move |e| Ok(e.account_coins_view(net))).await?);
             Ok(json!({ "network": format!("{net:?}").to_lowercase(), "coins": coins }))
         }
         "serverstatus" => {
@@ -1349,7 +1370,15 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             // Derived availability for the current setup (no curated list).
             let configured = blocking(app, |e| Ok(e.configured_coins())).await?;
             let refs: Vec<&str> = configured.iter().map(String::as_str).collect();
-            let pairs = libswap::registry::derive_pairs(&refs);
+            let mut pairs = libswap::registry::derive_pairs(&refs);
+            let conf = configured.clone();
+            pairs.extend(
+                blocking(app, move |e| {
+                    let refs: Vec<&str> = conf.iter().map(String::as_str).collect();
+                    Ok(e.account_pairs(net, &refs))
+                })
+                .await?,
+            );
             Ok(json!({
                 "network": format!("{net:?}").to_lowercase(),
                 "pairs": serde_json::to_value(&pairs)?,
@@ -1672,19 +1701,31 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             let id = p.str(0, "swap_id")?;
             // #5: relay the `funded` envelope (fund_and_notify), so a manual /
             // recovery fund notifies the maker like the auto-fund path does.
-            let (record, envelope) = blocking(app, move |e| e.fund_and_notify(&id)).await?;
+            let (record, envelope) = blocking(app, move |e| {
+                e.ensure_manual_steps(&id)?;
+                e.fund_and_notify(&id)
+            })
+            .await?;
             Ok(
                 json!({ "record": serde_json::to_value(&record)?, "envelope": serde_json::to_value(&envelope)? }),
             )
         }
         "redeem" => {
             let id = p.str(0, "swap_id")?;
-            let record = blocking(app, move |e| e.redeem(&id)).await?;
+            let record = blocking(app, move |e| {
+                e.ensure_manual_steps(&id)?;
+                e.redeem(&id)
+            })
+            .await?;
             Ok(json!({ "record": serde_json::to_value(&record)? }))
         }
         "refund" => {
             let id = p.str(0, "swap_id")?;
-            let record = blocking(app, move |e| e.refund(&id)).await?;
+            let record = blocking(app, move |e| {
+                e.ensure_manual_steps(&id)?;
+                e.refund(&id)
+            })
+            .await?;
             Ok(json!({ "record": serde_json::to_value(&record)? }))
         }
         "abort" => {
@@ -2017,6 +2058,21 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
                 (Some(target), _) => SendFee::Target(target.clamp(1, 1008) as u16),
                 _ => SendFee::Target(6),
             };
+            // An account coin: the token leaves the one wallet account by a
+            // plain transfer; its fee is the chain's to meter, not ours to set.
+            #[cfg(feature = "account-coins")]
+            if libswap::is_account_coin(&parse_coin(&chain)?) {
+                let txid = blocking(app, move |e| {
+                    let coin = parse_coin(&chain)?;
+                    let units = match amount.as_str() {
+                        "all" => None,
+                        _ => Some(parse_coin_amount(&format!("{coin}:{amount}"))?.1),
+                    };
+                    e.account_send(net, &coin, &address, units, false)
+                })
+                .await?;
+                return Ok(json!({ "txid": txid }));
+            }
             let txid = blocking(app, move |e| {
                 let coin = parse_coin(&chain)?;
                 // "all" sweeps the wallet (send-everything, phoenix parity):
@@ -2032,12 +2088,46 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             .await?;
             Ok(json!({ "txid": txid }))
         }
+        "sendgas" => {
+            // The fee coin of an account chain (TRON: TRX) out of the wallet
+            // account. Amount in whole coins, six decimals. Known to every
+            // build; only one with account coins has a coin to answer for.
+            let chain = p.str(0, "chain")?;
+            let address = p.str(1, "address")?;
+            let amount = p.str(2, "amount")?;
+            let coin = parse_coin(&chain)?;
+            anyhow::ensure!(
+                libswap::is_account_coin(&coin),
+                "{coin} pays its fees in itself - use sendtoaddress"
+            );
+            #[cfg(feature = "account-coins")]
+            {
+                let txid = blocking(app, move |e| {
+                    let sun = libswap::params::parse_amount_with_decimals(&amount, 6)?;
+                    e.account_send(net, &coin, &address, Some(sun), true)
+                })
+                .await?;
+                Ok(json!({ "txid": txid }))
+            }
+            #[cfg(not(feature = "account-coins"))]
+            {
+                let _ = (address, amount);
+                bail!("this build has no account coins")
+            }
+        }
         "estimatesendfee" => {
             // Fee preview for the wallet send form: raw estimator answers for
             // the Slow/Normal/Fast presets (144/6/1 blocks, phoenix parity) —
             // null where the estimator has no data — plus the coin's feerate
             // floor for the Custom field.
             let chain = p.str(0, "chain")?;
+            #[cfg(feature = "account-coins")]
+            if libswap::is_account_coin(&parse_coin(&chain)?) {
+                return blocking(app, move |e| {
+                    e.account_send_fee_estimates(net, &parse_coin(&chain)?)
+                })
+                .await;
+            }
             let est = blocking(app, move |e| {
                 e.wallet_fee_estimates(net, &parse_coin(&chain)?)
             })
@@ -2063,6 +2153,12 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             // first, each entry txid/direction/amount/fee/confirmations/time.
             // Core-backed coins refuse (their wallet stays read-only here).
             let chain = p.str(0, "chain")?;
+            // An account coin: its history comes from a network address that
+            // keeps one, in its own shape (token and fee-coin rows).
+            #[cfg(feature = "account-coins")]
+            if libswap::is_account_coin(&parse_coin(&chain)?) {
+                return blocking(app, move |e| e.account_history(net, &parse_coin(&chain)?)).await;
+            }
             let txs = blocking(app, move |e| {
                 e.wallet_transactions(net, &parse_coin(&chain)?)
             })
@@ -2353,7 +2449,7 @@ async fn main() -> Result<()> {
         coin_confirmations,
         board_url: args.board_url.clone(),
         nostr_relays: args.nostr_relay.clone(),
-        auto_fund: args.auto_fund,
+        auto_fund: !args.manual_fund,
         passphrase: passphrase.clone(),
     };
     let registry = MerchantRegistry::open(&data_dir, engine_cfg, flat_seed_present, args.merchants)
@@ -2427,6 +2523,7 @@ async fn main() -> Result<()> {
             // firmly de-listing them everywhere. The UI's revive dialog then
             // offers to re-post them as FRESH offers (new ids).
             let mut retired_on_open = false;
+            let mut repeats = quiet::Repeats::default();
             let mut rescue_checked = false;
             loop {
                 // Poll-then-sleep: run a pass immediately (no cold-start gap for
@@ -2525,6 +2622,19 @@ async fn main() -> Result<()> {
                     {
                         Ok(events) => {
                             for ev in events {
+                                // The same report as last pass (a swap that is
+                                // waiting, a relay that is down) is not written
+                                // again: debug level, with a reminder every ten
+                                // minutes. See `quiet`.
+                                if !repeats.is_news(
+                                    &ev.swap_id,
+                                    &ev.action,
+                                    &ev.detail,
+                                    std::time::Instant::now(),
+                                ) {
+                                    tracing::debug!(swap = %ev.swap_id, action = %ev.action, detail = %ev.detail, "scheduler (unchanged)");
+                                    continue;
+                                }
                                 // Failures at WARN so a grep for warnings finds
                                 // them (the 2026-07-08 incident hid a permanent
                                 // handshake failure in INFO retry noise).
@@ -2799,7 +2909,7 @@ mod tests {
             network: "regtest".into(),
             board_url: None,
             nostr_relay: None,
-            auto_fund: false,
+            manual_fund: true,
             tick_secs: 0,
             once: false,
             auto_init: false,
@@ -2821,5 +2931,31 @@ mod tests {
             coins_from_args(&args_with(vec!["btcx=http://old:1", "btcx=http://new:9"])).unwrap();
         assert_eq!(dup.get("btcx").unwrap(), "http://new:9");
         assert_eq!(dup.len(), 1);
+    }
+
+    #[test]
+    fn unknown_coin_is_rejected() {
+        // An id in neither the UTXO registry nor (on this build) the account
+        // catalog is refused — a launch-time typo guard.
+        assert!(coins_from_args(&args_with(vec!["nosuchcoin=http://x:1"])).is_err());
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn account_coin_is_accepted_under_the_feature() {
+        // Built to swap account coins: `--coin usdt-tron=<tron-grid-url>` lands in
+        // the engine's coins map like any UTXO coin (the url is the TRON grid
+        // endpoint the adapter will use).
+        let coins =
+            coins_from_args(&args_with(vec!["usdt-tron=https://nile.trongrid.io"])).unwrap();
+        assert_eq!(coins.get("usdt-tron").unwrap(), "https://nile.trongrid.io");
+    }
+
+    #[cfg(not(feature = "account-coins"))]
+    #[test]
+    fn account_coin_is_rejected_without_the_feature() {
+        // A default build cannot drive an account coin, so it refuses to
+        // configure one rather than appear to accept it.
+        assert!(coins_from_args(&args_with(vec!["usdt-tron=https://nile.trongrid.io"])).is_err());
     }
 }

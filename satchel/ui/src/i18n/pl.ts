@@ -58,6 +58,7 @@ export const pl: Bundle = {
     pricePlaceholder: "cena jednostkowa",
     balance: "Saldo: {amt} {sym}",
     balanceLoading: "Saldo: …",
+    tooManyDecimals: "Maksymalna liczba miejsc po przecinku dla {sym}: {n}.",
     noCoins: "Nie skonfigurowano monet",
     legDown: "Jedna z tych monet nie jest połączona — sprawdź ją w Ustawienia → Monety przed wystawieniem.",
     // Swap-protocol pin (only offered when a pair+network supports more than
@@ -152,6 +153,8 @@ export const pl: Bundle = {
     coinUnconfigured: "{name} — nie skonfigurowano",
     viaNode: "węzeł RPC",
     viaElectrum: "Electrum",
+    viaEndpoint: "endpoint sieci",
+    coinOkPlain: "{name} — połączono · {via}",
     coinError: "{name} — {status} · {via}",
     relaysOk: "Relaye Nostr — {up}/{total} połączonych",
     relaysDown: "Relaye Nostr — żaden z {total} nie połączony",
@@ -389,6 +392,7 @@ export const pl: Bundle = {
     noPairs: "Brak dostępnych par.",
     notSetUp: "Nie skonfigurowano",
     connectedTip: "Połączono · czubek {tip}",
+    connectedPlain: "Połączono",
     connError: "Błąd połączenia",
     setUp: "Skonfiguruj",
     editConnection: "Edytuj połączenie",
@@ -416,6 +420,23 @@ export const pl: Bundle = {
     checking: "Sprawdzanie węzła…",
     genesisOk: "Genesis zgodny — to właściwy łańcuch",
     genesisDetail: "wysokość czubka {tip} · genesis {hash}…",
+    endpointOk: "Właściwa sieć — token i kontrakt swapa są na miejscu",
+    endpointDetail: "blok {tip}",
+    setupIntroAccount:
+      "{sym} to token: łączysz się z nim przez publiczny adres jego sieci, bez węzła i bez portfela do konfigurowania. Twój portfel {sym} to jeden adres na Twoim seedzie Pact. Opłaty sieciowe są tam płacone w {gas}, więc ten sam adres potrzebuje też trochę {gas}. Zanim cokolwiek zostanie zapisane, adres jest sprawdzany: musi obsługiwać właściwą sieć i znać token.",
+    endpointUrlsLabel: "Adres sieci (jeden na linię)",
+    endpointUrlsHelp:
+      "Zaczyna się od https:// (lub http:// dla własnego węzła). Dodaj kilka, prowadzonych przez różnych operatorów: maksymalnie trzy dzielą się pracą, pozostałe to rezerwy, które wkraczają, gdy któryś zawiedzie.",
+    endpointNeedUrl: "Wpisz co najmniej jeden adres sieci (https://…).",
+    endpointBadUrl: "Adres sieci musi zaczynać się od http:// lub https:// — otrzymano: {url}",
+    validateEndpoint: "Sprawdź adres",
+    capContract: "Kontrakt tokena",
+    capContractTip:
+      "{sym} jest blokowany w kontrakcie we własnej sieci na czas trwania swapa. Można nim handlować z monetami, które po swojej stronie obsługują swap Standardowy.",
+    connEndpointLocal: "Endpoint (lokalny)",
+    connEndpointRemote: "Endpoint (publiczny)",
+    connEndpointTip:
+      "Połączenie przez adres HTTP sieci. Portfel to jeden adres na Twoim seedzie Pact.",
     genesisBad: "Odrzucono — nie zapisuję",
     errorShort: "błąd",
     // Structured connection form (CoinSetup v2).
@@ -509,6 +530,20 @@ export const pl: Bundle = {
     walletDefaultHint:
       "Nie ustawiono portfela dla tej monety, więc RPC używają domyślnego portfela węzła. Ustaw go w Ustawienia → Monety, aby ograniczyć każde wywołanie do konkretnego portfela.",
     balanceLabel: "saldo {symbol}",
+    accountSeedHint:
+      "Twój portfel {sym} to jeden adres wyprowadzony z Twojego seeda Pact. Przywrócenie seeda przywraca też portfel.",
+    gasLine: "{amt} {gas} na opłaty",
+    gasTip:
+      "Opłaty sieciowe za {sym} są płacone w {gas} z tego samego adresu. Swap wymaga, aby na adresie było około {need} {gas}; rzeczywisty koszt swapa jest dużo niższy.",
+    gasShortTip:
+      "Za mało {gas}, aby handlować {sym}: swap wymaga, aby na adresie było około {need} {gas} na opłaty sieciowe. Wyślij {gas} na adres tego portfela (Odbierz).",
+    sendGas: "Wyślij {gas}",
+    receiveIntroAccount:
+      "To Twój jedyny adres {sym}. Nie zmienia się. {gas} na opłaty sieciowe odbierasz na tym samym adresie.",
+    accountFee: "Szacowana opłata sieciowa: ~{fee} {gas}, płacona z {gas} w tym portfelu.",
+    accountNoGas:
+      "W tym portfelu jest za mało {gas}, aby zapłacić za przelew {sym}. Najpierw doładuj {gas}.",
+    accountSending: "Wysyłanie — oczekiwanie na potwierdzenie przez sieć…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "portfel na seedzie Pact",
     pactSeedHint:
@@ -572,6 +607,19 @@ export const pl: Bundle = {
     activityPending: "oczekuje",
     activitySent: "Wysłano",
     activityReceived: "Odebrano",
+    activityWhat: "Co",
+    activityAmountPlain: "Kwota",
+    activityFeeIn: "Opłata ({gas})",
+    activityWith: "Od / do",
+    activitySwapLock: "Zablokowano na swap",
+    activitySwapClaim: "Otrzymano ze swapa",
+    activitySwapRefund: "Zwrócono ze swapa",
+    activitySwapIn: "Z kontraktu swapa",
+    activityApprove: "Zezwolenie na swap",
+    activityCall: "Wywołanie kontraktu",
+    activityFailed: "niepowodzenie",
+    activityNoIndex: "Żaden z adresów sieci ustawionych dla {sym} nie przechowuje historii transakcji, więc nie ma tu nic do pokazania. Salda i swapy jej nie potrzebują.",
+    activitySource: "Ta lista pochodzi z jednego adresu sieci i ma charakter informacyjny. Salda i swapy są sprawdzane w kilku.",
     bump: "Podbij",
     bumpHint: "Zapłać wyższą opłatę, aby ta oczekująca transakcja potwierdziła się szybciej (RBF).",
     bumpTitle: "Podbij opłatę ({sym})",
@@ -643,6 +691,8 @@ export const pl: Bundle = {
   relays: {
     title: "Sieć",
     tabNostr: "Nostr",
+    endpointsSubtitle:
+      "Adresy sieci dla {coin}: maksymalnie trzy obsługują ruch, pozostałe to rezerwy. Stan obserwowany jest wyłącznie z rzeczywistego ruchu; z adresem rezerwowym nie ma kontaktu, dopóki nie jest potrzebny.",
     serversSubtitle: "Serwery Electrum dla {coin} — serwer portfela, aktywne widoki i zimne rezerwy. Stan obserwowany jest wyłącznie z rzeczywistego ruchu; serwery rezerwowe nie są kontaktowane, dopóki nie zostaną awansowane.",
     healthyCount: "{healthy} / {total} sprawnych",
     roleWallet: "portfel",
@@ -719,6 +769,7 @@ export const pl: Bundle = {
       youLocked: "zablokowałeś",
       theyLocked: "oni zablokowali",
       funding: "Finansowanie",
+      contract: "Kontrakt swapa",
       received: "Otrzymano",
       refunded: "Zwrócono",
       pending: "jeszcze nie on-chain",
@@ -736,11 +787,16 @@ export const pl: Bundle = {
     total: "Opłaty łącznie: ok. {give} + {get}",
     details: "Pokaż szczegóły",
     hideDetails: "Ukryj szczegóły",
+    accountSide: "{sym} · płatne w {coin}",
   },
   funds: {
     checking: "Sprawdzanie środków…",
     insufficient:
       "Za mało {sym}, aby sfinansować ten swap — potrzeba ~{need} {sym} (kwota + opłata za finansowanie), portfel ma {have} {sym}.",
+    gasNote:
+      "Opłaty sieciowe po stronie {sym} są płacone w {gas} z Twojego portfela (jest w nim {have} {gas}).",
+    gasShort:
+      "Za mało {gas}, aby handlować {sym}: swap wymaga, aby w Twoim portfelu było około {need} {gas} na opłaty sieciowe, a jest w nim {have} {gas}. Najpierw wyślij {gas} na swój adres {sym}.",
   },
   wizard: {
     back: "Wstecz",
