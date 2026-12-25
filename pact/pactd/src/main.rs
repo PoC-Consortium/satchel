@@ -16,6 +16,7 @@
 
 mod merchants;
 mod nostr_service;
+mod quiet;
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use axum::extract::{Request, State};
@@ -2506,6 +2507,7 @@ async fn main() -> Result<()> {
             // firmly de-listing them everywhere. The UI's revive dialog then
             // offers to re-post them as FRESH offers (new ids).
             let mut retired_on_open = false;
+            let mut repeats = quiet::Repeats::default();
             let mut rescue_checked = false;
             loop {
                 // Poll-then-sleep: run a pass immediately (no cold-start gap for
@@ -2604,6 +2606,19 @@ async fn main() -> Result<()> {
                     {
                         Ok(events) => {
                             for ev in events {
+                                // The same report as last pass (a swap that is
+                                // waiting, a relay that is down) is not written
+                                // again: debug level, with a reminder every ten
+                                // minutes. See `quiet`.
+                                if !repeats.is_news(
+                                    &ev.swap_id,
+                                    &ev.action,
+                                    &ev.detail,
+                                    std::time::Instant::now(),
+                                ) {
+                                    tracing::debug!(swap = %ev.swap_id, action = %ev.action, detail = %ev.detail, "scheduler (unchanged)");
+                                    continue;
+                                }
                                 // Failures at WARN so a grep for warnings finds
                                 // them (the 2026-07-08 incident hid a permanent
                                 // handshake failure in INFO retry noise).
