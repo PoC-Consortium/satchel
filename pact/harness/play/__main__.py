@@ -193,6 +193,8 @@ def print_banner(args, board, relay, electrs_list, tag):
             "", "  USDT on TRON: Bob sells and buys USDT for BTC on the board, and",
             "  takes any offer of yours that involves USDT. Your USDT wallet is",
             "  given USDT and TRX once it exists (after the wizard).",
+            "  TRON has no test clock, so Bitcoin runs on the real one here and",
+            "  the board carries the BTC/USDT pair only.",
             "  Refund drill: take Dave's offer (0.0007 BTC for 63 USDT). He locks",
             "  his BTC and walks away; your USDT comes back after about 8 minutes.",
         ]
@@ -387,6 +389,9 @@ def run_regtest(args):
                     books += [Book(bob, "ltc-buy", BOB_LTC_OFFERS, pin_proto="pact-htlc-v1"),
                               Book(carol, "ltc-sell", CAROL_LTC_OFFERS, pin_proto="pact-htlc-v1")]
             if tron:
+                # Bitcoin tells the real time here (see the miner below), the
+                # other chains do not: only the pair with USDT can settle.
+                books = []
                 books += [Book(bob, "usdt-sell", BOB_USDT_SELL_OFFERS, pin_proto="pact-htlc-v1"),
                           Book(bob, "usdt-buy", BOB_USDT_BUY_OFFERS, pin_proto="pact-htlc-v1"),
                           Book(dave, "refund drill (Dave)", DAVE_DRILL_OFFERS,
@@ -467,14 +472,16 @@ def run_regtest(args):
             # --- the drive loop --------------------------------------------
             if observer:
                 legs = [(h.pocx, "carol_btcx", "btcx"), (h.btc, "bob_btc", "btc")]
-                miner = PacedMiner(legs, {"btcx": 8, "btc": 12}, 4, tag=tag)
+                miner = PacedMiner(legs, {"btcx": 8, "btc": 12}, 4, tag=tag,
+                                   wall_clock={"btc"} if tron else ())
             else:
                 legs = [(h.pocx, "alice_btcx", "btcx"), (h.btc, "bob_btc", "btc")]
                 block_secs = {"btcx": 6, "btc": 12}
                 if h.ltc:
                     legs.append((h.ltc, "alice_ltc", "ltc"))
                     block_secs["ltc"] = 12
-                miner = PacedMiner(legs, block_secs, 6, tag=tag)
+                miner = PacedMiner(legs, block_secs, 6, tag=tag,
+                                   wall_clock={"btc"} if tron else ())
 
             seeded = set()
             try:

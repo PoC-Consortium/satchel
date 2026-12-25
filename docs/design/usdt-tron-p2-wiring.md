@@ -699,6 +699,45 @@ move the balance). The test token (`MockUsdt`) now returns `false` from
 through the defect. The live run with Nile's copy of the real contract is the
 proof against the real code.
 
+## The activity list, and the lock's transaction (2026-12-25)
+
+**History.** `listtransactions <account coin>` lists what the wallet account
+did. A TRON node keeps no per-account history; TronGrid-style endpoints do
+(`/v1/accounts/<addr>/transactions` for the account's own transactions and
+their fees, `.../transactions/trc20` for the token's transfers). The first
+endpoint in the list that has these routes is used
+(`TronHttp::account_history`); when none has, the answer is
+`available: false` and the app says so. Rules:
+
+- Display only. One endpoint's word is taken, so nothing reads this to decide
+  anything; balances and swap state stay on the agreed reads.
+- An endpoint without the routes is not at fault: the request bypasses the
+  health bookkeeping, so asking for history can never take an endpoint out of
+  the active set.
+- Two lists are merged by transaction id (`history::rows`): the token row
+  carries the amount, the own transaction carries the fee and, through the
+  called method, the name (`swap_lock`, `swap_claim`, `swap_refund`,
+  `approve`). A token movement the account made itself is also decoded from
+  its own call data, so it has its amount where the index has no token list
+  (the local `tre` node) or lags.
+- Each list is its newest 50; rows older than where a full list ends are
+  dropped, since the other list would tell half of the event there.
+
+**The lock's transaction.** `fund` on an account leg returns the `newSwap`
+transaction id (`FundingRef::Contract { tx }`), kept on the record as
+`account_lock_txid` for the swap's on-chain detail. It is deliberately NOT put
+into `htlc_*_txid`: a TRON id parses as a Bitcoin txid, and those pointers
+mean "an output exists" to the UTXO code paths. An adopted lock (a crash
+before the write, a takeover) and the counterparty's lock have none; the lock
+is found by its terms either way.
+
+**Playground.** `python -m play --tron` keeps Bitcoin on the wall clock
+(`PacedMiner(wall_clock={"btc"})`): PoCX forging pushes the shared mock clock
+hours ahead and TRON has no mock clock, so a mixed swap's timelocks landed
+eleven hours out. BTCX is then out of step, so that mode carries the BTC/USDT
+book only. A debug build of the app given `SATCHEL_DATA_DIR` skips the
+single-instance guard, which the two-window mode needs.
+
 ## Non-negotiables (carried from protocol-tron.md / spec §10)
 - Every chain read is a hint the engine re-verifies (`read_lock` re-checks all
   terms; `watch_for_reveal` re-checks `sha256(s)==H`).

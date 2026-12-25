@@ -3,7 +3,7 @@ import { Alert, Box, Typography } from "@mui/material";
 import { useApp } from "../AppContext";
 import { useConfirmDisable } from "../ui/ConfirmProvider";
 import { useT } from "../i18n";
-import { fmtBare, fmtNative, isAccountCoin } from "../format";
+import { fmtBare, fmtNative, fmtNativeBare, isAccountCoin } from "../format";
 import type { CoinInfo } from "../api/types";
 import { assessLockFunds, type LockFunds } from "../api/tauri";
 
@@ -48,7 +48,8 @@ export function GasNotice({ pair }: { pair: string[] }) {
   const vars = {
     sym: symOf(coin.id),
     gas: coin.gas_symbol ?? "",
-    have: coin.gas_balance != null ? fmtNative(coin.gas_balance, coin.gas_decimals) : "?",
+    // The balance as the wallet card writes it.
+    have: coin.gas_balance != null ? fmtNativeBare(coin.gas_balance, coin.gas_decimals) : "?",
     need: fmtNative(coin.gas_reserve ?? 0, coin.gas_decimals),
   };
   return coin.gas_ready === false ? (

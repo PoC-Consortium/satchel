@@ -91,7 +91,7 @@ export default function ActiveSwaps() {
   async function takeover(group: Swap[], machine: string) {
     const prefund = group.some(canCancel);
     const ok = await confirm({
-      title: t("swaps.takeoverTitle"),
+      title: t("swaps.takeoverTitle", { machine }),
       body:
         t("swaps.takeoverBody", { machine }) +
         (prefund ? "\n\n" + t("swaps.takeoverPrefundNote") : ""),

@@ -29,9 +29,16 @@ class PacedMiner:
 
     legs: [(node, mining_wallet, coin_id)]; block_secs: {coin_id: seconds};
     base_secs: the tick granularity (= the fastest chain's interval). The
-    caller owns the sleep loop: sleep(base_secs) then tick()."""
+    caller owns the sleep loop: sleep(base_secs) then tick().
 
-    def __init__(self, legs, block_secs, base_secs, tag="pg"):
+    wall_clock: coin ids kept on the REAL clock instead of the shared mock
+    one. PoCX forging pushes the shared clock hours ahead of wall time; a
+    chain swapped against one that has no mock clock at all (TRON) has to
+    tell the same time as that one, or the timelocks land hours out. Such
+    a chain is then out of step with the others here."""
+
+    def __init__(self, legs, block_secs, base_secs, tag="pg", wall_clock=()):
+        self.wall_clock = set(wall_clock)
         self.legs = list(legs)
         self.block_secs = dict(block_secs)
         self.base_secs = base_secs
@@ -56,7 +63,10 @@ class PacedMiner:
         now = max(tip, self.base + int(time.time() - self.start_wall)) + 1
         for node, wallet, coin in self.legs:
             try:
-                node.set_mocktime(now)
+                if coin in self.wall_clock:
+                    node.set_mocktime(max(int(time.time()), self._tip(node)))
+                else:
+                    node.set_mocktime(now)
                 if self.elapsed % self.block_secs[coin] == 0:
                     node.generate(1, wallet)
             except Exception as e:  # noqa: BLE001 — log + retry next tick

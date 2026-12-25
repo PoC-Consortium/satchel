@@ -375,6 +375,32 @@ test("a swap names the token by its symbol and points at the swap contract", asy
   await expect(page.getByText("ef".repeat(32))).toBeVisible();
 });
 
+test("taking over another machine's USDT swap names that machine", async ({ page }) => {
+  const swap = {
+    swap_id: "ab".repeat(16),
+    role: "participant",
+    state: "funded_b",
+    chain_a: { coin_id: "btc", network: "testnet" },
+    chain_b: { coin_id: "usdt-tron", network: "testnet" },
+    amount_a: 70_000,
+    amount_b: 63_000_000,
+    t1: 1_900_000_000,
+    t2: 1_899_990_000,
+    created_at: 1_899_980_000,
+    htlc_a_txid: "cd".repeat(32),
+    htlc_b_txid: null,
+    counterparty_identity: "npub1other",
+    source: "foreign",
+    machine_label: "M-633e",
+  };
+  await boot(page, { usdt: usdt(), swaps: [swap] });
+  await page.getByRole("button", { name: "Swaps", exact: true }).click();
+  await page.getByText("Take over", { exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Take over M-633e's swaps?");
+  await expect(dialog).not.toContainText("{");
+});
+
 test("activity lists token and fee-coin movements and the steps of a swap", async ({ page }) => {
   const errors = watchErrors(page);
   const row = (over: Record<string, unknown>) => ({

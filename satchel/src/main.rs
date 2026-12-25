@@ -1744,13 +1744,22 @@ mod update {
 }
 
 fn main() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    // One Satchel per user: a second start only brings the first window up.
+    // A debug build given its own data dir is the exception - the playground
+    // runs two windows on one machine that way, as two machines on one seed.
+    let own_data_dir = cfg!(debug_assertions) && std::env::var_os("SATCHEL_DATA_DIR").is_some();
+    let builder = tauri::Builder::default();
+    let builder = if own_data_dir {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
         }))
+    };
+    builder
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             pactd_rpc,
