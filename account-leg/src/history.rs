@@ -235,7 +235,7 @@ pub fn rows(
         }
         let incoming = to == me && from != me;
         let by_us = owns.iter().find(|o| o.txid == txid);
-        let kind = match by_us.map(&named) {
+        let kind = match by_us.map(named) {
             Some(k @ (Kind::SwapLock | Kind::SwapClaim | Kind::SwapRefund)) => k,
             _ if incoming && from == htlc => Kind::SwapIn,
             _ if incoming => Kind::Received,
