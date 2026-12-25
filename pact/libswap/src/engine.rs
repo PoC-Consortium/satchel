@@ -55,10 +55,14 @@ pub struct Engine {
     /// the async relay-pool service uses the URLs, the engine only touches
     /// the local `nostr_*` buffers (spec/protocol.md §8.8).
     pub nostr_relays: Option<String>,
-    /// Fund our HTLC leg automatically during board-driven swaps. OFF by
-    /// default: funding commits real money, and an auto-funding maker can
-    /// be griefed into locking funds until T1 by takers who never fund.
-    /// Per-trade caps are the roadmap mitigation.
+    /// Lock our leg of a standard (v1) swap between two UTXO coins by itself
+    /// once the swap is agreed. `pactd` sets this unless started with
+    /// `--manual-fund`, which exists for tests and step-by-step command-line
+    /// use (they call `fund` at the moment they choose). Adaptor swaps and
+    /// swaps with an account leg never look at it: they always lock by
+    /// themselves. What an automatic lock can cost: a counterparty who then
+    /// never locks leaves our coins waiting for the refund timelock; an offer
+    /// is one-shot, so that is bounded by what was offered.
     pub auto_fund: bool,
     /// Unified fee-bump policy (see [`crate::fee_policy`]). Loaded from this
     /// merchant's store at [`Engine::open`] (or the default if never set), and
@@ -2056,6 +2060,93 @@ impl Engine {
         }))
     }
 
+    /// Tell the counterparty that our leg of a mixed swap is locked: the same
+    /// `funded` courtesy a Bitcoin-only swap sends, so all swap types announce
+    /// a lock. Best effort and never relied on — the counterparty finds the
+    /// lock on the chain (by its terms, or by the HTLC's script) whether or not
+    /// this arrives.
+    #[cfg(feature = "account-coins")]
+    fn announce_mixed_funding(&self, rec: &SwapRecord, envelope: &Envelope) {
+        if let Some(cp) = rec.counterparty_identity.as_deref() {
+            let _ = self.relay_send_all(cp, envelope);
+        }
+    }
+
+    /// The counterparty's `funded` note on a swap with an account leg. It is a
+    /// hint and nothing else:
+    ///
+    /// - it never changes the state. The mixed driver advances a swap only on
+    ///   what the chain says (the account lock in an irreversible block, the
+    ///   UTXO lock at its agreed depth), with its own checks at that moment;
+    /// - a note about the ACCOUNT leg carries nothing we need: that lock is
+    ///   found by its terms. It is accepted so the mailbox moves on;
+    /// - a note about the UTXO leg carries where the lock is. The pointer is
+    ///   kept only if that output is there now with the agreed script and
+    ///   amount — it then saves the address scan and shows the lock in the
+    ///   swap's detail while it confirms. A pointer that does not check out is
+    ///   dropped, never an error;
+    /// - only the leg the COUNTERPARTY funds is considered. Our own leg's
+    ///   pointer means "we have locked" to `abort` and is never set from a
+    ///   message.
+    #[cfg(feature = "account-coins")]
+    fn note_mixed_funded(&self, rec: &mut SwapRecord, body: &FundedBody) -> Result<()> {
+        let leg = match body.chain.as_str() {
+            "a" => 'a',
+            "b" => 'b',
+            other => {
+                return Err(permanent_err(anyhow::anyhow!(
+                    "funded: unknown chain {other:?}"
+                )))
+            }
+        };
+        let their_leg = match rec.role {
+            Role::Initiator => 'b',
+            Role::Participant => 'a',
+        };
+        let already_known = match leg {
+            'a' => rec.htlc_a_txid.is_some(),
+            _ => rec.htlc_b_txid.is_some(),
+        };
+        if leg != their_leg || already_known || crate::account::is_account_leg(rec, leg) {
+            return Ok(());
+        }
+        let Ok(txid) = bitcoin::Txid::from_str(&body.txid) else {
+            return Ok(());
+        };
+        let outpoint = OutPoint {
+            txid,
+            vout: body.vout,
+        };
+        let (chain, amount) = match leg {
+            'a' => (&rec.chain_a, rec.amount_a),
+            _ => (&rec.chain_b, rec.amount_b),
+        };
+        let Ok(htlc) = Self::utxo_leg_htlc(rec, leg) else {
+            return Ok(());
+        };
+        let spk = htlc.script_pubkey();
+        let seen = self
+            .backend(chain)
+            .and_then(|b| b.get_txout(&outpoint, &spk))
+            .ok()
+            .flatten();
+        if let Some(out) = seen {
+            if out.script_pubkey_hex == hex::encode(spk.as_bytes()) && out.value_sat == amount {
+                match leg {
+                    'a' => {
+                        rec.htlc_a_txid = Some(body.txid.clone());
+                        rec.htlc_a_vout = Some(body.vout);
+                    }
+                    _ => {
+                        rec.htlc_b_txid = Some(body.txid.clone());
+                        rec.htlc_b_vout = Some(body.vout);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Fund the account leg `'a'`/`'b'` of `rec` through `SwapLeg`, idempotently,
     /// and advance the record's state (leg A → `FundedA`, leg B → `FundedB`) —
     /// the account-leg counterpart of the UTXO `fund()`'s per-leg body.
@@ -2102,6 +2193,19 @@ impl Engine {
             _ => State::FundedB,
         };
         self.store.put(&updated)?;
+        // The courtesy note. An account lock has no outpoint; the transaction
+        // id goes along when we have it (an adopted lock has none).
+        if let Ok(envelope) = self.signed_envelope(
+            "funded",
+            &rec.swap_id,
+            serde_json::to_value(FundedBody {
+                chain: leg.to_string(),
+                txid: updated.account_lock_txid.clone().unwrap_or_default(),
+                vout: 0,
+            })?,
+        ) {
+            self.announce_mixed_funding(&updated, &envelope);
+        }
         Ok(Some(TickEvent {
             swap_id: rec.swap_id.clone(),
             action: if adopted {
@@ -2883,8 +2987,8 @@ impl Engine {
     /// them (owner decision). Builds the leg's `Htlc` via
     /// [`Self::utxo_leg_htlc`] (no `swap_params`), carries the §5 drive belt, and
     /// advances state + persists inside the body. The `funded` courtesy envelope
-    /// the body returns is dropped here — the swap_id is deterministic, so the
-    /// counterparty detects the lock without it; the optional send is 4b-3f.
+    /// the body returns is sent to the counterparty, best effort: they find the
+    /// lock by the HTLC's script without it, the note only says where it is.
     ///
     /// Deferred to 4b-3f (cross-leg, needs the account leg's state): the
     /// participant's §7.4 fund-deadline and the chain-A reorg re-verify that
@@ -2925,8 +3029,9 @@ impl Engine {
             'a' => (rec.chain_a.clone(), rec.amount_a),
             _ => (rec.chain_b.clone(), rec.amount_b),
         };
-        let (updated, _funded_envelope) =
+        let (updated, funded_envelope) =
             self.fund_utxo_leg_body(rec.clone(), &leg_s, chain, htlc, amount, &rec.swap_id)?;
+        self.announce_mixed_funding(&updated, &funded_envelope);
         Ok(Some(TickEvent {
             swap_id: rec.swap_id.clone(),
             action: "utxo-fund".into(),
@@ -7077,6 +7182,14 @@ impl Engine {
                 // script if this message is ever lost.
                 let body: FundedBody = serde_json::from_value(envelope.body.clone())
                     .context("malformed funded body")?;
+                // A swap with an account leg: the note never advances it (its
+                // own driver does, on the chain's word), see the fn.
+                #[cfg(feature = "account-coins")]
+                if crate::account::record_has_account_leg(&rec) {
+                    self.note_mixed_funded(&mut rec, &body)?;
+                    self.store.put(&rec)?;
+                    return Ok(rec);
+                }
                 // Monotonic replay guard (#176/#181): at-least-once relay delivery
                 // re-wraps an un-ACKed `funded` under a FRESH gift-wrap id that
                 // event-id dedup cannot collapse, so the SAME message can arrive
@@ -7184,6 +7297,28 @@ impl Engine {
             let _ = self.tombstone_swap(&rec.swap_id);
         }
         Ok(rec)
+    }
+
+    /// The gate of the manual `fund` / `redeem` / `refund` commands. They
+    /// exist for standard swaps between two Bitcoin-family coins. A swap with
+    /// a token leg is driven by the scheduler alone, like an adaptor swap: its
+    /// lock, claim and refund each run checks at that moment (fees in the
+    /// chain's own coin, the funding and reveal deadlines) that a manual step
+    /// would have to repeat. Refused by name, where it used to fail on a
+    /// missing script.
+    pub fn ensure_manual_steps(&self, swap: &str) -> Result<()> {
+        #[cfg(feature = "account-coins")]
+        if let Ok(rec) = self.store.get(swap) {
+            ensure!(
+                !crate::account::record_has_account_leg(&rec),
+                "swap {swap} has a token leg: it locks, claims and refunds by \
+                 itself (run `tick`); the manual fund / redeem / refund commands \
+                 are for swaps between two Bitcoin-family coins"
+            );
+        }
+        #[cfg(not(feature = "account-coins"))]
+        let _ = swap;
+        Ok(())
     }
 
     /// §9.1 (initiator, chain A) / §9.2 (participant, chain B).
@@ -16943,6 +17078,77 @@ mod tests {
         );
 
         super::clear_account_leg_hook();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(feature = "account-coins")]
+    #[test]
+    fn a_funded_note_on_a_mixed_swap_is_a_hint_and_never_moves_it() {
+        // The counterparty says "I have locked". On a swap with an account leg
+        // that note must never advance the swap (the driver does, on the
+        // chain's word), never fail (a failure would be retried and block the
+        // mailbox), and never set a pointer it could not check.
+        let (engine, dir) = engine_with("acct-funded-note", None);
+        let secp = bitcoin::secp256k1::Secp256k1::new();
+        let cp_sk = bitcoin::secp256k1::SecretKey::from_slice(&[7u8; 32]).unwrap();
+        let cp_kp = bitcoin::secp256k1::Keypair::from_secret_key(&secp, &cp_sk);
+        let cp_x = cp_kp.x_only_public_key().0.to_string();
+        let note = |swap: &str, chain: &str, txid: String| {
+            let mut env = Envelope {
+                v: 1,
+                msg_type: "funded".into(),
+                swap_id: swap.into(),
+                from: String::new(),
+                body: serde_json::to_value(FundedBody {
+                    chain: chain.into(),
+                    txid,
+                    vout: 0,
+                })
+                .unwrap(),
+                sig: String::new(),
+            };
+            crate::messages::sign(&mut env, &cp_kp).unwrap();
+            env
+        };
+        let untouched = |rec: &SwapRecord, state: State| {
+            let now = engine.store.get(&rec.swap_id).unwrap();
+            assert_eq!(now.state, state);
+            assert!(now.htlc_a_txid.is_none() && now.htlc_b_txid.is_none());
+        };
+
+        // We sell BTC (leg A) for USDT (leg B) and have locked; the
+        // counterparty announces their USDT lock. Nothing to keep: an account
+        // lock is found by its terms. An adopted lock sends no id at all.
+        let mut alice = crate::account::sample_account_record(Some(0));
+        alice.swap_id = "alice".into();
+        alice.state = State::FundedA;
+        alice.counterparty_identity = Some(cp_x.clone());
+        engine.store.put(&alice).unwrap();
+        for txid in ["07".repeat(32), String::new()] {
+            let out = engine.recv(&note("alice", "b", txid)).unwrap();
+            assert_eq!(out.state, State::FundedA);
+            untouched(&alice, State::FundedA);
+        }
+        // A note about OUR leg is not theirs to send: ignored.
+        engine.recv(&note("alice", "a", "aa".repeat(32))).unwrap();
+        untouched(&alice, State::FundedA);
+
+        // We buy BTC (leg A) with USDT; the counterparty announces their BTC
+        // lock. The output cannot be checked here (no backend), so the pointer
+        // is dropped, quietly. The same goes for an id that is not one.
+        let mut bob = crate::account::sample_account_record(None);
+        bob.swap_id = "bob".into();
+        bob.state = State::Accepted;
+        bob.counterparty_identity = Some(cp_x.clone());
+        engine.store.put(&bob).unwrap();
+        for txid in ["ab".repeat(32), "not a txid".into()] {
+            engine.recv(&note("bob", "a", txid)).unwrap();
+            untouched(&bob, State::Accepted);
+        }
+
+        // Junk is refused for good, so the mailbox moves past it.
+        assert!(engine.recv(&note("bob", "z", String::new())).is_err());
+        untouched(&bob, State::Accepted);
         std::fs::remove_dir_all(dir).ok();
     }
 

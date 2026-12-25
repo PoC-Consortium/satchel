@@ -140,7 +140,8 @@ step on the token leg is carried out.
 
 | Step | Token leg |
 |---|---|
-| Fund | `approve` then `newSwap`, both from the wallet account. Idempotent: the contract is read first, and a lock already there is adopted. The lock's transaction id is kept on the record as `account_lock_txid`; the `htlc_*` output pointers stay empty. |
+| Fund | Always automatic, as in an adaptor swap: `--manual-fund` and the manual `fund` / `redeem` / `refund` commands do not apply. `approve` then `newSwap`, both from the wallet account. Idempotent: the contract is read first, and a lock already there is adopted. The lock's transaction id is kept on the record as `account_lock_txid`; the `htlc_*` output pointers stay empty. |
+| Announce | the `funded` note of v1 is sent for either leg. It is a hint: the receiver never advances on it, and for the token leg it carries nothing the receiver needs |
 | Verify the other side's lock | read `locks(id)` for the agreed terms at quorum; rely on it once it is in an irreversible block |
 | Claim | `claim(...)` with the preimage |
 | Learn the secret | read `secrets(id)` |

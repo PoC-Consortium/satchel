@@ -219,8 +219,9 @@ def wait_past(h, tron, unix_time):
 
 def test_usdt_for_btc(h):
     """USDT-TRON is leg A (the initiator sells USDT), BTC is leg B. The whole
-    swap is driven by the scheduler alone — no `funded` messages are exchanged;
-    each side finds the other's lock on its chain."""
+    swap is driven by the scheduler alone. No board carries messages here, so
+    the `funded` courtesy note never arrives: each side finds the other's lock
+    on its chain."""
     tron = TronNode(h.workdir).start()
     alice = tron_party("alice", h, tron, EMPTY_BTC_WALLET)   # sells USDT for BTC
     bob = tron_party("bob", h, tron, FUNDED_BTC_WALLET)      # sells BTC for USDT
@@ -246,6 +247,15 @@ def test_usdt_for_btc(h):
         lock_txid = mine["account_lock_txid"]
         assert len(lock_txid) == 64 and mine["htlc_a_txid"] is None, mine
         assert theirs["account_lock_txid"] is None, theirs
+        # The manual steps are for swaps between two Bitcoin-family coins: a
+        # swap with a token leg drives itself, and says so when asked.
+        for step in ("fund", "redeem", "refund"):
+            try:
+                alice.rpc(step, mine["swap_id"])
+            except Exception as exc:  # noqa: BLE001
+                assert "token leg" in str(exc), (step, exc)
+            else:
+                raise AssertionError(f"manual {step} of a USDT swap was not refused")
         # The activity list names the steps and what each cost.
         tron.mine()
         sold = alice.rpc("listtransactions", COIN_ID)

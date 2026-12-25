@@ -609,9 +609,15 @@ demand, the full suite runs on every combination.
   Bitcoin leg reads blind. A pre-funding takeover by a Bitcoin seller on a
   plain node is refused the same way; nothing is locked there, and the taker's
   side times out by itself.
-- The mixed driver funds from the scheduler whatever `--auto-fund` says, and
-  the manual `fund` / `redeem` / `refund` RPCs do not route a mixed swap.
-  Satchel always auto-funds, so only CLI-manual use is affected.
+- DECIDED 2026-12-25: a mixed swap always locks by itself, like an adaptor
+  swap, and the manual `fund` / `redeem` / `refund` RPCs refuse it by name
+  (`ensure_manual_steps`). `--auto-fund` is gone: locking is pactd's default,
+  and `--manual-fund` is a test switch for standard UTXO swaps only. Each side
+  of a mixed swap now sends the `funded` courtesy note, as a hint: it never
+  advances the swap, an account-leg note carries nothing to keep, a UTXO-leg
+  note's pointer is kept only if the output checks out
+  (`note_mixed_funded`). It does not make a swap faster: the lock still has to
+  reach its depth or an irreversible block before anything moves.
 - Sending USDT/TRX out of the wallet account, and the Satchel UI for all of it.
 - Mainnet: deploy + audit `PactHtlcTrc20`, then add the mainnet catalog entry.
 

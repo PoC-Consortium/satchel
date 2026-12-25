@@ -121,7 +121,9 @@ timestamps when the offer is taken.
 - `acceptoffer` — accepts a counterparty's offer `envelope`, returning a reply
   `envelope`.
 - `recv` — ingests a counterparty envelope (e.g. an acceptance reply).
-- `fund` — builds and broadcasts our HTLC funding transaction, then **relays the
+- `fund` — the manual lock, for a daemon started with `--manual-fund` and for
+  recovery; `fund`, `redeem` and `refund` refuse a swap with a token leg, which
+  drives itself. Builds and broadcasts our HTLC funding transaction, then **relays the
   `funded` envelope to the counterparty** (via the engine's notify path), so a
   manually or hand-recovered swap notifies the maker exactly like the automatic
   auto-fund path does. A swap funding spends **confirmed coins only**. If the

@@ -79,7 +79,7 @@ def electrum_coin(coin_id, servers, confirmations):
 
 
 def write_satchel_json(net_dir, coins, board_urls, nostr_relays, listen_port,
-                       tick_secs, auto_fund=True, ui_extra=None,
+                       tick_secs, ui_extra=None,
                        omit_relays_key=False):
     """Write <net_dir>/satchel.json, UTF-8 WITHOUT BOM. omit_relays_key: leave
     `nostr_relays` out entirely so the container-level serde default fills the
@@ -92,14 +92,11 @@ def write_satchel_json(net_dir, coins, board_urls, nostr_relays, listen_port,
         "board_urls": board_urls,
         "nostr_relays": nostr_relays,
         "listen": f"127.0.0.1:{listen_port}",
-        "auto_fund": auto_fund,
         "tick_secs": tick_secs,
         "ui": ui,
     }
     if omit_relays_key:
         del cfg["nostr_relays"]
-    if not auto_fund:
-        del cfg["auto_fund"]
     os.makedirs(net_dir, exist_ok=True)
     path = os.path.join(net_dir, "satchel.json")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:  # no BOM

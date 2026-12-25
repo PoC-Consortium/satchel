@@ -566,10 +566,10 @@ fn spawn_pactd(config: &Config, data_dir: &Path) -> anyhow::Result<Child> {
     if !config.nostr_relays.is_empty() {
         cmd.arg("--nostr-relay").arg(config.nostr_relays.join(","));
     }
-    // Satchel always auto-funds (both legs, both protocols): a swap only exists
-    // because the user posted or took an offer, and offers are one-shot so
-    // exposure is bounded. There is no manual-funding mode in the GUI.
-    cmd.arg("--auto-fund");
+    // pactd locks our leg of an agreed swap by itself (its default; the
+    // `--manual-fund` test switch is never passed). A swap only exists because
+    // the user posted or took an offer, and offers are one-shot so exposure is
+    // bounded. There is no manual-funding mode in the GUI.
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -17,7 +17,7 @@ import type { Swap } from "../api/types";
 // when there's something to act on. Swap LOGIC stays in pactd — these buttons
 // just call its RPCs.
 
-// Funding, redeem and refund are all automatic (--auto-fund + the scheduler) and
+// Funding, redeem and refund are all automatic (pactd's scheduler) and
 // chain-gated (confirmations, timelocks) — a manual button can never make them
 // happen sooner or differently, only fail or double-act. So the only genuine human
 // action is backing out BEFORE any funds are committed (Cancel = abort the

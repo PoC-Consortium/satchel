@@ -170,9 +170,13 @@ struct Args {
     /// (spec/protocol.md §8.8). Empty/absent disables it.
     #[arg(long)]
     nostr_relay: Option<String>,
-    /// Auto-fund our HTLC leg in board-driven swaps (griefing trade-off).
+    /// For tests and step-by-step use from the command line: do NOT lock
+    /// our leg of a standard (HTLC) swap between two Bitcoin-family coins by
+    /// itself; wait for the `fund` command. Without this flag every swap
+    /// locks automatically once it is agreed. Adaptor swaps and swaps with a
+    /// token leg always lock automatically, whatever this says.
     #[arg(long)]
-    auto_fund: bool,
+    manual_fund: bool,
     /// Scheduler interval (s); 0 disables the background loop.
     #[arg(long, default_value_t = 30)]
     tick_secs: u64,
@@ -1697,19 +1701,31 @@ async fn dispatch(app: &App, method: &str, params: Value) -> Result<Value> {
             let id = p.str(0, "swap_id")?;
             // #5: relay the `funded` envelope (fund_and_notify), so a manual /
             // recovery fund notifies the maker like the auto-fund path does.
-            let (record, envelope) = blocking(app, move |e| e.fund_and_notify(&id)).await?;
+            let (record, envelope) = blocking(app, move |e| {
+                e.ensure_manual_steps(&id)?;
+                e.fund_and_notify(&id)
+            })
+            .await?;
             Ok(
                 json!({ "record": serde_json::to_value(&record)?, "envelope": serde_json::to_value(&envelope)? }),
             )
         }
         "redeem" => {
             let id = p.str(0, "swap_id")?;
-            let record = blocking(app, move |e| e.redeem(&id)).await?;
+            let record = blocking(app, move |e| {
+                e.ensure_manual_steps(&id)?;
+                e.redeem(&id)
+            })
+            .await?;
             Ok(json!({ "record": serde_json::to_value(&record)? }))
         }
         "refund" => {
             let id = p.str(0, "swap_id")?;
-            let record = blocking(app, move |e| e.refund(&id)).await?;
+            let record = blocking(app, move |e| {
+                e.ensure_manual_steps(&id)?;
+                e.refund(&id)
+            })
+            .await?;
             Ok(json!({ "record": serde_json::to_value(&record)? }))
         }
         "abort" => {
@@ -2433,7 +2449,7 @@ async fn main() -> Result<()> {
         coin_confirmations,
         board_url: args.board_url.clone(),
         nostr_relays: args.nostr_relay.clone(),
-        auto_fund: args.auto_fund,
+        auto_fund: !args.manual_fund,
         passphrase: passphrase.clone(),
     };
     let registry = MerchantRegistry::open(&data_dir, engine_cfg, flat_seed_present, args.merchants)
@@ -2893,7 +2909,7 @@ mod tests {
             network: "regtest".into(),
             board_url: None,
             nostr_relay: None,
-            auto_fund: false,
+            manual_fund: true,
             tick_secs: 0,
             once: false,
             auto_init: false,

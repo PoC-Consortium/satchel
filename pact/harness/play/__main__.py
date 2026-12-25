@@ -240,7 +240,7 @@ def run_viewer(args):
         # default fill the six RECOMMENDED_NOSTR_RELAYS your prod uses.
         satchel.write_satchel_json(view_dir, coins=[], board_urls=[],
                                    nostr_relays=None, listen_port=satchel.VIEWER_PORT,
-                                   tick_secs=30, auto_fund=False,
+                                   tick_secs=30,
                                    omit_relays_key=True)
         print(f"[viewer] wrote fresh satchel.json (:{satchel.VIEWER_PORT}, no coins).")
     satchel.stage_sidecars()

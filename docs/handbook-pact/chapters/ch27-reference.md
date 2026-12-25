@@ -87,7 +87,7 @@ active swap — confirmations and feerate; v1 and v2).
 
 `--data-dir`, `--coins-dir`, `--coin` (repeatable), `--coin-config-file`,
 `--delete-coin-config-file`, `--coin-confs` (repeatable), `--listen`,
-`--network`, `--board-url`, `--nostr-relay`, `--auto-fund`, `--tick-secs`,
+`--network`, `--board-url`, `--nostr-relay`, `--manual-fund`, `--tick-secs`,
 `--once`, `--auto-init`, `--merchants`. `--coins-dir` replaced the former
 `--coins-file`. See "Running pactd".
 
