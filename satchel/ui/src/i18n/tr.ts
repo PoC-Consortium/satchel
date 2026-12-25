@@ -420,7 +420,7 @@ export const tr: Bundle = {
     checking: "Düğüm kontrol ediliyor…",
     genesisOk: "Genesis eşleşti — bu doğru zincir",
     genesisDetail: "tepe yükseklik {tip} · genesis {hash}…",
-    endpointOk: "Doğru ağ — token ve takas sözleşmesi orada",
+    endpointOk: "Doğru ağ — token ve takas sözleşmesi bu ağda mevcut",
     endpointDetail: "blok {tip}",
     setupIntroAccount:
       "{sym} bir token'dır: ağının herkese açık bir adresi üzerinden erişilir; kurulacak düğüm veya cüzdan yoktur. {sym} cüzdanınız, Pact seed'inizdeki tek bir adrestir. Oradaki ağ ücretleri {gas} ile ödenir, bu yüzden aynı adreste bir miktar {gas} da bulunmalıdır. Herhangi bir şey kaydedilmeden önce adres kontrol edilir: doğru ağa hizmet etmeli ve token'ı tanımalıdır.",
@@ -608,7 +608,7 @@ export const tr: Bundle = {
     activitySent: "Gönderildi",
     activityReceived: "Alındı",
     activityWhat: "Ne",
-    activityAmountPlain: "Tutar",
+    activityAmountPlain: "Miktar",
     activityFeeIn: "Ücret ({gas})",
     activityWith: "Kimden / kime",
     activitySwapLock: "Takas için kilitlendi",

@@ -423,7 +423,7 @@ export const ptBR: Bundle = {
     endpointOk: "Rede correta — o token e o contrato de swap estão lá",
     endpointDetail: "bloco {tip}",
     setupIntroAccount:
-      "{sym} é um token: o acesso é feito por um endereço público da rede dele, sem node e sem carteira para configurar. Sua carteira de {sym} é um único endereço na sua seed do Pact. As taxas de rede lá são pagas em {gas}, então o mesmo endereço também precisa de um pouco de {gas}. Antes de salvar qualquer coisa, o endereço é verificado: ele precisa atender a rede correta e conhecer o token.",
+      "{sym} é um token: o acesso é feito por um endereço público da rede dele, sem node e sem carteira para configurar. Sua carteira de {sym} é um único endereço na sua seed do Pact. As taxas de rede lá são pagas em {gas}, então o mesmo endereço também precisa de um pouco de {gas}. Antes de salvar qualquer coisa, o endereço é verificado: ele precisa atender à rede correta e conhecer o token.",
     endpointUrlsLabel: "Endereço de rede (um por linha)",
     endpointUrlsHelp:
       "Começa com https:// (ou http:// para o seu próprio node). Adicione vários, mantidos por operadores diferentes: até três dividem o trabalho, os demais são reservas que assumem quando um falha.",
@@ -542,7 +542,7 @@ export const ptBR: Bundle = {
       "Este é o seu único endereço de {sym}. Ele não muda. O {gas} que paga as taxas de rede é recebido no mesmo endereço.",
     accountFee: "Taxa de rede estimada: ~{fee} {gas}, paga com o {gas} desta carteira.",
     accountNoGas:
-      "Esta carteira tem {gas} de menos para pagar uma transferência de {sym}. Adicione {gas} primeiro.",
+      "Esta carteira tem {gas} insuficiente para pagar uma transferência de {sym}. Adicione {gas} primeiro.",
     accountSending: "Enviando — aguardando a confirmação da rede…",
     // ---- nodeless (pact-seed bdk) wallet: send / receive / activity --------
     pactSeed: "carteira da seed do Pact",
@@ -608,7 +608,7 @@ export const ptBR: Bundle = {
     activitySent: "Enviado",
     activityReceived: "Recebido",
     activityWhat: "O quê",
-    activityAmountPlain: "Valor",
+    activityAmountPlain: "Quantia",
     activityFeeIn: "Taxa ({gas})",
     activityWith: "De / para",
     activitySwapLock: "Bloqueado para um swap",

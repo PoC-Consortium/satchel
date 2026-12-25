@@ -432,7 +432,7 @@ export const id: Bundle = {
     validateEndpoint: "Periksa alamat",
     capContract: "Kontrak token",
     capContractTip:
-      "{sym} dikunci dalam kontrak di jaringannya sendiri selama swap berlangsung. Koin ini diperdagangkan dengan koin yang dapat memenuhi sisinya dengan swap Standar.",
+      "{sym} dikunci dalam kontrak di jaringannya sendiri selama swap berlangsung. Token ini diperdagangkan dengan koin yang dapat memenuhi sisinya dengan swap Standar.",
     connEndpointLocal: "Endpoint (lokal)",
     connEndpointRemote: "Endpoint (publik)",
     connEndpointTip:
@@ -613,7 +613,7 @@ export const id: Bundle = {
     activityWith: "Dari / ke",
     activitySwapLock: "Dikunci untuk swap",
     activitySwapClaim: "Diterima dari swap",
-    activitySwapRefund: "Dikembalikan dari swap",
+    activitySwapRefund: "Direfund dari swap",
     activitySwapIn: "Dari kontrak swap",
     activityApprove: "Izin swap",
     activityCall: "Panggilan kontrak",

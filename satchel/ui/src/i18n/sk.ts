@@ -420,7 +420,7 @@ export const sk: Bundle = {
     checking: "Kontrola uzla…",
     genesisOk: "Genesis sa zhoduje — toto je správny reťazec",
     genesisDetail: "výška vrcholu {tip} · genesis {hash}…",
-    endpointOk: "Správna sieť — token aj swapový kontrakt sú tam",
+    endpointOk: "Správna sieť — token aj swapový kontrakt na nej sú",
     endpointDetail: "blok {tip}",
     setupIntroAccount:
       "{sym} je token: pristupuje sa k nemu cez verejnú adresu jeho siete, bez uzla a bez peňaženky, ktoré by bolo treba nastavovať. Vaša peňaženka {sym} je jedna adresa na vašom Pact seede. Sieťové poplatky sa tam platia v {gas}, takže tá istá adresa potrebuje aj trochu {gas}. Skôr než sa čokoľvek uloží, adresa sa skontroluje: musí obsluhovať správnu sieť a poznať token.",

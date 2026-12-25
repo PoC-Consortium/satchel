@@ -796,7 +796,7 @@ export const ca: Bundle = {
     insufficient:
       "No hi ha prou {sym} per finançar aquest intercanvi — calen ~{need} {sym} (quantitat + comissió de finançament), la cartera té {have} {sym}.",
     gasNote:
-      "Les comissions de xarxa del costat {sym} es paguen en {gas} des de la teva cartera (té {have} {gas}).",
+      "Les comissions de xarxa del costat de {sym} es paguen en {gas} des de la teva cartera (té {have} {gas}).",
     gasShort:
       "No hi ha prou {gas} per operar amb {sym}: un intercanvi demana que la teva cartera tingui uns {need} {gas} per a les comissions de xarxa, i té {have} {gas}. Primer envia {gas} a la teva adreça {sym}.",
   },

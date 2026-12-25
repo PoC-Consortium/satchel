@@ -609,7 +609,7 @@ export const zhCn: Bundle = {
     activityReceived: "已接收",
     activityWhat: "内容",
     activityAmountPlain: "金额",
-    activityFeeIn: "手续费 ({gas})",
+    activityFeeIn: "手续费（{gas}）",
     activityWith: "来自 / 发往",
     activitySwapLock: "为交换锁定",
     activitySwapClaim: "从交换收到",

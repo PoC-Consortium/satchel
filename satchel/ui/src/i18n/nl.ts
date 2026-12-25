@@ -420,7 +420,7 @@ export const nl: Bundle = {
     checking: "De node controleren…",
     genesisOk: "Genesis komt overeen — dit is de juiste keten",
     genesisDetail: "tip-hoogte {tip} · genesis {hash}…",
-    endpointOk: "Juiste netwerk — het token en het swap-contract zijn er",
+    endpointOk: "Juiste netwerk — het token en het swapcontract zijn er",
     endpointDetail: "blok {tip}",
     setupIntroAccount:
       "{sym} is een token: je bereikt het via een openbaar adres van zijn netwerk, zonder node en zonder wallet om in te stellen. Je {sym}-wallet is één adres op je Pact-seed. Netwerkfees worden daar betaald in {gas}, dus hetzelfde adres heeft ook wat {gas} nodig. Voordat er iets wordt opgeslagen, wordt het adres gecontroleerd: het moet het juiste netwerk bedienen en het token kennen.",
@@ -539,7 +539,7 @@ export const nl: Bundle = {
       "Niet genoeg {gas} om {sym} te verhandelen: een swap vraagt dat het adres ongeveer {need} {gas} bevat voor de netwerkfees. Stuur {gas} naar het adres van deze wallet (Ontvangen).",
     sendGas: "{gas} versturen",
     receiveIntroAccount:
-      "Dit is je ene {sym}-adres. Het verandert niet. De {gas} waarmee de netwerkfees worden betaald, ontvang je op hetzelfde adres.",
+      "Dit is je enige {sym}-adres. Het verandert niet. De {gas} waarmee de netwerkfees worden betaald, ontvang je op hetzelfde adres.",
     accountFee: "Geschatte netwerkfee: ~{fee} {gas}, betaald uit de {gas} van deze wallet.",
     accountNoGas:
       "Deze wallet heeft te weinig {gas} om een {sym}-overdracht te betalen. Vul eerst {gas} aan.",
@@ -609,7 +609,7 @@ export const nl: Bundle = {
     activityReceived: "Ontvangen",
     activityWhat: "Wat",
     activityAmountPlain: "Bedrag",
-    activityFeeIn: "Kosten ({gas})",
+    activityFeeIn: "Fee ({gas})",
     activityWith: "Van / naar",
     activitySwapLock: "Vergrendeld voor een swap",
     activitySwapClaim: "Ontvangen uit een swap",
