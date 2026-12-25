@@ -34,6 +34,7 @@ $inputs = @(
     "chapters/ch14-swap-lifecycle.md",
     "chapters/ch15-htlc-v1.md",
     "chapters/ch16-adaptor-v2.md",
+    "chapters/ch16a-account-coins.md",
     "chapters/ch17-timelocks-margins.md",
     "chapters/ch18-fees-refunds.md",
     "chapters/ch19-safety-gating.md",

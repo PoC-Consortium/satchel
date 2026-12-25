@@ -29,6 +29,7 @@ $inputs = @(
     "chapters/ch11-wallets.md",
     "chapters/ch12-contacts.md",
     "chapters/ch13-private-offers.md",
+    "chapters/ch13a-usdt-on-tron.md",
     "chapters/part3.md",
     "chapters/ch14-transports.md",
     "chapters/ch15-settings.md",
